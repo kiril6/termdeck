@@ -518,14 +518,22 @@ test.describe('focus veil', () => {
     await expect.poll(async () => (await stats(page)).filter((r) => r.kind === 'veil' && r.held).length).toBe(2);
     expect(new Set(veils.map((r) => r.seed)).size).toBe(6);
 
+    // At least 1s, and on until the 4 live veils drew 3 times each: a slow runner may paint only 2 frames in a second.
     const r = await page.evaluate(() => new Promise((ok) => {
-      const sum = () => window.mxStats().filter((x) => x.kind === 'veil').reduce((a, x) => a + x.draws, 0);
-      const d0 = sum(); let frames = 0; const t0 = performance.now();
-      const f = () => { frames++; if (performance.now() - t0 < 1000) requestAnimationFrame(f); else ok({ draws: sum() - d0, frames }); };
+      const veils = () => window.mxStats().filter((x) => x.kind === 'veil');
+      const start = veils(); let frames = 0; const t0 = performance.now();
+      const f = () => {
+        frames++;
+        const gained = veils().map((x, i) => x.draws - start[i].draws), ms = performance.now() - t0;
+        if ((ms < 1000 || gained.filter((n) => n >= 3).length < 4) && ms < 10000) requestAnimationFrame(f);
+        else ok({ gained, frames, ms: Math.round(ms) });
+      };
       requestAnimationFrame(f);
     }));
-    expect(r.draws).toBeGreaterThan(10);
-    expect(r.draws).toBeLessThanOrEqual(4 * r.frames + 4);
+    const why = JSON.stringify(r);
+    expect(r.gained.filter((n) => n >= 3), why).toHaveLength(4);
+    expect(r.gained.filter((n) => n === 0), why).toHaveLength(2);
+    expect(r.gained.reduce((a, n) => a + n, 0), why).toBeLessThanOrEqual(4 * r.frames + 4);
 
     await page.evaluate(() => sessions.forEach((s) => minimize(s)));
     const before = (await stats(page)).reduce((a, x) => a + x.draws, 0);
