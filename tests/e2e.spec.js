@@ -223,6 +223,10 @@ test.describe('demo mode (no backend)', () => {
     await page.addInitScript(() => Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new DOMException('denied', 'SecurityError'); } }));
     await page.goto('/?demo');
     await expect(page.locator('.win')).toHaveCount(1);
+    // With storage denied the first-run tour always shows, after a short delay; a click that lands first is taken by it
+    await expect(page.locator('.tour')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.tour')).toHaveCount(0);
     await page.locator('#new').click();
     await expect(page.locator('.win')).toHaveCount(2);
     await page.waitForTimeout(500);
