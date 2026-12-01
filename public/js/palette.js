@@ -103,6 +103,7 @@ const PAL_CMDS=[
   {icon:ICON.bellOff,label:"Snooze notifications 30 min",sub:"No toasts, native notifications or webhook posts — the agent queue and dots keep working",run:()=>{closePalette();snoozeFor(30);}},
   {icon:ICON.bellOff,label:"Snooze notifications 1 h",sub:"No toasts, native notifications or webhook posts — the agent queue and dots keep working",run:()=>{closePalette();snoozeFor(60);}},
   {icon:ICON.bellOff,label:"Snooze notifications until I turn them on",sub:"Stays off until you resume — also after a reload",run:()=>{closePalette();snoozeFor(0);}},
+  {icon:ICON.bell,label:"Enable desktop notifications",sub:"Be told by your system when termdeck is in the background",run:()=>{closePalette();enableNotify();}},
   {icon:ICON.bell,label:"Resume notifications",sub:"End the snooze and see what happened meanwhile",run:()=>{closePalette();snoozeResume();}},
   {icon:ICON.terminal,label:"Reset usage",sub:"Clear the token totals shown in the agent queue and project tabs",run:()=>{closePalette();resetUsage();}},
   {icon:ICON.terminal,label:"Reset agent order",sub:"Forget which agents you use most — back to the default order",run:()=>{closePalette();resetAiOrder();}},

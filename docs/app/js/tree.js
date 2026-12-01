@@ -222,8 +222,8 @@ sbResize.addEventListener("pointerdown",e=>{
   e.preventDefault(); sbResize.setPointerCapture(e.pointerId); document.body.classList.add("sb-drag");
   const x0=e.clientX, w0=sidebar.offsetWidth;
   const move=ev=>{document.documentElement.style.setProperty("--sbw",Math.max(180,Math.min(640,Math.round(w0+ev.clientX-x0)))+"px"); sbTitleEl.scrollLeft=sbTitleEl.scrollWidth; fadeCrumbs();};
-  const up=()=>{document.body.classList.remove("sb-drag"); sbResize.removeEventListener("pointermove",move); sbResize.removeEventListener("pointerup",up);};
-  sbResize.addEventListener("pointermove",move); sbResize.addEventListener("pointerup",up);
+  const up=()=>{document.body.classList.remove("sb-drag"); sbResize.removeEventListener("pointermove",move); sbResize.removeEventListener("pointerup",up); sbResize.removeEventListener("pointercancel",up);};
+  sbResize.addEventListener("pointermove",move); sbResize.addEventListener("pointerup",up); sbResize.addEventListener("pointercancel",up);
 });
 sbResize.addEventListener("dblclick",resetSbWidth);
 function openSidebar(){sidebarOpen=true;resetSbWidth();sidebar.classList.add("open");desktop.classList.add("sb-open");refreshTree();}

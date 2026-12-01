@@ -34,14 +34,15 @@ function wireWindow(s){
       win.style.left=x+"px"; win.style.top=y+"px"; showSnap(snapZone);
     };
     const up=(ev)=>{
-      document.removeEventListener("pointermove",mv); document.removeEventListener("pointerup",up);
+      document.removeEventListener("pointermove",mv); document.removeEventListener("pointerup",up); document.removeEventListener("pointercancel",up);
       head.classList.remove("wh-drag");
       document.body.classList.remove("win-dragging");
       hideSnap(); hideGuides();
-      if(snapZone) applyRect(s,snapZone.full?null:snapZone,snapZone.full);
-      scheduleSave(); offerGlue(s,ev);
+      const cancelled=ev.type==="pointercancel";   // #313: the browser took the pointer: end the drag, snap and glue nothing
+      if(snapZone&&!cancelled) applyRect(s,snapZone.full?null:snapZone,snapZone.full);
+      scheduleSave(); if(!cancelled) offerGlue(s,ev);
     };
-    document.addEventListener("pointermove",mv); document.addEventListener("pointerup",up);
+    document.addEventListener("pointermove",mv); document.addEventListener("pointerup",up); document.addEventListener("pointercancel",up);
   });
   win.querySelectorAll(".wgrip").forEach((g)=>g.addEventListener("pointerdown",(e)=>startResize(s,g.dataset.dir,e)));
 
@@ -142,8 +143,8 @@ function startResize(s,dirs,e){
     refitActive(s);
     if(a.guides.length) showGuides(a.guides); else hideGuides();
   };
-  const up=(ev)=>{document.removeEventListener("pointermove",mv); document.removeEventListener("pointerup",up); hideGuides(); refitActive(s); snapWinHeight(s); if(gp){refitActive(gp); if(!sharedEdge(s,gp)) unglue(s);} scheduleSave(); offerGlue(s,ev);};
-  document.addEventListener("pointermove",mv); document.addEventListener("pointerup",up);
+  const up=(ev)=>{document.removeEventListener("pointermove",mv); document.removeEventListener("pointerup",up); document.removeEventListener("pointercancel",up); hideGuides(); refitActive(s); snapWinHeight(s); if(gp){refitActive(gp); if(!sharedEdge(s,gp)) unglue(s);} scheduleSave(); if(ev.type!=="pointercancel") offerGlue(s,ev);};
+  document.addEventListener("pointermove",mv); document.addEventListener("pointerup",up); document.addEventListener("pointercancel",up);
 }
 const WIN_MINW=320, WIN_MINH=200;
 // Keyboard move / resize (palette → "Move or resize window"): arrows move the focused window, Shift+arrows resize it,

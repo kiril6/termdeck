@@ -25,7 +25,7 @@ function petShadow(rows,px,color,eye){
 }
 const petField=document.getElementById("petfield");
 const PETS_STORE="td.pets.v1";
-let pets=[], petTimers=[];
+let pets=[];   // each pet holds its own timer ids (#313: a shared list only ever grew)
 const petRand=(a,b)=>a+Math.random()*(b-a);
 // tri-state: "auto" (idle/away screensaver, default) · "on" (always visible) · "off" (never). legacy "1"→auto, "0"→off.
 function petsMode(){let v=null; try{v=localStorage.getItem(PETS_STORE);}catch{}
@@ -54,7 +54,7 @@ function petTarget(p,w){
 }
 function petStep(p){
   if(!petsShown)return;
-  const {w}=petBounds(); if(w<80){petTimers.push(setTimeout(()=>petStep(p),1500));return;}
+  const {w}=petBounds(); if(w<80||document.hidden){p.timer=setTimeout(()=>petStep(p),1500);return;}
   const {tx,ty}=petTarget(p,w);
   const dist=Math.hypot(tx-p.x,ty-p.y);
   const speed=p.spec.kind==="slime"?26:34; // px/s
@@ -63,18 +63,18 @@ function petStep(p){
   p.node.style.setProperty("--dur",dur+"s");
   p.node.classList.add("walking"); p.until=performance.now()+dur*1000;
   placePet(p,tx,ty);
-  petTimers.push(setTimeout(()=>{
+  p.timer=setTimeout(()=>{
     p.node.classList.remove("walking");
     // occasional idle flourish (cat groom)
     if(p.spec.kind==="cat"&&Math.random()<0.35){
       p.node.classList.add("groom");
-      petTimers.push(setTimeout(()=>p.node.classList.remove("groom"),petRand(900,1800)));
+      p.groomTimer=setTimeout(()=>p.node.classList.remove("groom"),petRand(900,1800));
     }
-    petTimers.push(setTimeout(()=>petStep(p),petRand(700,3200)));
-  },dur*1000));
+    p.timer=setTimeout(()=>petStep(p),petRand(700,3200));
+  },dur*1000);
 }
 function stopPets(){
-  petTimers.forEach(clearTimeout); petTimers=[];
+  pets.forEach((p)=>{clearTimeout(p.timer); clearTimeout(p.groomTimer);});
   pets=[]; petField.innerHTML="";
 }
 function startPets(){
@@ -90,7 +90,7 @@ function startPets(){
     petField.append(p.node); pets.push(p);
     const spot=petTarget(p,w);
     placePet(p,spot.tx,spot.ty);
-    petTimers.push(setTimeout(()=>petStep(p),petRand(300,1200)*(i+1)));
+    p.timer=setTimeout(()=>petStep(p),petRand(300,1200)*(i+1));
   });
 }
 /* ── screensaver logic: enabled by default but only shown when the user is away/idle ──
