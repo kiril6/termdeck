@@ -395,20 +395,21 @@ test.describe('focus veil', () => {
     await boot(page, '/', { veil: 'agents', veilStyle: 'blur' });
     await expect.poll(() => ids.length).toBe(1);
     const send = agentSend(request, ids[0]), veil = page.locator('.mx-veil');
-    await send('tool_start', { tool: 'Bash', detail: 'cat /etc/secret' });
+    await send('tool_start', { tool: 'Bash' });
     await page.waitForTimeout(1500);
     await expect(veil).toHaveCount(0);
-    await expect(veil).toHaveCount(1, { timeout: 4000 });
-    await page.mouse.move(5, 5);                // off the pane: hovering peeks
-    await expect(page.locator('.mx-pill-name')).toHaveText(/session .* · tab/);
-    await expect(page.locator('.mx-pill')).not.toContainText('secret');
-    await expect(page.locator('.win-pane.mx-veil-blur .xterm-screen')).toHaveCSS('filter', /blur/);
+    // waitFor, then stop at once: expect() polls up to 1s apart and every step in between eats the 1.5s min on-time
+    await veil.waitFor({ state: 'attached', timeout: 4000 });
     await send('stop');                         // just shown: the min on-time keeps it a moment
     await expect(veil).toHaveCount(1);
     await expect(veil).toHaveCount(0, { timeout: 3000 });
 
-    await send('tool_start', { tool: 'Read' });
+    await send('tool_start', { tool: 'Read', detail: 'cat /etc/secret' });
     await expect(veil).toHaveCount(1, { timeout: 6000 });
+    await page.mouse.move(5, 5);                // off the pane: hovering peeks
+    await expect(page.locator('.mx-pill-name')).toHaveText(/session .* · tab/);
+    await expect(page.locator('.mx-pill')).not.toContainText('secret');
+    await expect(page.locator('.win-pane.mx-veil-blur .xterm-screen')).toHaveCSS('filter', /blur/);
     await send('permission_request', { tool: 'Bash', detail: 'rm -rf build' });
     await expect(veil).toHaveCount(0, { timeout: 1000 });
   });
