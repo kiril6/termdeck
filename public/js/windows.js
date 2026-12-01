@@ -147,6 +147,16 @@ function startResize(s,dirs,e){
 }
 const WIN_MINW=320, WIN_MINH=200;
 // Keyboard move / resize (palette → "Move or resize window"): arrows move the focused window, Shift+arrows resize it,
+// A rect saved on a bigger screen can sit outside this desktop (#305). Inside the drag bounds (80 px on screen, header
+// reachable) it is returned as is; outside them it is brought fully into view.
+function onDesk(r){
+  const dr=desktop.getBoundingClientRect(), px=(v)=>/px$/.test(v)?parseFloat(v):NaN;
+  const x=px(r.left), y=px(r.top), w=px(r.width), h=px(r.height);
+  if(!dr.width||!dr.height||[x,y,w,h].some(Number.isNaN)) return r;
+  if(x<=dr.width-80&&x+w>=80&&y>=0&&y<=dr.height-34) return r;
+  const nw=Math.min(w,dr.width), nh=Math.min(h,dr.height);
+  return {left:clamp(x,0,dr.width-nw)+"px",top:clamp(y,0,dr.height-nh)+"px",width:nw+"px",height:nh+"px"};
+}
 // 10 px a step (1 px with Alt/⌥); Enter keeps it, Esc puts it back, a click elsewhere keeps it. Same bounds as dragging;
 // a glued partner moves along, and a resize that breaks their shared edge unglues them, as a drag does.
 function keyboardMoveWindow(s){

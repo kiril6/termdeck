@@ -25,10 +25,29 @@ function saveState(){
     saveFailed=true;
   }
 }
+// Saved state can be valid JSON of the wrong shape (a hand edit, another app on this port, a damaged layouts.json).
+// Checked up front, not try/catch around applyState: undoing a half-built workspace would mean ending its shells (#305).
+// Bad entries and non-text fields are dropped; null = nothing usable.
+function cleanState(d){
+  if(!d||!Array.isArray(d.sessions))return null;
+  let dropped=false;
+  const objects=(a)=>{if(a==null)return []; const ok=Array.isArray(a)?a.filter((x)=>x&&typeof x==="object"):[]; if(ok.length!==a.length)dropped=true; return ok;};
+  const text=(o,keys)=>{const c={...o}; keys.forEach((k)=>{if(c[k]!=null&&typeof c[k]!=="string"){delete c[k];dropped=true;}}); return c;};
+  const state={...d,
+    projects:objects(d.projects).map((p)=>text(p,["id","name","root","repo","base","baseBranch","lastCwd"])),
+    sessions:objects(d.sessions).map((s)=>({...text(s,["id","project","name","cwd","left","top","width","height","glue"]),tabs:objects(s.tabs).map((t)=>text(t,["id","name","cwd","shell","resume","rtpl"]))}))};
+  return {state,dropped};
+}
 function restoreState(){
-  let data=null;try{data=JSON.parse(localStorage.getItem(STORE)||"null");}catch{}
-  if(!data)return false;
-  applyState(data);
+  let raw=null;try{raw=localStorage.getItem(STORE);}catch{}
+  if(!raw||raw==="null")return false;
+  let c=null;try{c=cleanState(JSON.parse(raw));}catch{}
+  if(!c||c.dropped){   // the next save overwrites it, so keep a copy
+    try{localStorage.setItem(STORE+".bad",raw);}catch{}
+    toast(ICON.warn,"Saved layout was damaged",(c?"Unreadable parts were skipped.":"Starting fresh.")+" A copy is in this browser's storage as "+STORE+".bad",0);
+  }
+  if(!c)return false;
+  applyState(c.state);
   return true;
 }
 function applyState(data){
@@ -116,10 +135,11 @@ async function saveLayoutAs(){
 }
 async function restoreLayout(id){
   let l; try{l=await layoutsApi.get(id);}catch(e){toast(ICON.warn,"Couldn't load layout",e.message,3500);return;}
-  if(!l||!l.data) return;
+  const c=l&&cleanState(l.data);
+  if(!c){toast(ICON.warn,"Couldn't restore layout","The saved layout is damaged. Nothing was changed.",3500);return;}   // before any window is closed
   const n=sessions.size;
   if(n&&!(await confirmModal("Restore “"+l.name+"”? The "+n+" open window"+(n===1?"":"s")+" will be closed and replaced by new shells in the saved folders.","Restore",true))) return;
-  const data=JSON.parse(JSON.stringify(l.data)), ids=new Map();
+  const data=JSON.parse(JSON.stringify(c.state)), ids=new Map();
   data.sessions.forEach((d)=>{const nid=newId(); ids.set(d.id,nid); d.id=nid;});   // fresh ids → fresh tmux sessions, never a clash with a live one
   data.sessions.forEach((d)=>{d.glue=d.glue&&ids.get(d.glue)||null;});
   [...sessions.values()].forEach((s)=>closeSession(s,true));

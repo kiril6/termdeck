@@ -38,6 +38,10 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   windows and starts **new shells** in the saved folders (new ids, so it never clashes with a live tmux session);
   running processes and output are not saved, and agent / resume commands are stripped so a restore can never launch an
   agent. Both commands sit in the palette's *Layout* category.
+- 🖥️ **Safe restore** (#305) — a window saved outside the current screen (a bigger monitor) is brought back into view,
+  and unglued. Damaged saved state doesn't break boot: unreadable parts are skipped (or the app starts fresh), a toast
+  says so, and a copy is kept in browser storage as `td.state.v5.bad`. A damaged named layout is refused before any
+  window is closed.
 - 🖥️ **Terminal font** — palette → *Terminal font…* sets the font **family** and default **size** (8–28 px) for every
   terminal, applied live to open ones and to new ones, saved to `localStorage` (`td.font.v1`). Any font **installed on the
   machine** works (nothing is downloaded or bundled, so it stays offline); the dialog explains installing a **Nerd Font**
