@@ -221,7 +221,8 @@ function createSession(desc, isLog){
   desktop.append(win);
 
   // position
-  if(desc.width){win.style.left=desc.left; win.style.top=desc.top; win.style.width=desc.width; win.style.height=desc.height;}
+  let moved=false;
+  if(desc.width){const r=onDesk(desc); moved=r!==desc; Object.assign(win.style,{left:r.left,top:r.top,width:r.width,height:r.height});}
   else{const n=[...sessions.values()].filter((x)=>x.project===project).length; win.style.left=(40+(n%6)*46)+"px"; win.style.top=(28+(n%6)*40)+"px"; win.style.width="580px"; win.style.height="380px";}
 
   // dock chip
@@ -240,7 +241,7 @@ function createSession(desc, isLog){
     win,head,led,winTabs,wtabsTrack,wtabAdd,bShield,panes,foot,badgeShell,badgeCwd,badgeCmd,badgePort,uptimeEl,startedAt,chip,cled,cname,cmove,
     themeId:desc.themeId&&THEMES[desc.themeId]?desc.themeId:null,fx:typeof desc.fx==="boolean"?desc.fx:null,   // fx: this window's own Matrix-rain choice (null = follow the default)
     tabs:[],activeTabId:null,
-    status:"pending",minimized:false,maximized:false,prevRect:desc.prevRect||null,glue:desc.glue||null,
+    status:"pending",minimized:false,maximized:false,prevRect:desc.prevRect?onDesk(desc.prevRect):null,glue:moved?null:desc.glue||null,   // a moved window no longer touches its glued partner
     closedByUser:false,
   };
   sessions.set(id,s); order.push(id); syncMoveBtns();
@@ -249,7 +250,7 @@ function createSession(desc, isLog){
   wireWindow(s);
   wireChip(s);
 
-  if(desc.maximized){s.prevRect=desc.prevRect||{left:"80px",top:"60px",width:"580px",height:"380px"}; Object.assign(win.style,{left:"0px",top:"0px",width:"100%",height:"100%"}); win.classList.add("max"); s.maximized=true;}
+  if(desc.maximized){s.prevRect=s.prevRect||{left:"80px",top:"60px",width:"580px",height:"380px"}; Object.assign(win.style,{left:"0px",top:"0px",width:"100%",height:"100%"}); win.classList.add("max"); s.maximized=true;}
 
   const belongsActive=project===activeProject;
   if(!belongsActive){win.style.display="none"; chip.style.display="none";}
