@@ -927,6 +927,41 @@ test.describe('live backend', () => {
     expect(await (await plan).json()).toEqual({ decision: 'allow' });
   });
 
+  test('a slow response never lands in the file viewer or tree after a newer request (#308)', async ({ page }) => {
+    const late = [];   // the slow answers, released only after the newer ones have rendered
+    const hold = async (route, json) => { await new Promise((r) => late.push(r)); await route.fulfill({ json }); };
+    await page.route('**/api/read?**', (route) => route.request().url().includes('slow')
+      ? hold(route, { text: 'SLOW FILE' }) : route.fulfill({ json: { text: 'FAST FILE' } }));
+    await page.route('**/api/git/diff?**', (route) => hold(route, { files: [{ status: 'M', path: 'slow.js' }], diff: '' }));
+    await page.route('**/api/ls?**', (route) => {
+      const dir = new URL(route.request().url()).searchParams.get('dir');
+      const json = { dir, entries: [{ name: dir.slice(1) + '-entry', dir: false }] };
+      return dir === '/slow' ? hold(route, json) : route.fulfill({ json });
+    });
+    await boot(page, '/');
+    const settle = async () => { late.splice(0).forEach((r) => r()); await page.waitForTimeout(300); };
+
+    await page.evaluate("openFileViewer('/x/slow.txt','slow.txt'); openFileViewer('/x/fast.txt','fast.txt')");
+    await expect(page.locator('#fv-body')).toHaveText('FAST FILE');
+    await expect.poll(() => late.length).toBe(1);
+    await settle();
+    await expect(page.locator('#fv-body')).toHaveText('FAST FILE');
+
+    await page.evaluate("projects.get(activeProject).root='/x'; openAgentDiff(); 0");   // not awaited: its answer is held
+    await expect.poll(() => late.length).toBe(1);
+    await page.evaluate("openFileViewer('/x/fast.txt','fast.txt')");
+    await expect(page.locator('#fv-body')).toHaveText('FAST FILE');
+    await settle();
+    await expect(page.locator('#fv-body')).toHaveText('FAST FILE');
+    await page.keyboard.press('Escape');
+
+    await page.evaluate("openSidebar(); treeRoot='/slow'; refreshTree(); treeRoot='/fast'; refreshTree()");
+    await expect(page.getByText('fast-entry')).toBeVisible();
+    await settle();
+    await expect(page.getByText('fast-entry')).toBeVisible();
+    await expect(page.getByText('slow-entry')).toHaveCount(0);
+  });
+
   test('agent queue: two requests at once show "1 of 2" and are answered one by one (#286)', async ({ page }) => {
     const ids = [];
     page.on('websocket', (ws) => { const m = /[?&]id=([^&]+)/.exec(ws.url()); if (m) ids.push(decodeURIComponent(m[1])); });

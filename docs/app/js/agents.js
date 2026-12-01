@@ -74,7 +74,7 @@ function questionCard(tab){
 }
 // #280: the plan the agent wants approved, read-only in the file viewer (mdToHtml escapes everything first).
 function showPlan(text){
-  closeModals("file");
+  closeModals("file"); fvSeq++;
   fvName.textContent="Plan"; fvPath.textContent=""; fvText=null; fvTable=false; fvRendered=false; fvTog.hidden=true;
   fvBody.className="fv-body md"; fvBody.innerHTML=mdToHtml(text);
   fileOverlay.classList.add("open"); fileOverlay.focus();

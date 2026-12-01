@@ -25,6 +25,9 @@ Click any \`.md\` file in the tree, or press \u2318K \u2192 *Open file\u2026*.
 `;
 const fileOverlay=document.getElementById("file-overlay");
 const fvName=document.getElementById("fv-name"),fvPath=document.getElementById("fv-path"),fvBody=document.getElementById("fv-body"),fvTog=document.getElementById("fv-tog");
+// #308: whoever fills the viewer takes a new number first; a load that finds the number moved on drops its result.
+// (file viewer, agent diff and plan share the one overlay)
+let fvSeq=0;
 function closeFileViewer(){fileOverlay.classList.remove("open");}
 // Tiny markdown → HTML (headings, emphasis, code, lists, quotes, tables, links, rules). Input is
 // HTML-escaped first, so nothing in the file can inject markup; links are limited to http(s)/mailto.
@@ -111,7 +114,7 @@ function fvMedia(kind,full){
   if(kind==="img"){m=el("img","fv-img"); m.alt="";}
   else if(kind==="pdf"){m=el("iframe","fv-pdf"); m.title="PDF preview";}
   else{m=el(kind); m.controls=true; m.preload="metadata";}
-  m.addEventListener("error",()=>fvFallback("Can’t preview this file in the browser.",full));
+  m.addEventListener("error",()=>m.isConnected&&fvFallback("Can’t preview this file in the browser.",full));
   m.src=url; fvBody.className="fv-body media"; fvBody.replaceChildren(m);
 }
 // Plain-text body; with fvLine set, that 1-based line is highlighted and scrolled into view.
@@ -138,7 +141,7 @@ sendBtn.addEventListener("click",()=>{
 
 // text: optional preloaded content (demo mode has no backend to read from)
 async function openFileViewer(full,name,text,line){
-  closeModals("file"); fvLine=line||0; fvMode="file"; fvRoot=full; fvProject=activeProject; hideSendBtn();
+  closeModals("file"); const seq=++fvSeq; fvLine=line||0; fvMode="file"; fvRoot=full; fvProject=activeProject; hideSendBtn();
   fvName.textContent=name; fvPath.textContent=full; fvText=null; fvTable=false; fvRendered=false; fvTog.hidden=true;
   fvBody.className="fv-body msg"; fvBody.textContent="Loading…";
   fileOverlay.classList.add("open");
@@ -150,6 +153,7 @@ async function openFileViewer(full,name,text,line){
     if(text===undefined){
       const r=await fetch("/api/read?path="+encodeURIComponent(full));
       j=await r.json().catch(()=>({}));
+      if(seq!==fvSeq)return;
       if(!r.ok){fvBody.textContent="⚠ "+(j.error||("HTTP "+r.status));return;}
       if(j.binary){fvFallback("Binary file — can’t preview.",full);return;}
     }
@@ -157,7 +161,7 @@ async function openFileViewer(full,name,text,line){
     if(/\.(md|markdown)$/i.test(name)){fvText=body; fvTog.hidden=false; fvShowMd(!fvLine);}   // a :line target shows the raw source
     else if(/\.(csv|tsv)$/i.test(name)&&!fvLine){fvText=j.text||""; fvTable=true; fvTog.hidden=false; fvShowMd(true);}
     else fvRaw(body);
-  }catch(e){fvBody.textContent="⚠ "+e.message;}
+  }catch(e){if(seq===fvSeq)fvBody.textContent="⚠ "+e.message;}
 }
 // Palette → Open file…: path relative to the project root unless absolute/~.
 async function openFilePrompt(){
@@ -292,13 +296,15 @@ function treeEmpty(ic,msg,sub){const w=el("div","tree-empty");w.append(Object.as
 async function fillNode(container,dir,depth){
   const top=depth===0; // root level gets a full-panel placeholder, not a lone 10px word
   if(!top||!container.firstChild){container.innerHTML=""; container.append(top?treeEmpty(ICON.hourglass,"Loading\u2026"):treeMsg(depth,"\u2026"));}   // a refresh keeps the old rows until the new ones arrive
+  const seq=container.lsSeq=(container.lsSeq||0)+1;   // #308: a slower, older listing must not replace a newer one
   try{
-    const d=await apiLs(dir); container.innerHTML="";
+    const d=await apiLs(dir); if(seq!==container.lsSeq)return;
+    container.innerHTML="";
     if(top&&dir==="~"){const first=!treeHome; treeHome=d.dir; if(first&&followTerm) setTimeout(followTree,0);}   // lets follow-mode resolve the "~" root to an absolute path (and reveal once it is known)
     if(!d.entries.length){container.append(top?treeEmpty(ICON.folder,"Empty folder","Nothing here, or only hidden files."):treeMsg(depth,"empty")); return;}
     d.entries.forEach((en)=>container.append(treeNode(en,joinPath(d.dir,en.name),depth)));  // d.dir is absolute → real cwd for spawn/reveal
     markHere();
-  }catch(e){ container.innerHTML=""; container.append(top?treeEmpty(ICON.warn,"Can\u2019t read folder",e.message):treeMsg(depth,"can\u2019t read: "+e.message)); }
+  }catch(e){ if(seq!==container.lsSeq)return; container.innerHTML=""; container.append(top?treeEmpty(ICON.warn,"Can\u2019t read folder",e.message):treeMsg(depth,"can\u2019t read: "+e.message)); }
 }
 function mountTree(container,dir){ fillNode(container,dir,0); }
 
