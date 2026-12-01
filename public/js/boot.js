@@ -250,7 +250,7 @@ document.addEventListener("mousedown",(e)=>{
   if(agentPop&&agentPop.classList.contains("open")&&!agentPop.contains(e.target)&&e.target!==agentBtn&&!agentBtn.contains(e.target)) agentPop.classList.remove("open");
 });
 
-window.addEventListener("resize",()=>{sessions.forEach((s)=>refitActive(s));updateDockEdges();updateProjEdges();});
+window.addEventListener("resize",()=>{sessions.forEach((s)=>refitSoon(s));updateDockEdges();updateProjEdges();});
 window.addEventListener("beforeunload",(e)=>{
   saveState();
   // Warn before losing running shells. This is the ONLY exit that can't use an in-app modal —

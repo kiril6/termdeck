@@ -1715,3 +1715,41 @@ test.describe('still-working nudge (#309)', () => {
     expect(await page.evaluate("const s=[...sessions.values()][0], t=activeTab(s); markRunning(s,t); const k=s.id+t.id, had=running.has(k); closeSession(s); [had, running.has(k)]")).toEqual([true, false]);
   });
 });
+
+test.describe('refit, glue hover and overview cost (#312)', () => {
+  test('resize is sent only when the grid changes; drag refits and glue hover run once per frame', async ({ page }) => {
+    await page.addInitScript(() => {
+      const send = WebSocket.prototype.send; window.__resizes = 0;
+      WebSocket.prototype.send = function (d) { try { if (JSON.parse(d).type === 'resize') window.__resizes++; } catch {} return send.call(this, d); };
+    });
+    await boot(page, '/');
+    await expect.poll(() => page.evaluate("activeTab([...sessions.values()][0]).status")).toBe('live');
+    // a refit that keeps the same cols/rows sends nothing
+    await page.evaluate("const s=[...sessions.values()][0]; refitActive(s); 0");
+    const base = await page.evaluate('window.__resizes');
+    await page.evaluate("const s=[...sessions.values()][0]; for(let i=0;i<10;i++) refitActive(s); 0");
+    expect(await page.evaluate('window.__resizes')).toBe(base);
+    // …but a real size change still reaches the shell
+    await page.evaluate("const s=[...sessions.values()][0]; s.win.style.width=(s.win.offsetWidth-160)+'px'; refitActive(s); 0");
+    expect(await page.evaluate('window.__resizes')).toBe(base + 1);
+    // ten refit requests in one frame fit once
+    expect(await page.evaluate(`new Promise((ok)=>{const s=[...sessions.values()][0], t=activeTab(s); let n=0, f=t.fit.fit.bind(t.fit); t.fit.fit=()=>{n++; f();};
+      for(let i=0;i<10;i++) refitSoon(s); requestAnimationFrame(()=>requestAnimationFrame(()=>ok(n)));})`)).toBe(1);
+    // twenty pointermoves in one frame run findGlue once
+    expect(await page.evaluate(`new Promise((ok)=>{let n=0, f=window.findGlue; window.findGlue=(...a)=>{n++; return f(...a);};
+      for(let i=0;i<20;i++) desktop.dispatchEvent(new PointerEvent('pointermove',{pointerType:'mouse',buttons:0,clientX:100+i,clientY:100,bubbles:true}));
+      requestAnimationFrame(()=>requestAnimationFrame(()=>ok(n)));})`)).toBe(1);
+  });
+
+  test('the live overview does not rebuild while the tab is hidden and keeps focus on its tile when it does', async ({ page }) => {
+    await boot(page, '/?demo');
+    await page.evaluate("openOverview(); 0");
+    await expect(page.locator('#ov-overlay.open .ov-tile')).toHaveCount(1);
+    await page.locator('.ov-tile-h').first().focus();
+    await page.evaluate("renderOverview(); 0");
+    expect(await page.evaluate("document.activeElement.classList.contains('ov-tile-h')")).toBe(true);
+    const n = await page.evaluate(`new Promise((ok)=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});
+      let n=0, f=window.renderOverview; window.renderOverview=()=>{n++; f();}; setTimeout(()=>ok(n),1800);})`);
+    expect(n).toBe(0);
+  });
+});

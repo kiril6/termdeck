@@ -57,11 +57,13 @@ function findGlue(x,y,hot,only){
   }
   return null;
 }
+let glueMove=null, glueRaf=0;
 const deskXY=(e)=>{const dr=desktop.getBoundingClientRect();return[e.clientX-dr.left,e.clientY-dr.top];};
 desktop.addEventListener("pointermove",(e)=>{
   if(e.pointerType!=="mouse"||e.buttons||document.body.classList.contains("win-dragging")||glueBtn.contains(e.target))return;   // over the button itself: keep it up
-  const f=findGlue(...deskXY(e),GLUE_HOT);
-  if(f) showGlue(...f); else hideGlueBtn();
+  glueMove=deskXY(e);   // #312: findGlue lays out every window, so run it once per frame with the latest point
+  if(glueRaf)return;
+  glueRaf=requestAnimationFrame(()=>{glueRaf=0; const f=findGlue(...glueMove,GLUE_HOT); if(f) showGlue(...f); else hideGlueBtn();});
 });
 // Touch: no hover, so tap on a shared edge, or finish dragging a window against another, to bring the lock up.
 desktop.addEventListener("pointerdown",(e)=>{
