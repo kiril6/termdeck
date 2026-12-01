@@ -544,7 +544,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
 - 🖥️ **Long-run nudge** — when any command runs past 20s, a ⏳ *"Still working…"* toast (+ OS
   notification) offers to play a game while you wait; click it to open the game armed on that tab.
   Fires **even while you're watching** the terminal (waiting is the point) — only suppressed if a
-  game is already open. Once it finishes, the ✅ done toast reports the run duration (*"finished in Xs"*).
+  game is already open, an agent tab is running, or the terminal is on the alternate screen (vim, less). Closing the tab or window cancels it. Once it finishes, the ✅ done toast reports the run duration (*"finished in Xs"*).
   A 🎮 icon in each window footer opens the game directly.
 
 ## Notifications

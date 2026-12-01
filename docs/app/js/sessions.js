@@ -532,7 +532,7 @@ function closeTab(s,tid){
   const idx=s.tabs.findIndex((t)=>t.id===tid);
   const tab=s.tabs[idx];
   if(findTarget===tab) closeFind();
-  tab.closedByUser=true; clearTimeout(tab.reconnectTimer); stopAgentIdle(s,tab);
+  tab.closedByUser=true; clearTimeout(tab.reconnectTimer); stopAgentIdle(s,tab); clearRunning(s,tab);
   killTabShell(s,tab);
   glDetach(tab); try{tab.term.dispose();}catch{}
   tab.wt.remove(); tab.pane.remove();
