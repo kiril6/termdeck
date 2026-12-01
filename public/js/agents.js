@@ -124,6 +124,7 @@ function renderAgentList(queue){
         pv.addEventListener("click",step(-1)); nx.addEventListener("click",step(1));
         nav.append(pv,lb,nx); info.append(nav);
       }
+      const hid=el("div","agent-shield-note"); hid.textContent="Hidden by the privacy shield"; info.append(hid);   // CSS shows it only while shielded
       const q=el("div","agent-row-ask"); q.textContent=tab.ask.text; q.title=tab.ask.text;
       const kind=tab.ask.ask?.kind, bt=el("div","agent-row-btns");
       const decide=(d)=>{const a=tab.ask; if(!a||!tab.conn?.approve)return; tab.conn.approve(a.reqId,d);};

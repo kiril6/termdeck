@@ -865,6 +865,13 @@ test.describe('live backend', () => {
     const held = hold('AskUserQuestion', { questions });
     const card = page.locator('.agent-q');
     await expect(card.locator('.agent-q-text')).toHaveText('Pick a color');
+    const note = page.locator('.agent-shield-note');
+    await expect(note).toBeHidden();
+    await page.evaluate(() => window.toggleShield());
+    await expect(note).toHaveText('Hidden by the privacy shield');
+    await expect(note).toBeVisible();
+    await expect(card).toBeHidden();
+    await page.evaluate(() => window.toggleShield());
     await expect(page.locator('.agent-row-btns .agent-btn.allow', { hasText: 'Approve' })).toHaveCount(0);   // no plain Approve on a question
     const next = card.getByRole('button', { name: 'Next' });
     await expect(next).toBeDisabled();

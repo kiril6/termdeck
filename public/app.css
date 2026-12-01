@@ -232,6 +232,8 @@ html.is-mac .hint-kbd{letter-spacing:.22em;}   /* inner gap only for mac glyph l
 .agent-q-other{font:inherit;font-size:11px;width:100%;box-sizing:border-box;margin-top:4px;padding:3px 6px;border-radius:5px;border:1px solid var(--line);background:var(--btn-bg);color:inherit;}
 .agent-btn:hover{filter:brightness(1.25);}
 .agent-risk{font-size:10.5px;color:#d9822b;margin-top:3px;}
+.agent-shield-note{display:none;font-size:11px;color:var(--muted);margin-top:3px;}
+html.td-shield .agent-shield-note{display:block;}
 .agent-rule-x{font:inherit;font-size:11px;background:none;border:0;color:var(--muted);cursor:pointer;padding:0 4px;}
 .agent-rule-x:hover{color:#ff9b93;}
 .agent-audit{border-top:1px solid var(--line);margin-top:6px;padding:6px 10px 2px;font-size:10.5px;color:var(--muted);}

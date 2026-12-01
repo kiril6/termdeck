@@ -621,7 +621,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
 - 🖥️ **Privacy shield** (`⌘⌥X`, palette → *Privacy*) — covers what people watching your screen could read
   (screen-share, streaming, a café): every terminal pane, the file viewer and *Review agent changes*, the
   live-overview tiles, the directory tree, the agent queue's request/tool text, question cards (hidden whole, so
-  nothing is answered blind), risk and overlap-warning lines, snippet commands, SSH targets and your own AI CLI preset commands
+  nothing is answered blind; the row says *Hidden by the privacy shield*), risk and overlap-warning lines, snippet commands, SSH targets and your own AI CLI preset commands
   in the palette (labels only; the hidden text isn't searchable either), and toast message text (our own shield
   toasts stay readable; native notifications drop their body). Find-in-terminal is refused on a covered tab.
   Looks (*Privacy & effects…*): **a plain panel** (default, an empty `--panel` cover), **a strong blur** (16px +
