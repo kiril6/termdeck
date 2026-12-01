@@ -620,11 +620,12 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   under `prefers-reduced-motion`.
 - 🖥️ **Privacy shield** (`⌘⌥X`, palette → *Privacy*) — covers what people watching your screen could read
   (screen-share, streaming, a café): every terminal pane, the file viewer and *Review agent changes*, the
-  live-overview tiles, the directory tree, the agent queue's request/tool text, snippet commands and SSH targets
+  live-overview tiles, the directory tree, the agent queue's request/tool text, question cards (hidden whole, so
+  nothing is answered blind), risk and overlap-warning lines, snippet commands, SSH targets and your own AI CLI preset commands
   in the palette (labels only; the hidden text isn't searchable either), and toast message text (our own shield
   toasts stay readable; native notifications drop their body). Find-in-terminal is refused on a covered tab.
   Looks (*Privacy & effects…*): **a plain panel** (default, an empty `--panel` cover), **a strong blur** (16px +
-  60% tint) or **Matrix rain** (panel + rain). Optionally it also blurs tab and window names, folders, the last
+  60% tint) or **Matrix rain** (panel + rain). Optionally it also blurs tab and window names, folders (also in the palette's session list), the last
   command and project names, and hides their hover tooltips (full paths, *Last command*) until names show again. **Top bar**: a *Privacy* split button next to *Theme* — click hides/shows all
   terminals (lit while on); its caret menu has *Hide/Show all*, *this project*, *the focused tab*, *Cover the
   focused tab now* and *Privacy & effects…*. On a tab the global or project shield covers, *Shield this tab* (palette,

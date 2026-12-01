@@ -83,6 +83,28 @@ test.describe('privacy shield', () => {
     await expect(page.locator('#pal-list .pi-sub', { hasText: 'hidden by the privacy shield' })).toHaveCount(0);
   });
 
+  test('shield covers question cards, risk and overlap lines, and AI CLI preset commands', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('td.aicli.v1', JSON.stringify([{ id: 'ai1', label: 'work agent', cmd: 'API_KEY=abc claude' }])));
+    await boot(page, '/?demo');
+    // the queue rows as renderAgentList builds them
+    await page.evaluate(() => {
+      for (const c of ['agent-q', 'agent-risk', 'agent-row-warn']) { const d = document.createElement('div'); d.className = c; d.textContent = 'secret'; document.body.append(d); }
+      window.toggleShield();
+    });
+    for (const c of ['.agent-q', '.agent-risk', '.agent-row-warn']) await expect(page.locator(c).last()).toHaveCSS('visibility', 'hidden');
+    await page.keyboard.press('ControlOrMeta+k');
+    await page.locator('#pal-input').fill('work agent');
+    await expect(page.locator('#pal-list .pi-sub', { hasText: 'Command hidden by the privacy shield' })).toBeVisible();
+    await expect(page.locator('#pal-list')).not.toContainText('API_KEY');
+    await page.locator('#pal-input').fill('API_KEY');   // not searchable either
+    await expect(page.locator('#pal-list')).not.toContainText('work agent');
+    // session folders in the palette follow the "names too" option, like the window titles
+    await page.locator('#pal-input').fill('');
+    await page.locator('#pal-cats .pal-cat', { hasText: 'Sessions' }).click();
+    await page.evaluate(() => document.documentElement.classList.add('td-shield-titles'));
+    await expect(page.locator('#pal-list .pal-sess .pi-sub').first()).toHaveCSS('filter', 'blur(5px)');
+  });
+
   test('every quick toggle in the palette\'s Privacy tab does what it says, and its subtitle shows the new state', async ({ page }) => {
     const errors = await boot(page, '/?demo');
     await page.locator('.win .xterm').first().click();                            // a focused tab for the tab commands

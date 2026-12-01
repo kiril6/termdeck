@@ -219,7 +219,7 @@ function buildPalette(q){
     });
   }
   // ai clis (built-ins + user presets) — one-click agent launch, most-used first
-  const aiAllRanked=aiRanked().filter((p)=>inCat("Agents")&&(!q||p.label.toLowerCase().includes(q)||p.cmd.toLowerCase().includes(q)));
+  const aiAllRanked=aiRanked().filter((p)=>inCat("Agents")&&(!q||p.label.toLowerCase().includes(q)||((!mx.shield||AICLI_BUILTIN.includes(p))&&p.cmd.toLowerCase().includes(q))));   // shielded: your own presets show labels only
   if(aiAllRanked.length){
     const g=el("div","pal-group");g.textContent="AI CLI";palList.append(g);
     const {main,extra}=aiSplit(aiAllRanked);
@@ -231,7 +231,7 @@ function buildPalette(q){
       const ic=el("div","pi-icon");ic.innerHTML=ICON.bot;
       const body=el("div","pi-body");
       const lb=el("div","pi-label");lb.innerHTML=hlMatch(p.label,q);
-      const sb=el("div","pi-sub");sb.textContent=p.cmd;
+      const sb=el("div","pi-sub");sb.textContent=custom&&mx.shield?"Command hidden by the privacy shield":p.cmd;   // a preset command can hold keys
       body.append(lb,sb);item.append(ic,body);
       if(custom){   // only user presets are editable/removable; built-ins are fixed
         const edit=el("button","pi-del pi-edit");edit.innerHTML=ICON_EDIT;edit.title="Edit preset";
@@ -265,7 +265,7 @@ function buildPalette(q){
   if(sess.length){
     const g=el("div","pal-group");g.textContent="Sessions";palList.append(g);
     sess.forEach((s)=>{
-      const item=el("div","pal-item");
+      const item=el("div","pal-item pal-sess");
       const act=s.project===activeProject;
       const ic=el("div","pi-icon");ic.innerHTML=act?'<span class="led live"></span>':'<span class="led"></span>';
       const body=el("div","pi-body");
