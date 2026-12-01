@@ -19,7 +19,13 @@ const OV_RANK={approval:0,waiting:1,working:2,run:3,idle:4,exited:5};   // most 
 const OV_FILTER_STORE="td.ovFilter.v1";
 let ovFilterPref=null;   // "all" | "active" once the user picks; null = auto (Active while anything is running, else All)
 try{const v=localStorage.getItem(OV_FILTER_STORE); if(v==="all"||v==="active") ovFilterPref=v;}catch{}
+// Rebuilds the tiles; keep keyboard focus on the same tile header across the rebuild (#312).
 function renderOverview(){
+  const hs=()=>[...ovBody.querySelectorAll(".ov-tile-h")], i=hs().indexOf(document.activeElement);
+  buildOverview();
+  if(i>=0) (hs()[i]||hs()[hs().length-1])?.focus();
+}
+function buildOverview(){
   const q=new Map(getAgentQueue().map((x)=>[x.tab,x.state]));
   const byProj=new Map(); let nActive=0;
   sessions.forEach((s)=>{ if(s.status==="pending") return; s.tabs.forEach((tab)=>{
@@ -63,7 +69,7 @@ document.getElementById("ov-filter").addEventListener("click",(e)=>{
   ovFilterPref=b.dataset.f; try{localStorage.setItem(OV_FILTER_STORE,ovFilterPref);}catch{}
   renderOverview();
 });
-function openOverview(){closeModals("ov"); ovOverlay.classList.add("open"); renderOverview(); clearInterval(ovTimer); ovTimer=setInterval(renderOverview,1500);}
+function openOverview(){closeModals("ov"); ovOverlay.classList.add("open"); renderOverview(); clearInterval(ovTimer); ovTimer=setInterval(()=>{if(!document.hidden)renderOverview();},1500);}   // #312: nothing to repaint while the tab is hidden
 function closeOverview(){ovOverlay.classList.remove("open"); clearInterval(ovTimer); ovTimer=null;}
 document.getElementById("ov-close").addEventListener("click",closeOverview);
 ovOverlay.addEventListener("click",(e)=>{if(e.target===ovOverlay) closeOverview();});   // a click on the scrim, outside the sheet
@@ -337,3 +343,4 @@ palOverlay.addEventListener("click",closePalette);
 document.getElementById("sc-close").addEventListener("click",()=>scOverlay.classList.remove("open"));
 document.getElementById("about-link").addEventListener("click",openShortcuts);
 scOverlay.addEventListener("click",(e)=>{if(e.target===scOverlay)scOverlay.classList.remove("open");});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&ovTimer)renderOverview();});

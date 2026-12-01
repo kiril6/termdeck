@@ -94,6 +94,11 @@ function refitActive(s){
   const t=activeTab(s); if(!t)return;
   try{t.fit.fit(); if(t.conn?.resize) t.conn.resize(t.term.cols,t.term.rows);}catch{}
 }
+// One refit per frame per window: pointermove and window-resize fire faster than the screen paints.
+function refitSoon(s){
+  if(s.refitQueued)return; s.refitQueued=true;
+  requestAnimationFrame(()=>{s.refitQueued=false; if(sessions.has(s.id)) refitActive(s);});
+}
 function refitTab(s,tab){
   if(s.minimized||s.project!==activeProject||s.activeTabId!==tab.id)return;
   try{tab.fit.fit(); if(tab.conn?.resize) tab.conn.resize(tab.term.cols,tab.term.rows);}catch{}
@@ -137,10 +142,10 @@ function startResize(s,dirs,e){
       else if(side==="s"&&dirs.indexOf("s")>=0){nh=Math.min(nh,h0+ph0-MINH); P.top=py0+nh-h0; P.height=ph0-(nh-h0);}
       else if(side==="n"&&dirs.indexOf("n")>=0){ny=Math.max(ny,y0-(ph0-MINH)); nh=y0+h0-ny; P.height=ph0+(ny-y0);}
       for(const k in P) gp.win.style[k]=P[k]+"px";
-      refitActive(gp);
+      refitSoon(gp);
     }
     win.style.left=nx+"px"; win.style.top=ny+"px"; win.style.width=nw+"px"; win.style.height=nh+"px";
-    refitActive(s);
+    refitSoon(s);
     if(a.guides.length) showGuides(a.guides); else hideGuides();
   };
   const up=(ev)=>{document.removeEventListener("pointermove",mv); document.removeEventListener("pointerup",up); document.removeEventListener("pointercancel",up); hideGuides(); refitActive(s); snapWinHeight(s); if(gp){refitActive(gp); if(!sharedEdge(s,gp)) unglue(s);} scheduleSave(); if(ev.type!=="pointercancel") offerGlue(s,ev);};
