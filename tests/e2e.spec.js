@@ -1732,6 +1732,7 @@ test.describe('refit, glue hover and overview cost (#312)', () => {
     // …but a real size change still reaches the shell
     await page.evaluate("const s=[...sessions.values()][0]; s.win.style.width=(s.win.offsetWidth-160)+'px'; refitActive(s); 0");
     expect(await page.evaluate('window.__resizes')).toBe(base + 1);
+    await page.waitForTimeout(500);   // let the refits queued by the width change and the socket opening finish (slow runners fit late)
     // ten refit requests in one frame fit once
     expect(await page.evaluate(`new Promise((ok)=>{const s=[...sessions.values()][0], t=activeTab(s); let n=0, f=t.fit.fit.bind(t.fit); t.fit.fit=()=>{n++; f();};
       for(let i=0;i<10;i++) refitSoon(s); requestAnimationFrame(()=>requestAnimationFrame(()=>ok(n)));})`)).toBe(1);
