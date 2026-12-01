@@ -31,7 +31,8 @@ function getAgentQueue(){
 // Every string is the agent's own text: textContent only. One question at a time (Back / Next); keys 1-9 pick an option.
 function questionCard(tab){
   const a=tab.ask, qs=a.ask.questions, ui=a.ui||(a.ui={n:0,sel:qs.map(()=>new Set()),text:qs.map(()=>"")});
-  const q=qs[ui.n], sel=ui.sel[ui.n], box=el("div","agent-q"); box.tabIndex=0;
+  const q=qs[ui.n], sel=ui.sel[ui.n], box=el("div","agent-q"); box.tabIndex=0; box.dataset.q=a.reqId+":"+ui.n;
+  box.addEventListener("click",(e)=>e.stopPropagation());   // a click on the card's text is not a click on the row (#306)
   const hd=el("div","agent-q-head"); hd.textContent=(qs.length>1?(ui.n+1)+" / "+qs.length+" \u00b7 ":"")+(q.header?q.header+" \u00b7 ":"")+(q.multiSelect?"pick any":"pick one");
   const qt=el("div","agent-q-text"); qt.textContent=q.question;
   const opts=el("div","agent-q-opts"), btns=[];
@@ -51,7 +52,6 @@ function questionCard(tab){
     btns.push(b); opts.append(b);
   });
   other.addEventListener("input",()=>{ui.text[ui.n]=other.value; if(!q.multiSelect&&other.value.trim()) sel.clear(); sync();});
-  other.addEventListener("click",(e)=>e.stopPropagation());
   const go=()=>{
     if(!answered()) return;
     if(ui.n<qs.length-1){ui.n++; updateAgentOverview(); return;}
@@ -65,6 +65,7 @@ function questionCard(tab){
   deny.addEventListener("click",(e)=>{e.stopPropagation(); if(tab.conn?.approve) tab.conn.approve(a.reqId,"deny");});
   row.append(next,deny);
   box.addEventListener("keydown",(e)=>{
+    if(e.key==="Enter"&&e.repeat){e.preventDefault(); return;}   // a held Enter must not run through the questions
     if(e.target===other){ if(e.key==="Enter"){e.preventDefault(); go();} return; }
     if(/^[1-9]$/.test(e.key)&&+e.key<=q.options.length){e.preventDefault(); toggle(+e.key-1);}
     else if(e.key==="Enter"&&answered()){e.preventDefault(); go();}
@@ -80,11 +81,28 @@ function showPlan(text){
   fileOverlay.classList.add("open"); fileOverlay.focus();
 }
 
+// #306: the list is rebuilt on every agent event, which would drop focus from a half-typed answer. Put it back into the
+// same question of the same request; after Next / Back, onto that request's new card (never onto one of its buttons).
+const cardParts=(box)=>[box,...box.querySelectorAll("button,input")];
+function holdCardFocus(){
+  const a=document.activeElement, box=a?.closest?.(".agent-q");
+  if(!box||!agentList.contains(box)) return ()=>{};
+  const key=box.dataset.q, i=cardParts(box).indexOf(a), from=a.selectionStart, to=a.selectionEnd;
+  return ()=>{
+    const cards=[...agentList.querySelectorAll(".agent-q")], req=key.split(":")[0]+":";
+    const same=cards.find((b)=>b.dataset.q===key), t=same?cardParts(same)[i]:cards.find((b)=>b.dataset.q.startsWith(req));
+    if(!t) return;
+    t.focus({preventScroll:true});
+    if(t.tagName==="INPUT") t.setSelectionRange(from,to);
+  };
+}
+
 function renderAgentList(queue){
   if(!agentList) return;
   if(!queue) queue=getAgentQueue();
   const ut=usageSum();
   if(agentPopCount){agentPopCount.textContent=queue.length+" active"+(ut.tokens?" \u00b7 "+fmtTok(ut.tokens)+" tok":""); agentPopCount.title=ut.tokens?ut.tabs+" agent"+(ut.tabs===1?"":"s")+" \u00b7 "+usageTip(ut):"";}
+  const refocus=holdCardFocus(), scrolled=agentList.scrollTop;
   agentList.innerHTML="";
   if(!queue.length){
     const emp=el("div","agent-empty");
@@ -157,6 +175,8 @@ function renderAgentList(queue){
     });
     agentList.append(row);
   });
+  agentList.scrollTop=scrolled;
+  refocus();
 }
 
 function updateAgentOverview(){
