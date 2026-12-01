@@ -953,6 +953,54 @@ test.describe('live backend', () => {
     }
   });
 
+  test('a tab or project shield keeps the command out of native notifications (#307)', async ({ page }) => {
+    const ids = [];
+    page.on('websocket', (ws) => { const m = /[?&]id=([^&]+)/.exec(ws.url()); if (m) ids.push(decodeURIComponent(m[1])); });
+    await page.addInitScript(() => {   // record what would go to the OS, as if the window were in the background
+      window.__notes = [];
+      window.Notification = class { static permission = 'granted'; static requestPermission() {} constructor(title, o) { window.__notes.push(title + ' | ' + (o?.body || '')); } close() {} };
+      document.hasFocus = () => false;
+    });
+    await boot(page, '/');
+    await expect.poll(() => ids.length).toBe(1);
+    const id = ids[0];
+    const hold = () => page.request.post('/api/agent-events', { data: { id, type: 'permission_request', agent: 'claude', tool: 'Bash', detail: 'echo SECRETWORD', command: 'echo SECRETWORD', cwd: '/tmp', wait: true } });
+    const notes = () => page.evaluate(() => window.__notes.splice(0));
+    const autoAllowed = async () => {
+      await page.evaluate(() => { window.__notes.length = 0; });
+      expect(await (await hold()).json()).toEqual({ decision: 'allow' });
+      await expect.poll(() => page.evaluate(() => window.__notes.some((n) => n.includes('Auto-allowed by rule')))).toBe(true);
+      return (await notes()).join('\n');
+    };
+    try {
+      await page.request.post('/api/agent-events', { data: { id, type: 'tool_start', agent: 'claude', tool: 'Read' } });
+      await page.locator('#agent-btn').click();
+      const first = hold();
+      await page.getByRole('button', { name: 'Always allow…' }).click();
+      await page.getByRole('button', { name: 'Always allow', exact: true }).click();
+      expect(await (await first).json()).toEqual({ decision: 'allow' });
+      // everything sent so far (the "Needs approval" one included) names the session, never the command, except the rule-saved note
+      expect((await notes()).filter((n) => !n.includes('rule saved')).join('\n')).not.toContain('SECRETWORD');
+      expect(await autoAllowed()).toContain('SECRETWORD');                         // control: unshielded, the command is there
+      for (const toggle of ['toggleTabShield(s, s.tabs[0])', 'toggleProjectShield(s.project)']) {
+        await page.evaluate(`{ const s = [...sessions.values()][0]; ${toggle}; }`);
+        expect(await autoAllowed()).not.toContain('SECRETWORD');
+        await page.evaluate(`{ const s = [...sessions.values()][0]; ${toggle}; }`);
+      }
+      // a request that still needs a click, on a covered tab
+      await page.evaluate(`{ const s = [...sessions.values()][0]; toggleTabShield(s, s.tabs[0]); window.__notes.length = 0; }`);
+      await page.request.post('/api/agent-events', { data: { id, type: 'tool_start', agent: 'claude', tool: 'Read' } });   // back to working, so the next request is a new block
+      await expect.poll(() => page.evaluate('[...sessions.values()][0].tabs[0].approval')).toBeFalsy();
+      page.request.post('/api/agent-events', { data: { id, type: 'permission_request', agent: 'claude', tool: 'Bash', detail: 'echo OTHERSECRET', command: 'echo OTHERSECRET', cwd: '/tmp', wait: true } }).catch(() => {});
+      await expect.poll(() => page.evaluate(() => window.__notes.some((n) => n.includes('Needs approval')))).toBe(true);
+      expect((await notes()).join('\n')).not.toContain('OTHERSECRET');
+      await page.evaluate(`{ const s = [...sessions.values()][0]; toggleTabShield(s, s.tabs[0]); }`);
+    } finally {
+      const { rules } = await (await page.request.get('/api/approval-rules')).json();
+      for (const r of rules) await page.request.delete('/api/approval-rules/' + r.id);
+    }
+  });
+
   test('agent queue: red → amber → working, badge follows', async ({ page, request }) => {
     const ids = [];
     page.on('websocket', (ws) => { const m = /[?&]id=([^&]+)/.exec(ws.url()); if (m) ids.push(decodeURIComponent(m[1])); });
