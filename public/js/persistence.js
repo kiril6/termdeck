@@ -102,7 +102,7 @@ function importSettings(){
    processes — and carries no agent/resume commands, so restoring can never launch an agent by itself. ── */
 const LAYOUTS_LS="td.layouts.v1";
 const lsLayouts=()=>{try{const a=JSON.parse(localStorage.getItem(LAYOUTS_LS));return Array.isArray(a)?a:[];}catch{return [];}};
-const layoutMeta=(l)=>({id:l.id,name:l.name,savedAt:l.savedAt,projects:l.data.projects.length,windows:l.data.sessions.length});
+const layoutMeta=(l)=>({id:l.id,name:l.name,savedAt:l.savedAt,projects:l.data.projects?.length||0,windows:l.data.sessions?.length||0});
 async function layoutFetch(url,opt){
   const r=await fetch(url,opt); const j=await r.json().catch(()=>({}));
   if(!r.ok) throw new Error(j.error||("HTTP "+r.status)); return j;

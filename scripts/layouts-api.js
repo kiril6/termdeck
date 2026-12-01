@@ -10,7 +10,7 @@ const { createStore } = require('./json-store');
 
 const LAYOUTS_FILE = path.join(os.homedir(), '.termdeck', 'layouts.json');
 const MAX_LAYOUTS = 50;
-const layoutMeta = (l) => ({ id: l.id, name: l.name, savedAt: l.savedAt, projects: l.data.projects.length, windows: l.data.sessions.length });
+const layoutMeta = (l) => ({ id: l.id, name: l.name, savedAt: l.savedAt, projects: l.data.projects?.length || 0, windows: l.data.sessions?.length || 0 });   // a damaged entry must not break the list
 const validLayout = (d) => d && typeof d === 'object' && Array.isArray(d.projects) && Array.isArray(d.sessions) && d.projects.length > 0 && d.projects.length <= 50 && d.sessions.length <= 200;
 
 module.exports = function layoutsApi({ apiGuard }) {
