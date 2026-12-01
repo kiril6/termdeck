@@ -66,7 +66,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
 - 🖥️ **Save output** — right-click → *Save output…* downloads the scrollback as a `.log`
   (xterm serialize addon). Known secret shapes are replaced with `[REDACTED]` (#226, `public/js/redact.js`: API keys, GitHub/AWS/Slack/npm tokens,
   JWTs, private keys, `Authorization:` headers, `user:pass@` URLs, `NAME_TOKEN=value` assignments) and the toast says so; *Save output (unredacted)…* keeps the raw text.
-- 🖥️ **GPU rendering** — WebGL renderer for every terminal on screen (up to 12 at once; browsers allow ~16 per page). Hidden terminals (other projects, minimized windows, background tabs) give theirs up when a shown one needs it, the one shown longest ago first. If the GPU drops a context (sleep/wake, driver reset), that terminal draws with the DOM renderer and gets WebGL back when shown again or a few seconds later.
+- 🖥️ **GPU rendering** — WebGL renderer for every terminal on screen (up to 12 at once; browsers allow ~16 per page). Hidden terminals (other projects, minimized windows, background tabs) give theirs up when a shown one needs it, the one shown longest ago first. If the GPU drops a context (sleep/wake, driver reset), that terminal draws with the DOM renderer and gets WebGL back when shown again or a few seconds later. A failed attach is retried; only three failures in a row keep the page on the DOM renderer.
 - 🔌 **Live working directory** — each window's cwd badge follows the shell as it `cd`s. The backend
   polls each shell's real working dir from the OS (~1.5s) and pushes it on change — no shell config
   or OSC 7 needed. Linux reads `/proc/<pid>/cwd`; macOS runs one batched `lsof` for all shells;
@@ -457,7 +457,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   conversation total; the browser keeps it **per tab** and shows it on the **queue row** (`361k tok`), the **queue
   header** (`1 active · 361k tok`, all projects) and the **project tab tooltip** (`2 agents · …`). A tab's report
   *replaces* its entry (it is already a total); a project total is the sum of its tabs, closed ones included, since
-  they cost money. Stored in `localStorage` `td.usage.v1` (7-day prune) so a reload keeps it; palette → **Reset
+  they cost money. A window moved to another project takes its totals with it. Stored in `localStorage` `td.usage.v1` (7-day prune) so a reload keeps it; palette → **Reset
   usage** clears it. **What a "token" is:** new input + cache writes + output; **cache reads are shown separately**
   in the tooltip (≈98 % of the volume, and repeats). Claude's transcript repeats a message per streamed block, so
   the helper sums per message id — a naive sum double-counts ~2× (`scripts/check-usage.js` pins it). **Not
@@ -536,7 +536,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   Header dropdowns pick the game — **🦖 Dino** (Space/↑/click to jump) or **🐍 Snake**
   (arrows/WASD to steer) — and the **watch scope**: *just this tab* (default), *all tabs in
   this window*, or *every shell in this project*. `P` pauses, `Esc` closes; click/tap fires on
-  press (no lag). Arms on the focused terminal; when a matching shell's command finishes (same
+  press (no lag). The games run by time, at the same speed on 60 Hz and 120 Hz screens. Arms on the focused terminal; when a matching shell's command finishes (same
   done-heuristic as command-done alerts) a green in-game banner names it — the game never
   auto-closes, you decide when to leave. Plays solo if no terminal is focused.
   Each game keeps its **best score** in this browser (survives reloads): the corner reads *score N · best M*, and
@@ -550,7 +550,8 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
 ## Notifications
 - 🖥️ **Actionable toasts linger** — a toast with a click action (jump to a session, reveal a window…) stays at least 10s, is keyboard-focusable (Tab, Enter/Space to act), and its countdown pauses while the pointer is over it **or** it has focus, re-arming only once both are gone. Sticky (0 ms) toasts stay sticky.
 - 🖥️ In-app toasts, mirrored to native desktop notifications **only when the window is unfocused**
-  (opt-in via browser permission). Hovering a toast **pauses its auto-hide** (so you can read or
+  (opt-in via browser permission: termdeck offers it once, in a toast you click, the first time there is something to tell you
+  about; palette → *Enable desktop notifications* asks any time). Hovering a toast **pauses its auto-hide** (so you can read or
   click it, e.g. the game offer); moving the pointer away re-arms the countdown. ✕ dismisses now.
 - 🖥️ **Command-done alerts** — a shell you're not watching finishing (prompt returns `$ # % >`,
   bell, or OSC 133;D shell-integration mark) fires a toast/notification. 3s per-tab cooldown on the
@@ -743,7 +744,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
 - 🖥️ **Export / import settings** — palette → *Export settings…* downloads `termdeck-settings.json`
   (`{termdeck:"settings", version:1, settings:{…}}`) with this browser's theme, terminal font, scrollback, snippets, SSH
   hosts, AI CLI presets, pets and the tree / overview toggles — not the window layout (*Save layout as…*) and nothing
-  per-tab (lock, caches, usage, the tour). *Import settings…* takes only those known keys with string values, asks first
+  per-tab (lock, caches, usage, the tour, the notification offer). *Import settings…* takes only those known keys with string values, asks first
   (it warns that snippets and AI presets run commands), writes them over the same keys here, and reloads; terminals
   reconnect. A file from a newer format, invalid JSON or a non-settings file is refused with a toast.
   Saved snippets, SSH hosts and AI CLI presets load only entries with the text fields they need (a name and a
@@ -874,7 +875,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   (hover for the full text) and, for dev servers, a **globe icon** in the footer action group, left of the snippet icon (tooltip = the port; click opens `http://localhost:PORT` in a new tab when termdeck itself is open on localhost; over a tunnel/proxy such as Tailscale Serve that port isn't reachable from your device, so it's info only). **Right-click** the globe for *Open*, *Copy URL* and, last, *Stop server*: `POST /api/stop-port` takes only the terminal id + port, finds the listener with `lsof`, and SIGTERMs it only if it is the terminal's own shell tree (404 otherwise; macOS/Linux, not Windows). Both are
   heuristics kept deliberately conservative: the command is what you *typed* at Enter, recorded only when the line was plain
   typing (backspace OK; history recall, tab-complete or cursor keys make it unreliable, so nothing is recorded), not in a
-  full-screen app or agent tab, and not answering a `password:`/`passphrase:`/`token:`-style prompt. The port is the latest
+  full-screen app or agent tab, and not answering a `password:`/`passphrase:`/`token:`-style prompt. Known secret shapes typed as arguments (`export API_KEY=…`) show as `[REDACTED]` (pattern based, best effort). The port is the latest
   `localhost` / `127.0.0.1` / `0.0.0.0` / `[::1]` `:PORT` in the current output (ANSI stripped; on reattach only the screen
   tail is scanned) and clears when the prompt returns. Browser-only, per tab, never sent to the server or saved.
 - 🔌 **`termdeck uninstall`** — removes what termdeck set up, after one confirmation listing every step (`--dry-run`

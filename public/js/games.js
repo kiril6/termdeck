@@ -103,9 +103,14 @@ function gReset(){gCur.reset();gameBn.classList.remove("show");gDraw();}
 function gDraw(){gctx.clearRect(0,0,CW,CH);const c=gColors();gCur.draw(c);
   if(gState.paused)gOverText("paused — P to resume",c);}
 function gStep(){
-  if(!gState.over&&!gState.paused){gCur.step(); if(gState.over){const n=gCur.points(); if(n>gBest()){gState.newBest=true; gSaveBest(n);}}}
-  gDraw();}
-function gLoop(){gStep();gameRAF=requestAnimationFrame(gLoop);}
+  if(!gState.over&&!gState.paused){gCur.step(); if(gState.over){const n=gCur.points(); if(n>gBest()){gState.newBest=true; gSaveBest(n);}}}}
+// #313: the games count in steps of 1/60 s, so run them by time: a 120 Hz screen must not play twice as fast.
+const G_STEP=1000/60;
+let gPrev=0, gAcc=0;
+function gLoop(now){
+  gAcc+=gPrev?Math.min(100,now-gPrev):G_STEP; gPrev=now;
+  for(;gAcc>=G_STEP-1;gAcc-=G_STEP) gStep();   // 1 ms of slack so frame jitter at 60 Hz doesn't skip and double
+  gDraw(); gameRAF=requestAnimationFrame(gLoop);}
 function gKey(e){
   if(e.target===gameScope||e.target===gamePick)return;   // dropdowns handle their own keys
   if(e.key==="Escape"){closeGame();return;}
@@ -133,9 +138,9 @@ function openGame(){
   // blur the <select> after choosing so arrow keys steer the game, not the dropdown
   gameScope.onchange=()=>{gameArm();gameCv.focus();};
   gamePick.onchange=()=>{gSelect(gamePick.value);gameCv.focus();};
-  gameUpdElapsed(); gameElapsedTick=setInterval(gameUpdElapsed,1000);
+  gameUpdElapsed(); clearInterval(gameElapsedTick); gameElapsedTick=setInterval(gameUpdElapsed,1000);   // already open: don't stack a second one
   gameCv.focus();                     // keys reach the game, not a stray control
-  if(!gameRAF)gLoop();
+  if(!gameRAF){gPrev=gAcc=0; gameRAF=requestAnimationFrame(gLoop);}
 }
 function closeGame(){
   gameOv.classList.remove("open");

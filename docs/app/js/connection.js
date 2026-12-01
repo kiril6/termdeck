@@ -56,7 +56,7 @@ function trackInput(tab,d){
   for(const ch of d){
     if(ch==="\r"||ch==="\n"){
       const cmd=tab.line.trim();
-      if(cmd&&!tab.lineBad&&!tab.agent&&tab.term.buffer.active.type!=="alternate"&&!SECRET_PROMPT_RE.test(tab.outTail||"")) tab.lastCmd=cmd.slice(0,200);
+      if(cmd&&!tab.lineBad&&!tab.agent&&tab.term.buffer.active.type!=="alternate"&&!SECRET_PROMPT_RE.test(tab.outTail||"")) tab.lastCmd=redactSecrets(cmd).slice(0,200);   // #313: `export API_KEY=…` must not sit in the footer
       tab.line="";tab.lineBad=false;
     }else if(ch==="\x7f")tab.line=tab.line.slice(0,-1);
     else if(ch==="\x03"){tab.line="";tab.lineBad=false;}
@@ -158,6 +158,10 @@ function updateUsageViews(){
     nm.title="Double-click to rename"+(u.tokens?"\n"+u.tabs+" agent"+(u.tabs===1?"":"s")+" \u00b7 "+usageTip(u):"");
   });
   if(agentPop&&agentPop.classList.contains("open")) renderAgentList();
+}
+function moveUsage(sid,pid){   // #313: a window's totals follow it to its new project, closed tabs included
+  for(const k in usage.tabs) if(k.startsWith(sid+"-")) usage.tabs[k].p=pid;
+  saveUsage(); updateUsageViews();
 }
 function resetUsage(){usage={tabs:{}};saveUsage();updateUsageViews();toast(ICON.bot,"Usage reset","Token totals cleared",2200);}
 function evtSummary(tab){

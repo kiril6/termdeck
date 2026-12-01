@@ -501,6 +501,74 @@ test.describe('demo mode (no backend)', () => {
   });
 });
 
+test.describe('small leaks and polish (#313)', () => {
+  test('footer redacts a typed secret; usage follows a moved window; a cancelled drag ends', async ({ page }) => {
+    await boot(page, '/?demo');
+    expect(await page.evaluate("const t=activeTab([...sessions.values()][0]); t.agent=false; t.line=''; trackInput(t,'export API_KEY=abcdef123456\\r'); t.lastCmd")).toBe('export API_KEY=[REDACTED]');
+    const head = page.locator('.win-head').first(), win = page.locator('.win').first();
+    // a bare spot of the header: tabs and buttons don't drag
+    const b = await head.evaluate((h) => { const r = h.getBoundingClientRect(), y = r.y + r.height / 2;
+      for (let x = r.x + 4; x < r.right; x += 4) { const n = document.elementFromPoint(x, y); if (n && h.contains(n) && !n.closest('.win-ctrls,.wtab,.wtab-add,.wtabs-edge')) return { x, y }; } return null; });
+    const start = await win.boundingBox();
+    await page.mouse.move(b.x, b.y); await page.mouse.down(); await page.mouse.move(b.x + 30, b.y + 32);
+    expect(await win.boundingBox()).not.toEqual(start);        // the drag is under way
+    await page.evaluate(() => document.dispatchEvent(new PointerEvent('pointercancel')));
+    const at = await win.boundingBox();
+    await page.mouse.move(b.x + 140, b.y + 150);
+    expect(await win.boundingBox()).toEqual(at);
+    await page.mouse.up();
+    expect(await page.evaluate("const s=[...sessions.values()][0]; usage.tabs[s.id+'-gone']={t:5,c:0,ts:Date.now(),p:s.project}; addProject(); const to=[...projects.keys()].pop(); moveSessionToProject(s,to); usage.tabs[s.id+'-gone'].p===to")).toBe(true);
+  });
+
+  test('game runs by time with one timer; a failed WebGL attach is retried; closed rain canvases are dropped', async ({ page }) => {
+    await boot(page, '/?demo');
+    const steps = await page.evaluate(`
+      let live=0; const si=window.setInterval, ci=window.clearInterval;
+      window.setInterval=(f,ms)=>{live++; return si(f,ms);}; window.clearInterval=(id)=>{if(id) live--; ci(id);};
+      openGame(); openGame();
+      let n=0; const real=gCur.step; gCur.step=()=>{n++;};
+      gPrev=gAcc=0;
+      for(let i=0;i<=120;i++){gLoop(1000+i*1000/120); cancelAnimationFrame(gameRAF);}   // one second of a 120 Hz screen
+      gCur.step=real; closeGame();
+      window.setInterval=si; window.clearInterval=ci;
+      [n, live]`);
+    expect(steps[0]).toBeGreaterThanOrEqual(60);
+    expect(steps[0]).toBeLessThanOrEqual(62);
+    expect(steps[1]).toBe(0);
+
+    // stub addons, so this needs no real WebGL2 (headless Firefox has none)
+    expect(await page.evaluate(`(async()=>{
+      const Real=window.WebglAddon.WebglAddon, frame=()=>new Promise((r)=>requestAnimationFrame(()=>r()));
+      const sync=async()=>{syncWebgl(); await frame(); await frame();};
+      const t=activeTab([...sessions.values()][0]); await frame(); glDetach(t); glFails=0;
+      window.WebglAddon.WebglAddon=function(){throw new Error('no');}; await sync(); const failed=glFails;
+      window.WebglAddon.WebglAddon=class{onContextLoss(){} activate(){} dispose(){}}; await sync(); const got=!!t.webgl;
+      glDetach(t); window.WebglAddon.WebglAddon=Real;
+      return [failed, got, glFails];
+    })()`)).toEqual([1, true, 0]);
+
+    await page.evaluate("mx.shieldStyle='rain'; setShield(true)");
+    await expect.poll(() => page.evaluate(() => window.mxStats().length)).toBeGreaterThan(0);
+    // read in the same task as the close: the rain loop would prune it a frame later anyway, a paused or still canvas never
+    expect(await page.evaluate("closeSession([...sessions.values()][0]); window.mxStats().length")).toBe(0);
+  });
+
+  test('desktop notifications are offered once, with context, not on the first click', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.asked = 0;
+      window.Notification = class { static permission = 'default'; static requestPermission() { window.asked++; return Promise.resolve('granted'); } };
+    });
+    await boot(page, '/?demo');
+    await page.locator('.win-head').first().click();
+    expect(await page.evaluate(() => window.asked)).toBe(0);
+    await page.evaluate("notifyToast('done',ICON.check,'Done','x',3000); notifyToast('done',ICON.check,'Done','y',3000)");
+    const offer = page.locator('.toast', { hasText: 'Desktop notifications?' });
+    await expect(offer).toHaveCount(1);
+    await offer.click();
+    await expect.poll(() => page.evaluate(() => window.asked)).toBe(1);
+  });
+});
+
 test.describe('tree find (#167)', () => {
   test('/ focuses the box; filters the demo tree by name; Esc restores the tree', async ({ page }) => {
     const errors = await boot(page, '/?demo');

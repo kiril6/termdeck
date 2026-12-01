@@ -126,6 +126,7 @@ function moveSessionToProject(s,pid){
   if([...sessions.values()].filter((x)=>x.project===pid).length>=MAX_TERMS){toast(ICON.warn,"Limit reached","Max "+MAX_TERMS+" terminals per project"); return;}
   const oldPid=s.project;
   s.project=pid;
+  moveUsage(s.id,pid);
   const b=pid===activeProject;
   s.win.style.display=b&&!s.minimized?"":"none";
   s.chip.style.display=b?"":"none";
@@ -553,7 +554,7 @@ function activeTab(s){return s.tabs.find((t)=>t.id===s.activeTabId)||s.tabs[0];}
 // recycling the one shown longest ago. A lost context (GPU reset, sleep/wake) is re-created when the terminal is
 // shown again, or after a back-off while it stays on screen.
 const GL_MAX=12;                 // = MAX_TERMS: every window of a project at once, with headroom for other pages
-let glOff=false;                 // no WebGL2 here: stay on the DOM renderer
+let glFails=0;                   // attaches failed in a row; 3 = no usable WebGL2 here: stay on the DOM renderer (#313)
 let glLost=0;                    // contexts lost so far: sets the retry back-off
 const glTabs=new Set();          // tabs holding a WebglAddon
 function glDetach(t){
@@ -569,14 +570,15 @@ function glAttach(t){
     a.onContextLoss(()=>{ if(t.webgl!==a) return; glDetach(t); setTimeout(syncWebgl,1000*Math.min(64,2**++glLost)); });
     t.term.loadAddon(a); t.webgl=a; glTabs.add(t);
     t.glCanvas=[...t.term.element.querySelectorAll("canvas")].find((c)=>!before.has(c)&&!/-layer\b/.test(c.className))||null;   // not its 2D xterm-*-layer canvases
-  }catch{ glOff=true; }
+    glFails=0;
+  }catch{ glFails++; }
 }
 let glQueued=false;
 function syncWebgl(){              // batched to the next frame: callers change visibility in several steps
   if(glQueued) return; glQueued=true;
   requestAnimationFrame(()=>{
     glQueued=false;
-    if(glOff||!window.WebglAddon) return;
+    if(glFails>=3||!window.WebglAddon) return;
     const now=performance.now(), shown=[];
     sessions.forEach((s)=>{ const t=s.project===activeProject&&!s.minimized&&activeTab(s); if(t&&!t.closedByUser){ t.glShown=now; shown.push(t); } });
     for(const t of shown.slice(0,GL_MAX)){
@@ -586,7 +588,7 @@ function syncWebgl(){              // batched to the next frame: callers change 
         if(!old) break;
         glDetach(old);
       }
-      glAttach(t);
+      if(glFails<3) glAttach(t);
     }
   });
 }

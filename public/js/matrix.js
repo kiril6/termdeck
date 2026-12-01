@@ -447,6 +447,7 @@ function setBg(on){mx.bg=on; mxSave(); mxBgSync(); mxTimerEnsure(); ambientEmit(
 function matrixSync(queue){
   const st=queue.some((x)=>x.state!=="working")?"calm":queue.length?"working":"idle";
   const changed=st!==mxState; mxState=st;
+  mxRains.forEach((r)=>{if(!r.cv.isConnected) mxDrop(r);});   // #313: a closed pane's rain; the loop only prunes while it runs
   sessions.forEach((s)=>s.tabs.forEach((t)=>mxVeilEval(s,t)));
   mxBgSync();
   if(changed) ambientEmit();
