@@ -28,11 +28,11 @@ const EDITOR = process.env.TD_EDITOR || 'code';     // fixed by config, never by
 
 module.exports = function fsApi({ apiGuard, expandDir, safeDir }) {
   const r = express.Router();
-  r.get('/api/ls', apiGuard, (req, res) => {
+  r.get('/api/ls', apiGuard, async (req, res) => {
     const dir = expandDir(req.query.dir);
     if (!safeDir(dir)) return res.status(404).json({ error:'not a directory', dir });
     let ents;
-    try { ents = fs.readdirSync(dir, { withFileTypes:true }); }
+    try { ents = await fs.promises.readdir(dir, { withFileTypes:true }); }
     catch (e) { return res.status(403).json({ error:e.code || 'read failed', dir }); }
     const all = req.query.all === '1';                 // ?all=1 → include dotfiles (sidebar "show hidden")
     const entries = ents
@@ -43,7 +43,7 @@ module.exports = function fsApi({ apiGuard, expandDir, safeDir }) {
   });
   // /api/find — filename search under a root for the tree's filter box (#167). Breadth-first so shallow hits come
   // first; skips node_modules/.git, never follows symlinks, and is capped on depth, visited dirs and results.
-  r.get('/api/find', apiGuard, (req, res) => {
+  r.get('/api/find', apiGuard, async (req, res) => {
     const dir = expandDir(req.query.dir);
     if (!safeDir(dir)) return res.status(404).json({ error:'not a directory', dir });
     const q = String(req.query.q || '').trim().toLowerCase().slice(0, 200);
@@ -55,7 +55,7 @@ module.exports = function fsApi({ apiGuard, expandDir, safeDir }) {
       const { abs, rel, depth } = queue.shift();
       if (++visited > FIND_MAX_DIRS) { truncated = true; break; }
       let ents;
-      try { ents = fs.readdirSync(abs, { withFileTypes:true }); } catch { continue; }
+      try { ents = await fs.promises.readdir(abs, { withFileTypes:true }); } catch { continue; }   // async: a big tree must not stall the terminals (#304)
       for (const e of ents) {
         if (!all && e.name.startsWith('.')) continue;
         const isDir = e.isDirectory();                  // a symlinked dir reports false → listed but not entered

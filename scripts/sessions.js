@@ -230,7 +230,7 @@ function createSessions({ pty, live, approvals, secret, home, logDir, safeDir })
     } catch (e) { console.error('  [log] save failed:', e.message); }
   }
 
-  function onConnection(ws, req) {
+  function onConnection(ws, req, existed) {
     const q     = url.parse(req.url, true).query;
     const id    = String(q.id || genId());
     // The app sends `<window>-<tab>` (letters, digits). Anything else is refused, never rewritten into a valid one.
@@ -281,10 +281,8 @@ function createSessions({ pty, live, approvals, secret, home, logDir, safeDir })
     if (TMUX_OK) {
       const name = tmuxSessionName(id);
       const env  = agentEnv(id, process.env); delete env.TMUX;   // avoid nested-session warning if server runs inside tmux
-      // Whether the session already exists decides if `cmd` should run: only on a fresh create,
-      // never on a reattach (else the startup command re-fires every server restart).
-      let existed = false;
-      try { execFileSync('tmux', ['has-session', '-t', tmuxTarget(name)], { stdio:'ignore' }); existed = true; } catch {}
+      // `existed` decides if `cmd` should run: only on a fresh create, never on a reattach
+      // (else the startup command re-fires every server restart).
       try {
         term = pty.spawn('tmux', ['new-session', '-A', '-D', '-s', name, '-c', cwd,
                                      ...(tmuxEnvFlags ? ['-e', 'TD_ID=' + id, '-e', 'TD_URL=' + AGENT_URL, '-e', 'TD_HOOK=' + AGENT_HOOK, '-e', 'TD_HOOK_AUTH=' + access.hookAuth(secret, id)] : []),
@@ -360,12 +358,23 @@ function createSessions({ pty, live, approvals, secret, home, logDir, safeDir })
     if (runCmd) setTimeout(() => { try { sess.term.write(cmd + '\r'); } catch {} }, 300);
     bindWsEvents(ws, id);
   }
-  function handleConnection(ws, req) {
-    try { onConnection(ws, req); }
+  function connect(ws, req, existed) {
+    try { onConnection(ws, req, existed); }
     catch (e) {                                                   // a failed attach/spawn closes this socket, not the server
       console.error('  [ws] connection failed:', e.stack || e.message);
       try { send(ws, { type:'error', code:'server_error' }); ws.close(1011); } catch {}
     }
+  }
+  // The one slow question (does the tmux session exist?) is asked before onConnection, async so a layout restore
+  // doesn't stall every shell (#304). onConnection stays synchronous: its checks and live.set can't interleave.
+  function handleConnection(ws, req) {
+    const id = String(url.parse(req.url, true).query.id || '');
+    if (!TMUX_OK || !VALID_ID.test(id) || live.has(id)) return connect(ws, req, false);
+    ws.pause();                                                   // no listeners yet: hold what the client already sends
+    execFile('tmux', ['has-session', '-t', tmuxTarget(tmuxSessionName(id))], (err) => {
+      if (ws.readyState === 1) connect(ws, req, !err);            // gone meanwhile: a shell spawned now would never be reaped
+      ws.resume();
+    });
   }
 
   function bindWsEvents(ws, id) {

@@ -106,6 +106,19 @@ setTimeout(() => { console.error('tmux.test: timed out'); cleanup(1); }, 60000).
     const ka = await open(id + 'att');                                  // attached: owned by a live terminal, never listed
     assert.ok(!(await api('GET', '/api/orphans')).names.includes('td_' + id + 'att'), 'an attached session is not an orphan');
     ka.ws.send(JSON.stringify({ type: 'kill' }));
+
+    // A new id asks tmux first (async, #304): input sent right at 'open' is held, and two sockets racing share one shell.
+    const early = id + 'early';
+    const raw = () => new Promise((ok) => {
+      const ws = new WebSocket(`ws://127.0.0.1:${port}/?id=${early}&cols=100&rows=30`, { headers: { Origin: `http://127.0.0.1:${port}`, Cookie: 'td_token=' + secret } });
+      const msgs = []; ws.on('message', (m) => msgs.push(JSON.parse(m)));
+      ws.on('open', () => { ws.send(JSON.stringify({ type: 'input', data: 'echo EARLY=$((6*7))\r' })); ok({ ws, msgs }); });
+    });
+    const [e1, e2] = await Promise.all([raw(), raw()]);
+    assert.ok(await until(() => (out(e1) + out(e2)).includes('EARLY=42')), 'input sent at open reaches the shell');
+    assert.strictEqual(tmux('list-sessions', '-F', '#{session_name}').split('\n').filter((n) => n === 'td_' + early).length, 1);
+    assert.ok(await until(() => [e1, e2].filter((k) => k.msgs.some((m) => m.type === 'taken')).length === 1), 'one socket took over, one shell');
+    for (const k of [e1, e2]) k.ws.send(JSON.stringify({ type: 'kill' }));
     console.log('tmux.test: ok');
     cleanup(0);
   } catch (e) { console.error(e); cleanup(1); }
