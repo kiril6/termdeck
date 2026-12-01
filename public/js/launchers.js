@@ -264,7 +264,7 @@ async function openAgentDiff(){
   const p=projects.get(activeProject);
   const dir=p?.root;
   if(!dir){toast(ICON.warn,"No project root","This project isn’t rooted at a folder",4000);return;}
-  closeModals("file");
+  closeModals("file"); const seq=++fvSeq;
   fvName.textContent="Changes — "+(p.name||"");
   fvPath.textContent=dir;
   fvTog.hidden=true;
@@ -274,8 +274,9 @@ async function openAgentDiff(){
   try{
     const r=await fetch("/api/git/diff?dir="+encodeURIComponent(dir)+"&base="+encodeURIComponent(p.base||"HEAD"));
     j=await r.json().catch(()=>({}));
+    if(seq!==fvSeq)return;
     if(!r.ok){fvBody.textContent="⚠ "+(j.error||("HTTP "+r.status));return;}
-  }catch(e){fvBody.textContent="⚠ "+e.message;return;}
+  }catch(e){if(seq===fvSeq)fvBody.textContent="⚠ "+e.message;return;}
   if(!j.files?.length&&!j.diff){fvBody.textContent="No changes since this branch was cut.";return;}
   fvBody.className="fv-body"; fvBody.textContent="";
   fvMode="diff"; fvRoot=dir; fvProject=activeProject; hideSendBtn();
