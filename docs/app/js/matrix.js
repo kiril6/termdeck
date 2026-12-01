@@ -223,6 +223,7 @@ function mxShieldSync(){
     s.tabs.forEach((t)=>{
       const on=tabShielded(s,t);
       t.pane.classList.toggle("mx-lock",on);
+      document.querySelectorAll('[data-term="'+CSS.escape(s.id+"-"+t.id)+'"]').forEach((n)=>n.classList.toggle("shielded",on));   // its queue and audit rows
       t.pane.classList.toggle("mx-through",!on&&wideShielded(s));
       const rain=on&&mxShieldStyle()==="rain";
       if(rain&&!t.srain){const cv=el("canvas","mx-srain"); t.pane.append(cv); t.srain=mxRain(cv,"shield");}

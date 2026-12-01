@@ -105,6 +105,34 @@ test.describe('privacy shield', () => {
     await expect(page.locator('#pal-list .pal-sess .pi-sub').first()).toHaveCSS('filter', 'blur(5px)');
   });
 
+  test('a tab or project shield hides that tab\'s queue row too', async ({ page }) => {
+    await boot(page, '/?demo');
+    // sessions is a page global (const), so reach it from an evaluated string
+    await page.evaluate(`{
+      const t = [...sessions.values()][0].tabs[0];
+      const ask = { reqId: 'p1', text: 'Bash: echo SECRET', risk: 'SECRET risk', ask: { kind: 'plan', plan: 'SECRET plan' } };
+      Object.assign(t, { agent: true, approval: true, waiting: true, asks: [ask], askIdx: 0, ask });
+      updateAgentOverview();
+    }`);
+    await page.locator('#agent-btn').click();
+    const row = page.locator('.agent-row');
+    await expect(row.locator('.agent-row-ask')).toBeVisible();
+    const lock = (fn) => page.evaluate(`{ const s = [...sessions.values()][0]; ${fn} }`);
+    for (const toggle of ['toggleTabShield(s, s.tabs[0])', 'toggleProjectShield(s.project)']) {
+      await lock(toggle);                                                            // already open: updates in place
+      await expect(row.locator('.agent-row-ask')).toBeHidden();
+      await expect(row.locator('.agent-risk')).toBeHidden();
+      await expect(row.getByRole('button', { name: 'Review plan' })).toBeHidden();    // it would open the plan text
+      await expect(row.getByRole('button', { name: 'Approve' })).toBeVisible();
+      await expect(row.locator('.agent-shield-note')).toBeVisible();
+      await lock('updateAgentOverview()');                                           // a re-render keeps it hidden
+      await expect(row.locator('.agent-row-ask')).toBeHidden();
+      await lock(toggle);
+      await expect(row.locator('.agent-row-ask')).toBeVisible();
+      await expect(row.locator('.agent-shield-note')).toBeHidden();
+    }
+  });
+
   test('every quick toggle in the palette\'s Privacy tab does what it says, and its subtitle shows the new state', async ({ page }) => {
     const errors = await boot(page, '/?demo');
     await page.locator('.win .xterm').first().click();                            // a focused tab for the tab commands

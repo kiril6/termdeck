@@ -636,7 +636,9 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   long-press on touch. Typing still reaches a covered shell (password prompts while sharing), and a
   *Needs approval* flag and toast still fire (agent name only). **Per tab**: the shield icon in the window
   header or the pane's right-click menu locks one tab; **per project**: palette → *Shield this project*
-  opens every terminal in it covered. Tab and project locks persist with the layout (`td.state.v5`, saved
+  opens every terminal in it covered. A tab covered by either lock also has its agent-queue text and
+  recent-approval lines hidden (*Approve* / *Deny* stay). While any shield covers a request, *Review plan* and
+  *Always allow…* are not offered, because both would show the hidden text. Tab and project locks persist with the layout (`td.state.v5`, saved
   layouts too); the global shield and its options persist in `td.matrix.v1` (exported with the settings), are
   followed by other open browser tabs, and are painted by the `<head>` script before the app loads, so a
   reload mid-stream never shows a frame of output. `?shield` in the URL opens covered (a "streaming"

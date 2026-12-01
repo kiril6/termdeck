@@ -101,7 +101,7 @@ function renderAgentList(queue){
     return;
   }
   queue.forEach(({s,tab,pName,state})=>{
-    const row=el("div","agent-row "+state);
+    const row=el("div","agent-row "+state+(tabShielded(s,tab)?" shielded":"")); row.dataset.term=s.id+"-"+tab.id;   // mxShieldSync() keeps the class current
     const dot=el("span","agent-row-dot");
     const info=el("div","agent-row-info");
     const path=el("div","agent-row-path");
@@ -133,13 +133,13 @@ function renderAgentList(queue){
       }else{
         const btns=kind==="plan"?[["","Review plan"],["allow","Approve"],["deny","Keep planning"]]:[["allow","Approve"],["deny","Deny"]];
         for(const [d,label] of btns){
-          const b=el("button","agent-btn "+d); b.textContent=label; b.type="button";
+          const b=el("button","agent-btn "+d+(d?"":" agent-reveals")); b.textContent=label; b.type="button";
           b.addEventListener("click",(e)=>{e.stopPropagation(); if(d) decide(d); else showPlan(tab.ask.ask.plan);});
           bt.append(b);
         }
       }
       if(tab.ask.canRule){
-        const al=el("button","agent-btn"); al.textContent="Always allow\u2026"; al.type="button"; al.title="Create an opt-in rule for this command in this repo";
+        const al=el("button","agent-btn agent-reveals"); al.textContent="Always allow\u2026"; al.type="button"; al.title="Create an opt-in rule for this command in this repo";
         al.addEventListener("click",(e)=>{e.stopPropagation(); alwaysAllow(tab);});
         bt.append(al);
       }
@@ -200,7 +200,8 @@ async function loadAudit(){
   const src={click:"you",terminal:"in terminal",timeout:"timed out",superseded:"replaced",rule:"rule"};
   rows.slice(0,8).forEach((a)=>{
     const sess=sessions.get(String(a.id).split("-")[0]);
-    const r=el("div","agent-audit-row");
+    const r=el("div","agent-audit-row"); r.dataset.term=a.id;
+    const tab=sess?.tabs.find((t)=>sess.id+"-"+t.id===a.id); if(tab&&tabShielded(sess,tab)) r.classList.add("shielded");
     const d=el("b"); d.textContent=a.source==="rule"?"Auto-allowed":a.decision==="allow"?"Approved":a.decision==="deny"?"Denied":"Not decided";
     r.append(new Date(a.ts).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})+" · ",d,
       document.createTextNode(" · "+(sess?.name||a.id)+" · "+[a.tool,a.files?.[0]||a.detail].filter(Boolean).join(" ")+" · "+(src[a.source]||a.source)));
@@ -272,7 +273,7 @@ function openTabWS(s,tab){
     }else if(m.type==="agent"){
       agentEvent(s,tab,m.event);
     }else if(m.type==="autoallow"){   // an allow-rule answered on its own — never silent
-      toast(ICON.bot,"Auto-allowed by rule","\""+s.name+"\": "+[m.tool,m.detail].filter(Boolean).join(" ").slice(0,80)+" (rule: "+m.rule+")",6000,()=>{revealWindow(s);switchTab(s,tab.id);});
+      toast(ICON.bot,"Auto-allowed by rule","\""+s.name+"\""+(tabShielded(s,tab)?"":": "+[m.tool,m.detail].filter(Boolean).join(" ").slice(0,80)+" (rule: "+m.rule+")"),6000,()=>{revealWindow(s);switchTab(s,tab.id);});
       loadAudit();
     }else if(m.type==="approval"){   // the held request ended (clicked, answered in the terminal, timed out)
       const i=tab.asks?tab.asks.findIndex((x)=>x.reqId===m.reqId):-1;
