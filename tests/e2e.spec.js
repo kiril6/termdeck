@@ -1695,3 +1695,23 @@ test.describe('live backend', () => {
     await expect(page.locator('.toast', { hasText: 'c finished' })).toHaveCount(1);   // notifications are back
   });
 });
+
+test.describe('still-working nudge (#309)', () => {
+  test('closing a tab or window drops its timer; agent tabs and the alternate screen get no nudge', async ({ page }) => {
+    await boot(page, '/?demo');
+    const nudges = () => page.locator('.toast', { hasText: 'Still working' }).count();
+    // plain shell: the nudge fires
+    await page.evaluate("const s=[...sessions.values()][0], t=activeTab(s); t.agent=false; markRunning(s,t); maybeNudge(s,t); 0");
+    await expect.poll(nudges).toBe(1);
+    // agent tab: no nudge
+    await page.evaluate("const s=[...sessions.values()][0], t=activeTab(s); t.agent=true; markRunning(s,t); maybeNudge(s,t); t.agent=false; clearRunning(s,t); 0");
+    // alternate screen (vim, less): no nudge
+    await page.evaluate("const s=[...sessions.values()][0], t=activeTab(s); t.term.write('\\x1b[?1049h'); 0");
+    await expect.poll(() => page.evaluate("activeTab([...sessions.values()][0]).term.buffer.active.type")).toBe('alternate');
+    await page.evaluate("const s=[...sessions.values()][0], t=activeTab(s); markRunning(s,t); maybeNudge(s,t); 0");
+    await page.waitForTimeout(300);
+    expect(await nudges()).toBe(1);
+    // closing the window clears the tracked command
+    expect(await page.evaluate("const s=[...sessions.values()][0], t=activeTab(s); markRunning(s,t); const k=s.id+t.id, had=running.has(k); closeSession(s); [had, running.has(k)]")).toEqual([true, false]);
+  });
+});

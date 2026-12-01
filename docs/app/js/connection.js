@@ -38,6 +38,7 @@ function noteShellOutput(s,tab){
 }
 function maybeNudge(s,tab){
   const r=running.get(s.id+tab.id); if(!r||r.nudged)return; r.nudged=true;
+  if(tab.agent||tab.term.buffer.active.type==="alternate")return;   // #309: an agent CLI / vim / less is meant to run; the offer is for plain shell commands
   if(gameOv.classList.contains("open"))return;   // already playing — no offer needed
   // Note: fire even while you're watching the tab — waiting on a slow command IS the moment to offer a game.
   notifyToast("running",ICON.hourglass,"Still working…","\""+s.name+"\" running "+Math.round(NUDGE_MS/1000)+"s — play a game? "+kbd("⌘","⌥","G"),6000,

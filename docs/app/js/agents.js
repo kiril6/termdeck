@@ -461,7 +461,7 @@ function closeSession(s,skipCount){
   s.closedByUser=true;
   s.tabs.forEach((tab)=>{
     if(findTarget===tab) closeFind();
-    tab.closedByUser=true; clearTimeout(tab.reconnectTimer); stopAgentIdle(s,tab);
+    tab.closedByUser=true; clearTimeout(tab.reconnectTimer); stopAgentIdle(s,tab); clearRunning(s,tab);
     killTabShell(s,tab);
     glDetach(tab); try{tab.term.dispose();}catch{}
   });
