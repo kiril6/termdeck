@@ -2,6 +2,12 @@
 
 User-facing changes per release, newest first. Shown in the app under Help → What's new.
 
+## 1.35.1
+- **Fixed: privacy shield** now also covers agent question cards, the queue's risk and overlap-warning lines and your AI CLI preset commands in the palette. A shielded tab or project also hides that tab's queue and recent-approval text.
+- **Fixed: restoring a layout** from a bigger screen brings off-screen windows back into view. Damaged saved state no longer breaks startup (a toast says so and a copy is kept), and a damaged named layout is refused without closing any window, and no longer breaks the layout list.
+- **Fixed: terminals no longer stall** while the file tree lists or searches a large folder, or while a restored layout reconnects to its tmux sessions.
+- **Fixed: Safari / WebKit** no longer gets a 401 for the app manifest.
+
 ## 1.35.0
 - **Secrets are redacted on the way out** — known secret shapes (API keys, GitHub / AWS / Slack / npm tokens, JWTs, private keys, `Authorization:` headers, `user:pass@` URLs and `NAME_TOKEN=value` lines) become `[REDACTED]` in *Save output*, session logs (`TD_LOG_DIR`), the approval audit log and the phone webhook detail. *Save output* says when it redacted something, and a separate *Save output (unredacted)…* keeps the raw text. `TD_REDACT=0` turns it off on the server. Pattern based: a best effort, not a guarantee.
 - **Several approval requests per terminal** — parallel sub-agents ask for permission at the same time. termdeck now holds up to 5 requests per terminal instead of letting the newest replace the older ones; the queue row shows *1 of N waiting* with ‹ › to step through them, and Approve / Deny / an answer applies to the one shown. A sub-agent's own events release only its own request. A 6th request is not held: the CLI shows its own prompt.
