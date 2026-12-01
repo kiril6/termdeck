@@ -236,6 +236,7 @@ html.is-mac .hint-kbd{letter-spacing:.22em;}   /* inner gap only for mac glyph l
 html.td-shield .agent-shield-note,.agent-row.shielded .agent-shield-note{display:block;}
 .agent-row.shielded :is(.agent-row-ask,.agent-q,.agent-risk,.agent-row-warn,.agent-row-evt),.agent-audit-row.shielded{visibility:hidden;}
 html.td-shield .agent-reveals,.agent-row.shielded .agent-reveals{display:none;}   /* these would show the hidden text */
+html.td-shield .agent-q,.agent-row.shielded .agent-q{display:none;}   /* hidden alone would leave a card-high blank under the note */
 .agent-rule-x{font:inherit;font-size:11px;background:none;border:0;color:var(--muted);cursor:pointer;padding:0 4px;}
 .agent-rule-x:hover{color:#ff9b93;}
 .agent-audit{border-top:1px solid var(--line);margin-top:6px;padding:6px 10px 2px;font-size:10.5px;color:var(--muted);}
