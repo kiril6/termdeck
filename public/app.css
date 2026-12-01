@@ -232,6 +232,11 @@ html.is-mac .hint-kbd{letter-spacing:.22em;}   /* inner gap only for mac glyph l
 .agent-q-other{font:inherit;font-size:11px;width:100%;box-sizing:border-box;margin-top:4px;padding:3px 6px;border-radius:5px;border:1px solid var(--line);background:var(--btn-bg);color:inherit;}
 .agent-btn:hover{filter:brightness(1.25);}
 .agent-risk{font-size:10.5px;color:#d9822b;margin-top:3px;}
+.agent-shield-note{display:none;font-size:11px;color:var(--muted);margin-top:3px;}
+html.td-shield .agent-shield-note,.agent-row.shielded .agent-shield-note{display:block;}
+.agent-row.shielded :is(.agent-row-ask,.agent-q,.agent-risk,.agent-row-warn,.agent-row-evt),.agent-audit-row.shielded{visibility:hidden;}
+html.td-shield .agent-reveals,.agent-row.shielded .agent-reveals{display:none;}   /* these would show the hidden text */
+html.td-shield .agent-q,.agent-row.shielded .agent-q{display:none;}   /* hidden alone would leave a card-high blank under the note */
 .agent-rule-x{font:inherit;font-size:11px;background:none;border:0;color:var(--muted);cursor:pointer;padding:0 4px;}
 .agent-rule-x:hover{color:#ff9b93;}
 .agent-audit{border-top:1px solid var(--line);margin-top:6px;padding:6px 10px 2px;font-size:10.5px;color:var(--muted);}
@@ -952,13 +957,13 @@ html[data-shield-style="blur"].td-shield .win-pane:not(.mx-through)::after,html[
 .mx-srain{z-index:8;}
 html.mx-peek .win-pane::after,html.mx-peek .mx-srain{display:none;}
 html.mx-peek .win-pane .xterm-screen{opacity:1!important;filter:none!important;}
-html.td-shield :is(#fv-body,#fv-path,#tree,#tree-results,.agent-row-ask,.agent-row-evt,.agent-audit,.ov-out:not(.mx-hid)){visibility:hidden;}
+html.td-shield :is(#fv-body,#fv-path,#tree,#tree-results,.agent-row-ask,.agent-q,.agent-risk,.agent-row-warn,.agent-row-evt,.agent-audit,.ov-out:not(.mx-hid)){visibility:hidden;}
 html.td-shield .file-box{position:relative;}
 html.td-shield .file-box::after{content:"Hidden by the privacy shield";position:absolute;left:0;right:0;top:96px;text-align:center;color:var(--muted);font:12px system-ui,sans-serif;pointer-events:none;}
 .ov-out.mx-hid{display:flex;align-items:center;justify-content:center;color:var(--muted);font-family:system-ui,sans-serif;white-space:normal;}
 html.td-shield .sidebar::after{content:"Files hidden by the privacy shield";position:absolute;left:0;right:0;top:110px;text-align:center;color:var(--muted);font:12px system-ui,sans-serif;pointer-events:none;}
 html.td-shield .toast:not(.t-safe) .t-msg{filter:blur(5px);}
-html.td-shield-titles :is(.wt-name,.cname,.badge.cwd,.badge.cmd,.fv-name,.ov-name,.pname,.sb-title,.agent-row-path,.mx-pill-name){filter:blur(5px);}
+html.td-shield-titles :is(.wt-name,.cname,.badge.cwd,.badge.cmd,.fv-name,.ov-name,.pname,.sb-title,.agent-row-path,.mx-pill-name,.pal-sess .pi-label,.pal-sess .pi-sub){filter:blur(5px);}
 .shield-ind{display:none!important;color:var(--accent-text);}   /* wide screens: the Privacy button shows the state */
 @media (max-width:1260px){.shield-ind:not([hidden]){display:inline-flex!important;}}   /* toolbar collapsed into ⋯ */
 .wbtn.shield.on{color:var(--accent-text);}

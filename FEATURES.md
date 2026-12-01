@@ -620,11 +620,12 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   under `prefers-reduced-motion`.
 - 🖥️ **Privacy shield** (`⌘⌥X`, palette → *Privacy*) — covers what people watching your screen could read
   (screen-share, streaming, a café): every terminal pane, the file viewer and *Review agent changes*, the
-  live-overview tiles, the directory tree, the agent queue's request/tool text, snippet commands and SSH targets
+  live-overview tiles, the directory tree, the agent queue's request/tool text, question cards (hidden whole, so
+  nothing is answered blind; the row says *Hidden by the privacy shield*), risk and overlap-warning lines, snippet commands, SSH targets and your own AI CLI preset commands
   in the palette (labels only; the hidden text isn't searchable either), and toast message text (our own shield
   toasts stay readable; native notifications drop their body). Find-in-terminal is refused on a covered tab.
   Looks (*Privacy & effects…*): **a plain panel** (default, an empty `--panel` cover), **a strong blur** (16px +
-  60% tint) or **Matrix rain** (panel + rain). Optionally it also blurs tab and window names, folders, the last
+  60% tint) or **Matrix rain** (panel + rain). Optionally it also blurs tab and window names, folders (also in the palette's session list), the last
   command and project names, and hides their hover tooltips (full paths, *Last command*) until names show again. **Top bar**: a *Privacy* split button next to *Theme* — click hides/shows all
   terminals (lit while on); its caret menu has *Hide/Show all*, *this project*, *the focused tab*, *Cover the
   focused tab now* and *Privacy & effects…*. On a tab the global or project shield covers, *Shield this tab* (palette,
@@ -635,7 +636,9 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   long-press on touch. Typing still reaches a covered shell (password prompts while sharing), and a
   *Needs approval* flag and toast still fire (agent name only). **Per tab**: the shield icon in the window
   header or the pane's right-click menu locks one tab; **per project**: palette → *Shield this project*
-  opens every terminal in it covered. Tab and project locks persist with the layout (`td.state.v5`, saved
+  opens every terminal in it covered. A tab covered by either lock also has its agent-queue text and
+  recent-approval lines hidden (*Approve* / *Deny* stay). While any shield covers a request, *Review plan* and
+  *Always allow…* are not offered, because both would show the hidden text. Tab and project locks persist with the layout (`td.state.v5`, saved
   layouts too); the global shield and its options persist in `td.matrix.v1` (exported with the settings), are
   followed by other open browser tabs, and are painted by the `<head>` script before the app loads, so a
   reload mid-stream never shows a frame of output. `?shield` in the URL opens covered (a "streaming"
