@@ -164,6 +164,18 @@ test.describe('demo mode (no backend)', () => {
     expect(errors).toEqual([]);
   });
 
+  test('restore: a damaged named layout is refused and the open windows stay (#305)', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('td.layouts.v1', JSON.stringify([{ id: 'bad', name: 'Broken', savedAt: 1, data: {} }])));
+    const errors = await boot(page, '/?demo');
+    await openPalette(page);
+    await page.locator('#palette input').first().fill('restore layout');
+    await labels(page).filter({ hasText: /^Restore layout/ }).first().click();
+    await page.locator('.lay-row', { hasText: 'Broken' }).click();
+    await expect(page.getByText("Couldn't restore layout")).toBeVisible();
+    await expect(page.locator('.win')).toHaveCount(1);
+    expect(errors).toEqual([]);
+  });
+
   test('old storage key names are carried over once (td-* / td_* → td.<name>.v1)', async ({ page }) => {
     await page.addInitScript(() => { localStorage.setItem('td-follow', '1'); localStorage.setItem('td-pal-recent', '["Tile windows"]'); });
     await boot(page, '/?demo');                                          // boot() also sets the old td-tour-done

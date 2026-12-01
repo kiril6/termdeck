@@ -56,6 +56,12 @@ const layout = { projects: [{ id: 'p1', name: 'x' }], sessions: [] };
     await call(B, 'DELETE', '/api/layouts/' + idA);                       // B deletes A's layout
     assert.deepStrictEqual((await call(A, 'GET', '/api/layouts')).json.map((l) => l.name), ['from B'], 'A sees the delete');
 
+    // A damaged entry (hand edit) must not take the whole list down (#305).
+    const file = path.join(home, '.termdeck', 'layouts.json');
+    const j = JSON.parse(fs.readFileSync(file, 'utf8')); j.layouts.push({ id: 'bad', name: 'damaged', savedAt: 1, data: {} });
+    fs.writeFileSync(file, JSON.stringify(j));
+    assert.deepStrictEqual((await call(A, 'GET', '/api/layouts')).json.map((l) => l.name), ['from B', 'damaged']);
+
     await call(A, 'POST', '/api/approval-rules/enabled', { enabled: true });
     assert.strictEqual((await call(B, 'GET', '/api/approval-rules')).json.enabled, true, 'B sees A resume rules');
     await call(B, 'POST', '/api/approval-rules/enabled', { enabled: false });
