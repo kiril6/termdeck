@@ -962,6 +962,42 @@ test.describe('live backend', () => {
     await expect(page.getByText('slow-entry')).toHaveCount(0);
   });
 
+  test('agent queue: a question card keeps focus across re-renders, and a click on its text stays put (#306)', async ({ page }) => {
+    const ids = [];
+    page.on('websocket', (ws) => { const m = /[?&]id=([^&]+)/.exec(ws.url()); if (m) ids.push(decodeURIComponent(m[1])); });
+    await boot(page, '/');
+    await expect.poll(() => ids.length).toBe(1);
+    const post = (data) => page.request.post('/api/agent-events', { data: { id: ids[0], agent: 'claude', ...data } });
+    await post({ type: 'tool_start', tool: 'Read' });
+    await page.locator('#agent-btn').click();
+    const held = post({ type: 'permission_request', tool: 'AskUserQuestion', wait: true, ask: { questions: [{ question: 'Pick a color', header: 'Color', multiSelect: false, options: [{ label: 'Red' }, { label: 'Blue' }] }, { question: 'Sure?', header: 'S', multiSelect: false, options: [{ label: 'Yes' }, { label: 'No' }] }] } });
+    const card = page.locator('.agent-q'), other = card.locator('.agent-q-other');
+    await card.locator('.agent-q-text').click();
+    await expect(page.locator('#agent-pop')).toHaveClass(/open/);
+
+    await other.click();
+    await page.keyboard.type('gren');
+    await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft');
+    await page.evaluate(() => window.updateAgentOverview());   // any other agent doing anything
+    await expect(other).toBeFocused();
+    await page.keyboard.type('e');                             // the caret stayed where it was
+    await expect(other).toHaveValue('green');
+
+    await card.focus();
+    await page.evaluate(() => window.updateAgentOverview());
+    await expect(card).toBeFocused();                          // so keys 1-9 still pick
+    const list = page.locator('#agent-list');
+    const top = await list.evaluate((l) => { l.style.maxHeight = '80px'; l.scrollTop = 40; return l.scrollTop; });
+    await page.evaluate(() => window.updateAgentOverview());
+    expect(top).toBeGreaterThan(0);
+    expect(await list.evaluate((l) => l.scrollTop)).toBe(top);
+    await page.keyboard.press('2'); await page.keyboard.press('Enter');
+    await expect(card.locator('.agent-q-text')).toHaveText('Sure?');
+    await expect(card).toBeFocused();                          // the keyboard carries on into the next question
+    await page.keyboard.press('1'); await page.keyboard.press('Enter');
+    expect(await (await held).json()).toEqual({ decision: 'allow', answers: { 'Pick a color': 'Blue', 'Sure?': 'Yes' } });
+  });
+
   test('agent queue: two requests at once show "1 of 2" and are answered one by one (#286)', async ({ page }) => {
     const ids = [];
     page.on('websocket', (ws) => { const m = /[?&]id=([^&]+)/.exec(ws.url()); if (m) ids.push(decodeURIComponent(m[1])); });

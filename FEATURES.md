@@ -451,7 +451,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   **In the queue** a question becomes a card: one question at a time (*Next* / *Back*, *Send answer* on the last), options as buttons
   (checkbox-style when several may be picked), an *Other…* field for a typed answer, keys **1–9** to pick and **Enter** to continue while the
   card has focus, and *Skip* (denies, the agent is told no). A plan row has *Review plan* (the plan in the read-only Markdown viewer),
-  *Approve* and *Keep planning* (denies, so the agent stays in plan mode). The half-made answer survives the queue redrawing. All agent text is shown as text, never markup.
+  *Approve* and *Keep planning* (denies, so the agent stays in plan mode). The half-made answer survives the queue redrawing, and so do the card's keyboard focus, caret and the list's scroll position (focus follows *Next* / *Back* to the new question); a click on the card's text does not jump to the terminal. All agent text is shown as text, never markup.
 - 🖥️🔌 **Token totals (#85)** — what the agent itself reported, never estimated, labelled *as reported by the agent*.
   On `stop` the hook helper reads the CLI's transcript (**Claude Code, Codex**; Gemini shows nothing) and sends the
   conversation total; the browser keeps it **per tab** and shows it on the **queue row** (`361k tok`), the **queue
