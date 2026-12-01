@@ -921,6 +921,38 @@ test.describe('live backend', () => {
     expect(await (await first).json()).toEqual({ decision: 'allow' });
   });
 
+  test('a tab shield hides its approval log lines, and the auto-allow toast drops the command (#307)', async ({ page }) => {
+    const ids = [];
+    page.on('websocket', (ws) => { const m = /[?&]id=([^&]+)/.exec(ws.url()); if (m) ids.push(decodeURIComponent(m[1])); });
+    await boot(page, '/');
+    await expect.poll(() => ids.length).toBe(1);
+    const id = ids[0];
+    const hold = () => page.request.post('/api/agent-events', { data: { id, type: 'permission_request', agent: 'claude', tool: 'Bash', detail: 'echo SECRETWORD', command: 'echo SECRETWORD', cwd: '/tmp', wait: true } });
+    try {
+      await page.request.post('/api/agent-events', { data: { id, type: 'tool_start', agent: 'claude', tool: 'Read' } });
+      await page.locator('#agent-btn').click();
+      const first = hold();                                                        // make a rule from a real request
+      await page.getByRole('button', { name: 'Always allow…' }).click();
+      await page.getByRole('button', { name: 'Always allow', exact: true }).click();
+      expect(await (await first).json()).toEqual({ decision: 'allow' });
+      await page.evaluate(`{ const s = [...sessions.values()][0]; toggleTabShield(s, s.tabs[0]); }`);
+      if (!(await page.locator('#agent-audit').isVisible())) await page.locator('#agent-btn').click();
+      const lines = page.locator('#agent-audit .agent-audit-row', { hasText: 'SECRETWORD' });
+      await expect(lines.first()).toBeHidden();
+      expect(await (await hold()).json()).toEqual({ decision: 'allow' });         // answered by the rule
+      const toast = page.locator('.toast', { hasText: 'Auto-allowed by rule' });
+      await expect(toast).toHaveCount(1);
+      await expect(toast).not.toContainText('SECRETWORD');
+      if (!(await page.locator('#agent-audit').isVisible())) await page.locator('#agent-btn').click();
+      await expect(lines.filter({ hasText: 'Auto-allowed' })).toBeHidden();       // the new line too
+      await page.evaluate(`{ const s = [...sessions.values()][0]; toggleTabShield(s, s.tabs[0]); }`);
+      await expect(lines.first()).toBeVisible();
+    } finally {   // the server is shared: leave no rule behind
+      const { rules } = await (await page.request.get('/api/approval-rules')).json();
+      for (const r of rules) await page.request.delete('/api/approval-rules/' + r.id);
+    }
+  });
+
   test('agent queue: red → amber → working, badge follows', async ({ page, request }) => {
     const ids = [];
     page.on('websocket', (ws) => { const m = /[?&]id=([^&]+)/.exec(ws.url()); if (m) ids.push(decodeURIComponent(m[1])); });
