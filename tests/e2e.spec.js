@@ -149,7 +149,7 @@ test.describe('demo mode (no backend)', () => {
   test('restore: an off-screen window is brought into view; wrong-shaped saved state boots anyway (#305)', async ({ page }) => {
     const win = (id, left, top) => ({ id, project: 'p1', name: id, left, top, width: '500px', height: '300px', tabs: [{ id: 't' + id, name: 'tab 1' }] });
     const state = { activeProject: 'p1', projects: [{ id: 'p1', name: 'api' }, null], sessions: [win('far', '5000px', '4000px'), win('near', '40px', '30px'), 'junk', { id: 'odd', project: 'p1', cwd: 7, tabs: 'no' }] };
-    await page.addInitScript((d) => { localStorage.setItem('td-tour-done', '1'); if (!sessionStorage.getItem('seeded')) { localStorage.setItem('td.state.v5', d); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(state));
+    await page.addInitScript((d) => { localStorage.setItem('td-tour-done', '1'); const next = sessionStorage.getItem('next'); if (next) localStorage.setItem('td.state.v5', next); else if (!sessionStorage.getItem('seeded')) { localStorage.setItem('td.state.v5', d); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(state));
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/?demo');
@@ -158,7 +158,7 @@ test.describe('demo mode (no backend)', () => {
     expect(await page.locator('.win').first().evaluate((w) => { const a = w.getBoundingClientRect(), d = w.parentElement.getBoundingClientRect(); return a.left >= d.left && a.top >= d.top && a.right <= d.right + 1 && a.bottom <= d.bottom + 1; })).toBe(true);
     await expect(page.getByText('Saved layout was damaged')).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem('td.state.v5.bad'))).toBe(JSON.stringify(state));
-    await page.evaluate(() => { localStorage.setItem('td.state.v5', '{"sessions":5}'); sessionStorage.setItem('seeded', '1'); window.saveState = () => {}; });
+    await page.evaluate(() => sessionStorage.setItem('next', '{"sessions":5}'));   // written before the app boots, after its save-on-unload
     await page.reload();
     await expect(page.locator('.win')).toHaveCount(1);
     expect(errors).toEqual([]);
