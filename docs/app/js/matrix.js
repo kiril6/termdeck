@@ -235,7 +235,7 @@ function mxShieldSync(){
 }
 // The blur can't reach native title tooltips, so while names are shielded a hover parks the title of a blurred name (the
 // CSS list in app.css) or a path holder in data-shield-title; it comes back when names show again, unless code set a newer one.
-const MX_TIP_SEL=".wt-name,.cname,.badge.cwd,.badge.git,.ov-git,.badge.cmd,.fv-name,.ov-name,.pname,.ptab,.sb-title,.crumb,.agent-row-path,.mx-pill-name";
+const MX_TIP_SEL=".wt-name,.cname,.badge.label,.ov-label,.badge.cwd,.badge.git,.ov-git,.badge.cmd,.fv-name,.ov-name,.pname,.ptab,.sb-title,.crumb,.agent-row-path,.mx-pill-name";
 function mxTipPark(n){
   if(document.documentElement.classList.contains("td-shield-titles")&&n.hasAttribute("title")&&n.matches(MX_TIP_SEL)){n.dataset.shieldTitle=n.title; n.removeAttribute("title");}
 }

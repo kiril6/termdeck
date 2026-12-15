@@ -415,12 +415,12 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   via `GET /api/update-check` (5 s timeout, successes cached 6 h, `TD_UPDATE_URL` overrides the source) and the
   result line says *up to date* / *vX is available — run `npx @kiril6/termdeck@latest`* / *couldn't reach npm*.
   No background network calls.
-- 🖥️ **Live overview** (the Sessions button uses the robot icon, the same as the old Agents button; the grid icon is reserved for Tile/layouts, and the palette entry has its own monitor icon) — the **Grid** view of the toolbar **Sessions** button (its *Queue | Grid* toggle; ⋯ menu below 1260px) or palette → *Live overview* opens a full-screen, read-only grid with one tile per
+- 🖥️ **Live overview** (the Sessions button uses the robot icon, the same as the old Agents button; the grid icon is reserved for Tile/layouts, and the palette entry has its own monitor icon) — the **Grid** view of the toolbar **Sessions** button (its *Queue | Grid | History* toggle; ⋯ menu below 1260px) or palette → *Live overview* opens a full-screen, read-only grid with one tile per
   tab across all projects (grouped by project): the tab's last ~9 output lines plus its state (needs approval /
   waiting / running / idle / exited; dot and border tinted). Tiles are **sorted by urgency** within each project (needs approval → waiting → working → running → idle → exited; window order kept inside a state) and the border/dot is colour-coded (red / amber / teal). An **All | Active** filter beside the view toggle hides idle and exited sessions (*Active · N* shows the count); with no saved choice it defaults to Active while anything is running and to All otherwise, and an explicit pick is remembered in browser storage. With *Active* and nothing running it says so instead of showing an empty grid. Refreshes every 1.5 s **only while open** (timer
   stops on close); output is rendered as text, no input. Click a tile (or Tab to its header, a button, and press Enter) to jump to that window and
   tab; Esc, ✕ or a click on the backdrop closes; **Queue** in its header switches back to the agent queue. Reads the already-streamed xterm buffer — no extra endpoint or WebSocket.
-  The grid sits on a theme-coloured sheet (header with *Queue | Grid* left, *Show All | Active* and ✕ right; a
+  The grid sits on a theme-coloured sheet (header with *Queue | Grid | History* left, *Show All | Active* and ✕ right; a
   footer with the hints), so its text keeps the theme's contrast on light themes too. Tiles show the state as a
   tinted pill, lift on hover with an *Open ↵* hint, take a visible keyboard focus ring, and open with Enter or Space.
 - 🖥️ **Cross-project agent queue** — the toolbar **Sessions** button (⋯ overflow menu below 1260px) opens a popover
@@ -523,6 +523,18 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   termdeck — `termdeck hooks install` upgrades old entries in place and leaves hand-edited ones alone; Codex
   `apply_patch` shows the patched file(s) instead of the raw patch text; and Codex needs
   `[shell_environment_policy] inherit = "all"` for hooks to see `TD_*` (documented, and `hooks install` prints a note).
+- 🔌 **Events from your own scripts (#224)** — inside a termdeck terminal, `termdeck status --label X --phase Y` labels the
+  window, `termdeck notify [--level waiting|failed|done] "text"` raises a toast, a desktop notification and (if opted in)
+  the webhook, and `termdeck ask "question"` waits for **Approve / Deny**. Exit codes: 0 ok / approved, 1 denied, 2 no
+  answer, 3 could not do it; `ask` gives no answer after 120 s (`TD_APPROVAL_HOLD_MS`) or at once when no browser is open.
+  Both label parts show in the window footer, the agent queue and the Live overview (60 characters each; they reset when the
+  server restarts). A question puts the plain shell in the agent queue, with its full text, until it is settled: typing in
+  the terminal, looking at the tab or an agent's own events don't release it, a browser reload keeps it, and ending the
+  script withdraws it. These events never tag a tab as an agent, an allow-rule never answers a question, and every question
+  lands in the audit log (source `ask`). A script can act only for its own terminal (`TD_HOOK_AUTH`, 403 otherwise); text
+  is untrusted: length-capped, control and direction-changing characters removed, hidden while the privacy shield is on.
+  `scripts/report.js`, sent through the agent event bridge (`POST /api/agent-events`), so it works inside tmux and after a
+  restart on another port. How to use it: [docs/agent-hooks.md](docs/agent-hooks.md#events-from-your-own-scripts).
 - 🖥️ **Broadcast input** — 📢 Cast toolbar toggle / `⌘⌥B`: keystrokes **and inserted snippets** mirror to
   every live shell **in the active project** (not other projects — a cast can't hit shells you can't see).
   Pulsing red state signals ON (destructive — one command hits all of the project's shells).
@@ -564,7 +576,8 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
 - 🖥️ In-app toasts, mirrored to native desktop notifications **only when the window is unfocused**
   (opt-in via browser permission: termdeck offers it once, in a toast you click, the first time there is something to tell you
   about; palette → *Enable desktop notifications* asks any time). Hovering a toast **pauses its auto-hide** (so you can read or
-  click it, e.g. the game offer); moving the pointer away re-arms the countdown. ✕ dismisses now.
+  click it, e.g. the game offer); moving the pointer away re-arms the countdown. ✕ dismisses now. A toast with the same
+  icon, title and text as one on screen replaces it instead of stacking.
 - 🖥️ **Command-done alerts** — a shell you're not watching finishing (prompt returns `$ # % >`,
   bell, or OSC 133;D shell-integration mark) fires a toast/notification. 3s per-tab cooldown on the
   notification only. Trailing escape codes after the prompt (zsh's erase-line, bash/zsh bracketed-paste
@@ -579,6 +592,14 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   the snooze and it ends on time; the end shows one toast counting what you missed (*"While snoozed: 2 finished, 1 need
   approval"*; the count is lost on a reload). Not part of exported settings. The webhook follows the browser's snooze (no
   separate switch); a server restart forgets it until the page next loads.
+- 🖥️ **Notification history (#352)** — **Sessions → History** (beside *Queue* and *Grid*, also in the Live overview header;
+  palette → *Notification history*) lists the last 100 *Done*, *Waiting on you*, *Needs approval* and *Still working*
+  notifications (alerts from scripts, #224, too), newest first, with project, window, tab and time, including those held back by a snooze. The button counts the
+  unread ones. Looking at a tab (or closing it) marks its entries read, *Mark all read* clears the rest, and an event on the tab you are already
+  watching is never unread. Clicking an entry opens its tab; an entry whose tab was closed stays listed (*closed*) but leads
+  nowhere. **Jump to latest unread** (`⌘⌥Y`, palette) opens the tab behind the newest unread entry, in any project; pressing it
+  again goes to the next one. The *finished in …* detail is covered by the privacy shield, and names blur when names are
+  shielded. Kept in the page's memory only: a reload empties it, nothing is stored or sent to the server.
 
 ## Appearance & layout
 - 🖥️ Themes — per-terminal or dashboard-wide, searchable picker (`⌘⇧P`). 24 built-in: 17 dark + 7 light (GitHub Light, Paper, Solarized Light, One Light, Catppuccin Latte, Rose Pine Dawn, Gruvbox Light). **Matrix** keeps the neon `#00ff41` for the accent and cursor, but its text is a
@@ -659,7 +680,9 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   layouts too); the global shield and its options persist in `td.matrix.v1` (exported with the settings), are
   followed by other open browser tabs, and are painted by the `<head>` script before the app loads, so a
   reload mid-stream never shows a frame of output. `?shield` in the URL opens covered (a "streaming"
-  bookmark). **From the shell**: `printf '\e]7777;shield\a'` covers the pane it's printed in — a sequence
+  bookmark). **From the shell**: `printf '\ePtmux;\e\e]7777;shield\a\e\\'` covers the pane it's printed in, with or without tmux
+  (tmux drops unknown sequences, so the command wraps it for tmux and termdeck sets `allow-passthrough on` for its own windows only,
+  tmux ≥ 3.3; the bare `\e]7777;shield\a` works only where the shell isn't in tmux, #351) — a sequence
   can only turn the shield **on**, never off (a `cat`'d file must not uncover you), at most once a second,
   and it's ignored for 1.5s after a reattach replays old output. **Walk-away** (*Privacy & effects…*:
   never · 2 · 5 · 10 min idle): covers everything after that long without mouse or keys (losing focus alone
@@ -877,7 +900,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   `⌘⌥/Ctrl+Alt+1–9` works everywhere, including inside a terminal. Matched by `e.code`, so macOS Option works. In the Help overlay.
 - 🔌 **Phone notifications webhook (#84)** — `TD_NOTIFY_URL=<http(s) url>` makes the server POST one short JSON body
   (`event, project, session, tool, detail, url`) when an agent hook event matches `TD_NOTIFY_EVENTS` (default
-  `permission_request`; also `stop`, `error`, …). Works with ntfy.sh (sends `Title`/`Click` headers, so a tap opens
+  `permission_request`, which includes a script's `termdeck ask`; also `stop`, `error`, `notify`, …). Works with ntfy.sh (sends `Title`/`Click` headers, so a tap opens
   termdeck), Slack/Discord/Home Assistant webhooks or any script. Node-core `http(s)`, no dependencies. Max one per terminal
   per event type per 60 s; 5 s timeout; fire-and-forget, one warning on failure, never affects the terminal. `detail` (the command / file
   path) is left out unless `TD_NOTIFY_DETAIL=1` (commands can hold secrets). Unset = no network calls. `termdeck doctor` validates the URL. The `url`

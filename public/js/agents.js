@@ -11,7 +11,7 @@ function getAgentQueue(){
     const proj=projects.get(s.project);
     const pName=proj?.name||s.project||"project";
     s.tabs.forEach((tab)=>{
-      if(!tab.agent||tab.exited||tab.closedByUser) return;
+      if((!tab.agent&&!scriptAsking(tab))||tab.exited||tab.closedByUser) return;   // a plain shell is listed only while its script asks something (#224)
       let state="working", rank=3;
       if(tab.approval){ state="approval"; rank=1; }
       else if(tab.waiting){ state="waiting"; rank=2; }
@@ -129,6 +129,8 @@ function renderAgentList(queue){
     st.textContent=state==="approval"?"needs approval":state;
     const extra=evtSummary(tab);
     if(extra){const x=el("span","agent-row-evt"); x.textContent=" · "+extra; st.append(x);}   // textContent only — event data is untrusted
+    const lab=tabLabel(tab);
+    if(lab){const x=el("span","agent-row-evt"); x.textContent=" \u00b7 "+lab; st.append(x);}
     const ue=usage.tabs[s.id+"-"+tab.id];
     if(ue){const x=el("span","agent-row-evt"); x.textContent=" \u00b7 "+fmtTok(ue.t)+" tok"; x.title=usageTip({tokens:ue.t,cache:ue.c}); st.append(x);}
     info.append(path,st);
@@ -143,7 +145,7 @@ function renderAgentList(queue){
         nav.append(pv,lb,nx); info.append(nav);
       }
       const hid=el("div","agent-shield-note"); hid.textContent="Hidden by the privacy shield"; info.append(hid);   // CSS shows it only while shielded
-      const q=el("div","agent-row-ask"); q.textContent=tab.ask.text; q.title=tab.ask.text;
+      const q=el("div","agent-row-ask"+(tab.ask.script?" full":"")); q.textContent=tab.ask.text; q.title=tab.ask.text;
       const kind=tab.ask.ask?.kind, bt=el("div","agent-row-btns");
       const decide=(d)=>{const a=tab.ask; if(!a||!tab.conn?.approve)return; tab.conn.approve(a.reqId,d);};
       if(kind==="question"){   // #280: the agent asked something: answer it here (a plain Approve would give it no answer)
@@ -169,8 +171,7 @@ function renderAgentList(queue){
     if(ov){const w=el("div","agent-row-warn"); w.textContent="\u26a0 "+overlapText(ov); w.title=w.textContent; info.append(w);}   // textContent: file names are untrusted
     row.append(dot,info);
     row.addEventListener("click",()=>{
-      revealWindow(s);
-      switchTab(s,tab.id);
+      revealTab(s,tab);
       if(agentPop) agentPop.classList.remove("open");
     });
     agentList.append(row);
@@ -217,7 +218,7 @@ async function loadAudit(){
   let rows; try{rows=await (await fetch("/api/approvals")).json();}catch{return;}
   agentAudit.innerHTML=""; agentAudit.hidden=!rows.length; if(!rows.length)return;
   const h=el("div"); h.textContent="Recent approvals"; agentAudit.append(h);
-  const src={click:"you",terminal:"in terminal",timeout:"timed out",superseded:"replaced",rule:"rule"};
+  const src={click:"you",terminal:"in terminal",timeout:"timed out",superseded:"replaced",rule:"rule",ask:"asked by a script"};
   rows.slice(0,8).forEach((a)=>{
     const sess=sessions.get(String(a.id).split("-")[0]);
     const r=el("div","agent-audit-row"); r.dataset.term=a.id;
@@ -260,14 +261,48 @@ async function alwaysAllow(tab){
   if(tab.ask&&tab.ask.reqId===a.reqId&&tab.conn?.approve) tab.conn.approve(a.reqId,"allow");   // and answer this one now
   loadRules();
 }
-function openAgentPop(){
+// Sessions → History (#352): what the toasts said, so a missed or snoozed one can still be found.
+const noticeList=document.getElementById("notice-list"), histBtn=document.getElementById("agent-to-history"), queueBtn=document.getElementById("agent-to-queue");
+function renderNotices(){
+  const unread=notices.filter((e)=>!e.read).length;
+  histBtn.textContent="History"+(unread?" ("+unread+")":"");
+  document.getElementById("notice-read-all").disabled=!unread;
+  if(document.getElementById("agent-history").hidden||!agentPop.classList.contains("open"))return;
+  const held=noticeList.contains(document.activeElement)&&document.activeElement.dataset.n, scrolled=noticeList.scrollTop;
+  noticeList.innerHTML="";
+  if(!notices.length){const emp=el("div","agent-empty"); emp.textContent="No notifications yet"; noticeList.append(emp);}
+  notices.forEach((e)=>{
+    const at=noticeTarget(e);
+    const row=el("button","agent-row notice-row"+(e.read?"":" unread")+(at&&tabShielded(at.s,at.tab)?" shielded":"")); row.type="button";
+    row.dataset.n=e.n; row.dataset.term=e.sid+"-"+e.tid;   // mxShieldSync() keeps the shield class current
+    const info=el("span","agent-row-info"), path=el("span","agent-row-path"), st=el("span","agent-row-state");
+    path.textContent=at?noticePath(at.s,at.tab):e.path; path.title=path.textContent;   // textContent only: names are yours, but can hold anything
+    st.textContent=(e.read?"":"Unread · ")+e.title+" · "+new Date(e.ts).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})+(at?"":" · closed");
+    st.title=new Date(e.ts).toLocaleString();
+    if(e.note){const x=el("span","agent-row-evt"); x.textContent=" · "+e.note; st.append(x);}
+    info.append(path,st); row.append(el("span","agent-row-dot"),info);
+    if(at) row.addEventListener("click",()=>openNotice(e)); else row.setAttribute("aria-disabled","true");
+    noticeList.append(row);
+  });
+  noticeList.scrollTop=scrolled;
+  if(held) noticeList.querySelector('[data-n="'+held+'"]')?.focus({preventScroll:true});
+}
+function setAgentView(history){
+  document.getElementById("agent-queue").hidden=history; document.getElementById("agent-history").hidden=!history;
+  [[queueBtn,!history],[histBtn,history]].forEach(([b,on])=>{b.classList.toggle("on",on); b.setAttribute("aria-pressed",String(on));});
+  renderNotices();
+}
+queueBtn.addEventListener("click",()=>setAgentView(false));
+histBtn.addEventListener("click",()=>setAgentView(true));
+document.getElementById("notice-read-all").addEventListener("click",()=>markNoticesRead(()=>true));
+function openAgentPop(history=false){
   closeModals("agent");
   loadAudit(); loadRules();
   const r=agentBtn.getBoundingClientRect();
   agentPop.style.top=(r.bottom+6)+"px";
   agentPop.style.left=Math.max(12,Math.min(window.innerWidth-352,r.right-340))+"px";
   agentPop.classList.add("open");
-  renderAgentList();
+  renderAgentList(); setAgentView(history);
 }
 function openTabWS(s,tab){
   const proto=location.protocol==="https:"?"wss":"ws";
@@ -286,18 +321,22 @@ function openTabWS(s,tab){
   ws.onmessage=(ev)=>{
     let m; try{m=JSON.parse(ev.data);}catch{return;}
     if(m.type==="attach"){
-      tab.asks=[]; syncAsk(tab);   // the server replays the requests still held (#286); ones that ended while we were away must not linger
+      if(scriptAsking(tab)) setWaiting(s,tab,false);
+      tab.asks=[]; setLabels(s,tab,null); syncAsk(tab);   // the server replays the requests still held (#286); ones that ended while we were away must not linger
       if(m.resumed){tab.term.reset(); tab.replay=true; tab.replayAt=Date.now();}   // replayAt: the OSC shield ignores re-sent sequences   // next output chunk is the replayed ring buffer, not live output
       if(m.cwd){tab.cwd=m.cwd; if(s.activeTabId===tab.id) setCwdBadge(s,m.cwd);}
       if(m.shell){tab.shellName=m.shell; if(s.activeTabId===tab.id) s.badgeShell.textContent=m.shell;}
     }else if(m.type==="agent"){
       agentEvent(s,tab,m.event);
+    }else if(m.type==="labels"){ setLabels(s,tab,{label:m.label,phase:m.phase});
+    }else if(m.type==="notify"){ scriptNotify(s,tab,m);
+    }else if(m.type==="ask"){ scriptAsk(s,tab,m.event);
     }else if(m.type==="autoallow"){   // an allow-rule answered on its own — never silent
       toast(ICON.bot,"Auto-allowed by rule","\""+s.name+"\""+(tabShielded(s,tab)?"":": "+[m.tool,m.detail].filter(Boolean).join(" ").slice(0,80)+" (rule: "+m.rule+")"),6000,()=>{revealWindow(s);switchTab(s,tab.id);});
       loadAudit();
     }else if(m.type==="approval"){   // the held request ended (clicked, answered in the terminal, timed out)
       const i=tab.asks?tab.asks.findIndex((x)=>x.reqId===m.reqId):-1;
-      if(i>=0){tab.asks.splice(i,1); syncAsk(tab); updateAgentOverview(); loadAudit();}
+      if(i>=0){const [a]=tab.asks.splice(i,1); syncAsk(tab); if(a.script&&!tab.asks.length) setWaiting(s,tab,false); updateAgentOverview(); loadAudit();}
     }else if(m.type==="output"){
       if(tab.replay){tab.muteReplies=true; tab.term.write(m.data,()=>{tab.muteReplies=false;});}   // see TERM_REPLY_RE
       else tab.term.write(m.data);
@@ -320,7 +359,7 @@ function openTabWS(s,tab){
       if(promptBack&&tab.port){tab.port=null; if(s.activeTabId===tab.id)updateCmdBadges(s);}   // command ended → its server is gone
       const dur=promptBack?clearRunning(s,tab):null;   // elapsed ms (null if untracked)
       const done=promptBack&&!doneCooldown.get(key);
-      const watching=focusedId===s.id&&s.activeTabId===tab.id&&!s.minimized&&s.project===activeProject&&document.hasFocus();
+      const watching=watchingTab(s,tab);
       if(done){
         doneCooldown.set(key,true); setTimeout(()=>doneCooldown.delete(key),3000);
         if(gameMatches(s,tab)) gameOnTermDone(s.name,dur);
@@ -328,7 +367,7 @@ function openTabWS(s,tab){
           markAttn(s,tab);
           // Only announce completion of a command we actually saw start (Enter \u2192 markRunning).
           // A bare prompt redraw \u2014 e.g. every shell reflowing when you tile \u2014 is not a "done".
-          if(dur!=null) notifyToast("done",ICON.check,"Done","\""+s.name+"\" finished in "+fmtDur(dur),3000,()=>revealWindow(s));
+          if(dur!=null) notifyToast("done",ICON.check,"Done","\""+s.name+"\" finished in "+fmtDur(dur),3000,()=>revealTab(s,tab),{s,tab,note:"finished in "+fmtDur(dur)});
         }
       }else if(!watching){
         markAttn(s,tab);
@@ -465,7 +504,7 @@ function closeSession(s,skipCount){
   s.tabs.forEach((tab)=>{
     if(findTarget===tab) closeFind();
     tab.closedByUser=true; clearTimeout(tab.reconnectTimer); stopAgentIdle(s,tab); clearRunning(s,tab);
-    killTabShell(s,tab);
+    killTabShell(s,tab); tabNoticesRead(s,tab);
     glDetach(tab); try{tab.term.dispose();}catch{}
   });
   s.win.remove(); s.chip.remove(); syncWebgl();

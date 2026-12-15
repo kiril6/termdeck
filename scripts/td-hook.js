@@ -6,11 +6,9 @@
 // (short timeout) and always exits 0 — a hook must not break the agent's turn. The ONE exception (#44):
 // a PermissionRequest is held until you click Approve/Deny in termdeck (or ~2 min / you answer in the
 // terminal), and only then prints the decision. No click = no output = the CLI's normal prompt.
-const http = require('http');
 const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const { TD_ID, TD_URL, TD_HOOK_AUTH } = process.env;   // TD_HOOK_AUTH: this terminal's own event credential
+const { postEvent } = require('./td-post');
+const { TD_ID, TD_URL } = process.env;
 if (!TD_ID || !TD_URL) process.exit(0);
 const WAIT_MS = 125000;                              // just over the server's approval hold (120s)
 const ceiling = setTimeout(() => process.exit(0), 2000);   // hard ceiling
@@ -103,40 +101,20 @@ process.stdin.on('data', (c) => { if (raw.length < 1 << 20) raw += c; });
 process.stdin.on('end', () => {
   let ev; try { const h = JSON.parse(raw); if (h.tool_input && typeof h.tool_input === 'object') hookInput = h.tool_input; ev = toEvent(h, process.argv[2] || 'agent'); if (ev && ev.type === 'stop') Object.assign(ev, usageFrom(h, ev.agent)); } catch { ev = null; }
   if (!ev) process.exit(0);
-  const body = JSON.stringify(ev);
   if (ev.wait) { clearTimeout(ceiling); setTimeout(() => process.exit(0), WAIT_MS).unref(); }
-  const post = (url, onFail) => {
-    const req = http.request(new URL('/api/agent-events', url), {
-      method: 'POST', timeout: ev.wait ? WAIT_MS : 1500,
-      headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body),
-                 ...(TD_HOOK_AUTH ? { 'X-TD-Hook-Auth': TD_HOOK_AUTH } : {}) },
-    }, (res) => {
-      let out = '';
-      res.setEncoding('utf8').on('data', (c) => { if (out.length < 16384) out += c; });
-      res.on('end', () => {
-        if (ev.wait && res.statusCode === 200) {
-          let d, answers; try { const j = JSON.parse(out); d = j.decision; answers = j.answers; } catch {}
-          if (d === 'allow' || d === 'deny') {
-            // Claude Code: a question is answered through updatedInput.answers; a plan is approved by echoing its tool_input (verified on 2.1.296).
-            const updatedInput = d !== 'allow' || ev.agent !== 'claude' ? undefined
-              : ev.tool === 'AskUserQuestion' && answers && typeof answers === 'object' ? { ...hookInput, answers }
-              : ev.tool === 'ExitPlanMode' ? hookInput : undefined;
-            const decision = d === 'allow' ? { behavior: 'allow', ...(updatedInput ? { updatedInput } : {}) } : { behavior: 'deny', ...(ev.agent === 'codex' || ev.agent === 'copilot' ? { message: 'Denied from termdeck' } : ev.tool === 'ExitPlanMode' ? { message: 'Plan not approved in termdeck: keep planning.' } : {}) };
-            // Copilot CLI only honours the decision at the top level; the Claude-style wrapper is silently ignored (verified on 1.0.93).
-            process.stdout.write(JSON.stringify(ev.agent === 'copilot' ? decision : { hookSpecificOutput: { hookEventName: 'PermissionRequest', decision } }));
-          }
-        }
-        process.exit(0);
-      });
-    });
-    req.on('error', onFail).on('timeout', () => { req.destroy(); onFail(); });
-    req.end(body);
-  };
-  // Unreachable TD_URL = the server restarted elsewhere (tmux shells keep the old env, #47): use the url it wrote to
-  // ~/.termdeck/server.json. TD_HOOK_AUTH stays valid across restarts (derived from the persistent ~/.termdeck/token).
-  post(TD_URL, () => {
-    let cur; try { cur = JSON.parse(fs.readFileSync(path.join(os.homedir(), '.termdeck', 'server.json'), 'utf8')); } catch {}
-    if (!cur || typeof cur.url !== 'string' || cur.url === TD_URL) process.exit(0);
-    try { post(cur.url, () => process.exit(0)); } catch { process.exit(0); }
+  postEvent(ev, ev.wait ? WAIT_MS : 1500, (r) => {   // no server = no output, the CLI goes on as usual
+    if (ev.wait && r?.status === 200) {
+      let d, answers; try { const j = JSON.parse(r.body); d = j.decision; answers = j.answers; } catch {}
+      if (d === 'allow' || d === 'deny') {
+        // Claude Code: a question is answered through updatedInput.answers; a plan is approved by echoing its tool_input (verified on 2.1.296).
+        const updatedInput = d !== 'allow' || ev.agent !== 'claude' ? undefined
+          : ev.tool === 'AskUserQuestion' && answers && typeof answers === 'object' ? { ...hookInput, answers }
+          : ev.tool === 'ExitPlanMode' ? hookInput : undefined;
+        const decision = d === 'allow' ? { behavior: 'allow', ...(updatedInput ? { updatedInput } : {}) } : { behavior: 'deny', ...(ev.agent === 'codex' || ev.agent === 'copilot' ? { message: 'Denied from termdeck' } : ev.tool === 'ExitPlanMode' ? { message: 'Plan not approved in termdeck: keep planning.' } : {}) };
+        // Copilot CLI only honours the decision at the top level; the Claude-style wrapper is silently ignored (verified on 1.0.93).
+        process.stdout.write(JSON.stringify(ev.agent === 'copilot' ? decision : { hookSpecificOutput: { hookEventName: 'PermissionRequest', decision } }));
+      }
+    }
+    process.exit(0);
   });
 });
