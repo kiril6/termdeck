@@ -11,7 +11,7 @@ function getAgentQueue(){
     const proj=projects.get(s.project);
     const pName=proj?.name||s.project||"project";
     s.tabs.forEach((tab)=>{
-      if(!tab.agent||tab.exited||tab.closedByUser) return;
+      if((!tab.agent&&!scriptAsking(tab))||tab.exited||tab.closedByUser) return;   // a plain shell is listed only while its script asks something (#224)
       let state="working", rank=3;
       if(tab.approval){ state="approval"; rank=1; }
       else if(tab.waiting){ state="waiting"; rank=2; }
@@ -129,6 +129,8 @@ function renderAgentList(queue){
     st.textContent=state==="approval"?"needs approval":state;
     const extra=evtSummary(tab);
     if(extra){const x=el("span","agent-row-evt"); x.textContent=" · "+extra; st.append(x);}   // textContent only — event data is untrusted
+    const lab=tabLabel(tab);
+    if(lab){const x=el("span","agent-row-evt"); x.textContent=" \u00b7 "+lab; st.append(x);}
     const ue=usage.tabs[s.id+"-"+tab.id];
     if(ue){const x=el("span","agent-row-evt"); x.textContent=" \u00b7 "+fmtTok(ue.t)+" tok"; x.title=usageTip({tokens:ue.t,cache:ue.c}); st.append(x);}
     info.append(path,st);
@@ -143,7 +145,7 @@ function renderAgentList(queue){
         nav.append(pv,lb,nx); info.append(nav);
       }
       const hid=el("div","agent-shield-note"); hid.textContent="Hidden by the privacy shield"; info.append(hid);   // CSS shows it only while shielded
-      const q=el("div","agent-row-ask"); q.textContent=tab.ask.text; q.title=tab.ask.text;
+      const q=el("div","agent-row-ask"+(tab.ask.script?" full":"")); q.textContent=tab.ask.text; q.title=tab.ask.text;
       const kind=tab.ask.ask?.kind, bt=el("div","agent-row-btns");
       const decide=(d)=>{const a=tab.ask; if(!a||!tab.conn?.approve)return; tab.conn.approve(a.reqId,d);};
       if(kind==="question"){   // #280: the agent asked something: answer it here (a plain Approve would give it no answer)
@@ -216,7 +218,7 @@ async function loadAudit(){
   let rows; try{rows=await (await fetch("/api/approvals")).json();}catch{return;}
   agentAudit.innerHTML=""; agentAudit.hidden=!rows.length; if(!rows.length)return;
   const h=el("div"); h.textContent="Recent approvals"; agentAudit.append(h);
-  const src={click:"you",terminal:"in terminal",timeout:"timed out",superseded:"replaced",rule:"rule"};
+  const src={click:"you",terminal:"in terminal",timeout:"timed out",superseded:"replaced",rule:"rule",ask:"asked by a script"};
   rows.slice(0,8).forEach((a)=>{
     const sess=sessions.get(String(a.id).split("-")[0]);
     const r=el("div","agent-audit-row"); r.dataset.term=a.id;
@@ -319,18 +321,22 @@ function openTabWS(s,tab){
   ws.onmessage=(ev)=>{
     let m; try{m=JSON.parse(ev.data);}catch{return;}
     if(m.type==="attach"){
-      tab.asks=[]; syncAsk(tab);   // the server replays the requests still held (#286); ones that ended while we were away must not linger
+      if(scriptAsking(tab)) setWaiting(s,tab,false);
+      tab.asks=[]; setLabels(s,tab,null); syncAsk(tab);   // the server replays the requests still held (#286); ones that ended while we were away must not linger
       if(m.resumed){tab.term.reset(); tab.replay=true; tab.replayAt=Date.now();}   // replayAt: the OSC shield ignores re-sent sequences   // next output chunk is the replayed ring buffer, not live output
       if(m.cwd){tab.cwd=m.cwd; if(s.activeTabId===tab.id) setCwdBadge(s,m.cwd);}
       if(m.shell){tab.shellName=m.shell; if(s.activeTabId===tab.id) s.badgeShell.textContent=m.shell;}
     }else if(m.type==="agent"){
       agentEvent(s,tab,m.event);
+    }else if(m.type==="labels"){ setLabels(s,tab,{label:m.label,phase:m.phase});
+    }else if(m.type==="notify"){ scriptNotify(s,tab,m);
+    }else if(m.type==="ask"){ scriptAsk(s,tab,m.event);
     }else if(m.type==="autoallow"){   // an allow-rule answered on its own — never silent
       toast(ICON.bot,"Auto-allowed by rule","\""+s.name+"\""+(tabShielded(s,tab)?"":": "+[m.tool,m.detail].filter(Boolean).join(" ").slice(0,80)+" (rule: "+m.rule+")"),6000,()=>{revealWindow(s);switchTab(s,tab.id);});
       loadAudit();
     }else if(m.type==="approval"){   // the held request ended (clicked, answered in the terminal, timed out)
       const i=tab.asks?tab.asks.findIndex((x)=>x.reqId===m.reqId):-1;
-      if(i>=0){tab.asks.splice(i,1); syncAsk(tab); updateAgentOverview(); loadAudit();}
+      if(i>=0){const [a]=tab.asks.splice(i,1); syncAsk(tab); if(a.script&&!tab.asks.length) setWaiting(s,tab,false); updateAgentOverview(); loadAudit();}
     }else if(m.type==="output"){
       if(tab.replay){tab.muteReplies=true; tab.term.write(m.data,()=>{tab.muteReplies=false;});}   // see TERM_REPLY_RE
       else tab.term.write(m.data);

@@ -53,7 +53,7 @@ function buildOverview(){
       nm.textContent=(s.name||"session")+" \u00b7 "+(tab.name||"tab");
       sl.textContent=st==="approval"?"needs approval":st==="run"?"running":st;
       const go=el("span","ov-go"); go.textContent="Open \u21b5"; go.setAttribute("aria-hidden","true");
-      hd.type="button"; hd.append(dot,nm,go,sl);
+      hd.type="button"; hd.append(dot,nm); const lab=tabLabel(tab); if(lab){const l=el("span","ov-label"); l.textContent=l.title=lab; hd.append(l);} hd.append(go,sl);
       const pre=el("pre","ov-out"); if(tabShielded(s,tab)){pre.classList.add("mx-hid"); pre.textContent="Hidden by the privacy shield";} else pre.textContent=tabTail(tab,9);   // textContent only \u2014 output is untrusted; a shielded tab's tile stays empty
       tile.append(hd,pre);
       const jump=()=>{closeOverview(); revealWindow(s); switchTab(s,tab.id);};

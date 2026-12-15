@@ -14,6 +14,7 @@ Usage:
   termdeck hooks install   set up agent hooks for Claude Code / Gemini CLI / Codex / Copilot (also: uninstall, --dry-run, --yes)
   termdeck autostart install   start termdeck at login (launchd / systemd user unit; also: uninstall, --port, --dry-run)
   termdeck update          install the latest release with npm and restart the start-at-login service (--check, --dry-run, --yes)
+  termdeck status|notify|ask   from a script inside a termdeck terminal: label it, notify you, or wait for Approve / Deny (--help)
   termdeck uninstall       remove hooks, start-at-login, termdeck's tmux sessions and ~/.termdeck (--dry-run, --yes)
 
 Options:
@@ -33,6 +34,10 @@ function fail(msg) { process.stderr.write(`termdeck: ${msg}\n\n${HELP}`); proces
 
 function applyArgs(argv) {
   const sub = { hooks: 'hooks.js', autostart: 'autostart.js', update: 'update.js', uninstall: 'uninstall.js' }[argv[0]];
+  if (['status', 'notify', 'ask'].includes(argv[0])) {   // from a script inside a terminal (#224): all arguments go to report.js
+    const r = spawnSync(process.execPath, [path.join(__dirname, 'report.js'), ...argv], { stdio: 'inherit' });
+    process.exit(r.status ?? 3);   // killed: not 1 (denied) or 2 (no answer)
+  }
   if (sub) {   // `termdeck hooks|autostart install|uninstall …`, `termdeck update|uninstall` — own flags, run synchronously so the server never starts
     const r = spawnSync(process.execPath, [path.join(__dirname, sub), ...argv.slice(1)], { stdio: 'inherit' });
     process.exit(r.status ?? 1);
