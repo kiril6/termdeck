@@ -8,6 +8,7 @@ const url = require('url');
 const { execFile, execFileSync } = require('child_process');
 const access = require('./access');
 const { redact } = require('./redact');
+const { createGitWatch } = require('./git-watch');
 
 const isWindows = os.platform() === 'win32';
 function positiveEnvNumber(name, fallback) {
@@ -246,7 +247,7 @@ function createSessions({ pty, live, approvals, secret, home, logDir, safeDir })
       existing.killTimer = null;
       // Opened on another device / browser: close the old socket so it can't keep typing into a screen it no longer sees.
       const prev = existing.ws;
-      existing.ws = ws;
+      existing.ws = ws; existing.gitSent = undefined;   // this browser hasn't got the git badge yet
       if (prev && prev !== ws) { send(prev, { type:'taken' }); prev.close(4001, 'opened elsewhere'); }
       replayTo(existing, ws, id);
       const heldReqs = approvals.pending.get(id);   // every request still waiting for a click (#286), not only the last event
@@ -330,14 +331,14 @@ function createSessions({ pty, live, approvals, secret, home, logDir, safeDir })
       return;
     }
 
-    const sess = { term, buffer:'', pend:'', flushT:null, behind:false, ws, killTimer:null, cwd, shellName:baseName(usedShell), isLog, tmuxName };
+    const sess = { term, buffer:'', pend:'', flushT:null, behind:false, ws, killTimer:null, cwd, shellName:baseName(usedShell), isLog, tmuxName, outAt:0, gitSent:undefined };
     live.set(id, sess);
     console.log('  [+]', usedShell, tmuxName ? '(tmux '+tmuxName+')' : '', 'pid='+term.pid, 'id='+id);
 
     term.onData((data) => {
       // Amortized trim: slicing on every chunk copied the whole ring each time (~100× slower under heavy output).
       // The ring may hold up to 2× BUFFER; readers take the last BUFFER via tail().
-      sess.buffer += data;
+      sess.buffer += data; sess.outAt = Date.now();
       if (sess.buffer.length > 2 * BUFFER) sess.buffer = tail(sess);
       try { pushOutput(sess, id, data); } catch (e) { console.error('  [pty] output failed for ' + id + ':', e.message); }   // the ring already has it
     });
@@ -449,6 +450,7 @@ function createSessions({ pty, live, approvals, secret, home, logDir, safeDir })
     });
   }
 
+  const gitWatch = createGitWatch({ live, send });   // the branch follows the folder, so it looks right after each folder poll
   if (readCwds || TMUX_OK) setInterval(async () => {
     // Raw shells: OS pid → cwd. tmux sessions have the wrong pid (the tmux client), so ask tmux.
     const rawByPid = new Map();
@@ -460,13 +462,14 @@ function createSessions({ pty, live, approvals, secret, home, logDir, safeDir })
     // One tmux call for every session (not one per session): the active pane of each session's active window.
     const byName = new Map();
     for (const s of live.values()) if (s.tmuxName) byName.set(s.tmuxName, s);
-    if (byName.size) execFile('tmux', ['list-panes', '-a', '-F', '#{window_active}#{pane_active} #{session_name} #{pane_current_path}'],
+    if (!byName.size) gitWatch.tick();
+    else execFile('tmux', ['list-panes', '-a', '-F', '#{window_active}#{pane_active} #{session_name} #{pane_current_path}'],
       { timeout: CWD_POLL_MS }, (e, out) => {
-        if (e) return;
-        for (const line of out.split('\n')) {
+        for (const line of e ? [] : out.split('\n')) {
           const m = /^11 (\S+) (.+)$/.exec(line);                 // tmux may print a tab as "_": split on spaces (names have none)
           if (m) pushCwd(byName.get(m[1]), m[2]);
         }
+        gitWatch.tick();
       });
   }, CWD_POLL_MS).unref();
 

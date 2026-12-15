@@ -38,6 +38,8 @@ helpers, each listed one by one in `package.json` `files` (`scripts/check-pack.j
 - `log=1` query param = read-only terminal (input from client is ignored — `isLog` gate in `onMessage`).
 - `cwd` validated by `safeDir()` before spawn, falls back to `$HOME`.
 
+**`scripts/git-watch.js`** — the git badge (branch + uncommitted changes of each terminal's folder), driven by the folder poll in `sessions.js`. It runs unasked in every folder you `cd` into, so it must never run anything from a repository's own config; `git-watch.test.js` pins that with trap repositories. Don't replace its `git` call with `gitP`.
+
 **`scripts/http-security.js`** — CSP and baseline headers, the sign-in token/cookie, `apiGuard` (Origin + Host + Sec-Fetch-Site) and the WS `verifyClient`. Every `/api` route takes `apiGuard`.
 
 **`scripts/*-api.js`** — the HTTP routes by area, each an Express router built from the helpers `server.js` passes in: `fs-api.js` (tree, viewer, open/reveal), `layouts-api.js`, `git-api.js` (worktrees, review, Finish, conflict radar), `agent-api.js` (agent events, approvals, allow-rules, stop-port).

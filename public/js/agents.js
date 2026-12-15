@@ -335,6 +335,8 @@ function openTabWS(s,tab){
       }
     }else if(m.type==="cwd"){          // live cwd: shell cd'd — backend polled the new dir
       if(m.cwd){tab.cwd=m.cwd; if(s.activeTabId===tab.id) setCwdBadge(s,m.cwd); if(followTerm&&sidebarOpen&&focusedId===s.id) followTree();}
+    }else if(m.type==="git"){
+      tab.git=m.git; if(s.activeTabId===tab.id) fillGit(s.badgeGit,m.git);
     }else if(m.type==="error"&&m.code==="panel_cap_reached"){
       // Backend terminal cap (TD_MAX_PANELS): retrying can't help until something closes, so park the tab
       // as dead (no auto-reconnect; the window's \u27f3 restarts it) and say why instead of looping forever.

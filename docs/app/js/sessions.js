@@ -190,6 +190,7 @@ function createSession(desc, isLog){
   const badgeShell=el("span","badge shell"); badgeShell.textContent=isLog?"\u25b6 log":"\u2013";
   if(LIVE&&!isLog){badgeShell.classList.add("pick"); badgeShell.title="Change shell"; badgeShell.onclick=(e)=>{e.stopPropagation(); const sx=sessions.get(id); if(sx) openShellMenu(sx,badgeShell);};}
   const badgeCwd=el("span","badge cwd"); badgeCwd.textContent=desc.cwd||"~";
+  const badgeGit=el("span","badge git");
   const badgeCmd=el("span","badge cmd"), badgePort=el("span","foot-port");   // last command + detected dev-server port of the active tab (#22); the port is a globe icon in the action group
   badgePort.hidden=true; badgePort.innerHTML=ICON.globe;
   const portOf=()=>activeTab(sessions.get(id))?.port;
@@ -216,7 +217,7 @@ function createSession(desc, isLog){
   footActions.append(badgePort);   // globe sits left of the snippet icon
   if(!isLog) footActions.append(footSnip);   // read-only log terminals ignore input, so no insert affordance
   footActions.append(footGame);
-  foot.append(badgeShell,badgeCwd,badgeCmd,footActions,uptimeEl);   // icons grouped, timer pinned to the trailing corner
+  foot.append(badgeShell,badgeCwd,badgeGit,badgeCmd,footActions,uptimeEl);   // icons grouped, timer pinned to the trailing corner
   const grips=["n","s","e","w","nw","ne","sw","se"].map((d)=>{const g=el("div","wgrip wgrip-"+d);g.dataset.dir=d;return g;});
   win.append(head,panes,foot,...grips);
   desktop.append(win);
@@ -239,7 +240,7 @@ function createSession(desc, isLog){
 
   const s={
     id,project,name,isLog:!!isLog,cwd:desc.cwd||curCwd()||"",
-    win,head,led,winTabs,wtabsTrack,wtabAdd,bShield,panes,foot,badgeShell,badgeCwd,badgeCmd,badgePort,uptimeEl,startedAt,chip,cled,cname,cmove,
+    win,head,led,winTabs,wtabsTrack,wtabAdd,bShield,panes,foot,badgeShell,badgeCwd,badgeGit,badgeCmd,badgePort,uptimeEl,startedAt,chip,cled,cname,cmove,
     themeId:desc.themeId&&THEMES[desc.themeId]?desc.themeId:null,fx:typeof desc.fx==="boolean"?desc.fx:null,   // fx: this window's own Matrix-rain choice (null = follow the default)
     tabs:[],activeTabId:null,
     status:"pending",minimized:false,maximized:false,prevRect:desc.prevRect?onDesk(desc.prevRect):null,glue:moved?null:desc.glue||null,   // a moved window no longer touches its glued partner
@@ -521,7 +522,7 @@ function switchTab(s,tid){
   const tab=s.tabs.find((t)=>t.id===tid);
   if(tab){
     clearTabAttn(s,tab);
-    setCwdBadge(s,tab.cwd);
+    setCwdBadge(s,tab.cwd); fillGit(s.badgeGit,tab.git);
     if(tab.shellName) s.badgeShell.textContent=tab.shellName;
     updateCmdBadges(s);
   }

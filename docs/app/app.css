@@ -358,6 +358,7 @@ html.td-shield .agent-q,.agent-row.shielded .agent-q{display:none;}   /* hidden 
 .ov-tile:hover .ov-go,.ov-tile-h:focus-visible .ov-go{opacity:1;}
 .ov-dot{width:7px;height:7px;border-radius:50%;background:var(--st);flex:0 0 auto;}
 .ov-tile.idle .ov-dot,.ov-tile.exited .ov-dot{opacity:.6;}
+.ov-git{display:flex;align-items:center;gap:5px;padding:6px 10px 0;font-size:10.5px;color:var(--muted);}
 .ov-out{margin:0;padding:8px 10px;height:170px;overflow:hidden;font:11px/1.35 ui-monospace,Menlo,Consolas,monospace;color:var(--text);white-space:pre;opacity:.9;}
 .ov-empty{color:var(--muted);text-align:center;padding:48px;font-size:13px;}
 @media (prefers-reduced-motion:reduce){.ov-tile,.ov-x,.ov-go{transition:none;}.ov-tile:hover{transform:none;}}
@@ -811,6 +812,10 @@ body.win-dragging,body.win-dragging *{cursor:grabbing!important;}
 .win-foot .badge.shell.pick{cursor:pointer;}
 .win-foot .badge.shell.pick:hover{background:var(--accent-dim);}
 .win-foot .badge.cwd{color:var(--muted);max-width:200px;overflow:hidden;text-overflow:ellipsis;}
+.win-foot .badge.git{color:var(--muted);max-width:190px;overflow:hidden;}
+.badge.git svg,.ov-git svg{width:10px;height:10px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.git-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.git-dirty{flex:0 0 auto;color:var(--accent-text);font-weight:700;}
 .win-foot .badge.log{color:var(--demo);border-color:var(--demo);}
 .badge.cmd{color:var(--muted);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono,monospace);}
 .badge:empty{display:none;}
@@ -963,7 +968,7 @@ html.td-shield .file-box::after{content:"Hidden by the privacy shield";position:
 .ov-out.mx-hid{display:flex;align-items:center;justify-content:center;color:var(--muted);font-family:system-ui,sans-serif;white-space:normal;}
 html.td-shield .sidebar::after{content:"Files hidden by the privacy shield";position:absolute;left:0;right:0;top:110px;text-align:center;color:var(--muted);font:12px system-ui,sans-serif;pointer-events:none;}
 html.td-shield .toast:not(.t-safe) .t-msg{filter:blur(5px);}
-html.td-shield-titles :is(.wt-name,.cname,.badge.cwd,.badge.cmd,.fv-name,.ov-name,.pname,.sb-title,.agent-row-path,.mx-pill-name,.pal-sess .pi-label,.pal-sess .pi-sub){filter:blur(5px);}
+html.td-shield-titles :is(.wt-name,.cname,.badge.cwd,.badge.git,.ov-git,.badge.cmd,.fv-name,.ov-name,.pname,.sb-title,.agent-row-path,.mx-pill-name,.pal-sess .pi-label,.pal-sess .pi-sub){filter:blur(5px);}
 .shield-ind{display:none!important;color:var(--accent-text);}   /* wide screens: the Privacy button shows the state */
 @media (max-width:1260px){.shield-ind:not([hidden]){display:inline-flex!important;}}   /* toolbar collapsed into ⋯ */
 .wbtn.shield.on{color:var(--accent-text);}
