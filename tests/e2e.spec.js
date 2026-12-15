@@ -1941,6 +1941,20 @@ test.describe('refit, glue hover and overview cost (#312)', () => {
   });
 });
 
+test('OSC 7 asks the server for the folder, never in a flood, and its path is not believed (#34)', async ({ page }) => {
+  const asks = []; page.on('websocket', (ws) => ws.on('framesent', (f) => { if (f.payload === '{"type":"cwd"}') asks.push(Date.now()); }));
+  await trackTerms(page);
+  const errors = await boot(page, '/');
+  const badge = () => page.evaluate("[...sessions.values()][0].tabs[0].cwd");
+  const before = await badge();
+  await page.evaluate("new Promise((ok)=>window.__terms[0].write('\\x1b]7;file:///etc\\x07'.repeat(500),ok))");
+  await expect.poll(() => asks.length).toBeGreaterThan(0);
+  await page.waitForTimeout(400);
+  expect(asks.length).toBeLessThanOrEqual(2);
+  expect(fs.realpathSync(await badge())).toBe(fs.realpathSync(before));
+  expect(errors).toEqual([]);
+});
+
 test.describe('drop and paste files on a terminal (#283)', () => {
   const screen = (page, n = 0) => page.evaluate((i) => { const b = window.__terms[i].buffer.active; let t = ''; for (let y = 0; y < b.length; y++) { const l = b.getLine(y); t += (l.isWrapped ? '' : '\n') + l.translateToString(true); } return t; }, n);
   // A drop or a paste carrying files, as the browser would fire it on `sel`.

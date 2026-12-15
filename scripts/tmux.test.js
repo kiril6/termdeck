@@ -62,6 +62,24 @@ setTimeout(() => { console.error('tmux.test: timed out'); cleanup(1); }, 60000).
     c.ws.send(JSON.stringify({ type: 'input', data: `cd '${sub}'\r` }));
     assert.ok(await until(() => c.msgs.some((m) => m.type === 'cwd' && m.cwd === fs.realpathSync(sub))), 'cwd change reported');
 
+    // #34: with the snippet from docs/shell-integration.md the folder is read right after each `cd`, not at the next 1.5 s
+    // poll. Six in a row would take at least five polls (7.5 s) without it.
+    const doc = fs.readFileSync(path.join(__dirname, '..', 'docs', 'shell-integration.md'), 'utf8');
+    const snippet = /```bash\n([\s\S]*?)```/.exec(doc)[1];
+    fs.writeFileSync(path.join(home, 'td-snippet.sh'), snippet);
+    c.ws.send(JSON.stringify({ type: 'input', data: `. '${home}/td-snippet.sh'\r` }));
+    await sleep(500);
+    const t0 = Date.now();
+    for (const d of [home, sub, home, sub, home, sub]) {
+      const n = c.msgs.length;
+      c.ws.send(JSON.stringify({ type: 'input', data: `cd '${d}'\r` }));
+      const cut = () => c.msgs.slice(n).filter((m) => m.type === 'output').map((m) => m.data).join('');
+      assert.ok(await until(() => cut().includes('\x1b]7;\x07')), 'the snippet reports the change through tmux');
+      c.ws.send(JSON.stringify({ type: 'cwd' }));                         // what the browser does when it sees the sequence
+      assert.ok(await until(() => c.msgs.slice(n).some((m) => m.type === 'cwd' && m.cwd === fs.realpathSync(d))), 'folder reported');
+    }
+    assert.ok(Date.now() - t0 < 5000, `six folder changes were followed at once, took ${Date.now() - t0} ms`);
+
     // #351: tmux drops escape sequences it doesn't know, so the documented shield command is wrapped for tmux and termdeck
     // lets wrapped ones through. In its own windows only: another session on the same tmux server keeps the default.
     c.ws.send(JSON.stringify({ type: 'input', data: "printf '\\ePtmux;\\e\\e]7777;shield\\a\\e\\\\'\r" }));
