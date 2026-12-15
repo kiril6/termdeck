@@ -191,17 +191,17 @@ html.is-mac .hint-kbd{letter-spacing:.22em;}   /* inner gap only for mac glyph l
 .agent-badge.working{display:block;background:var(--accent);opacity:.7;}
 .agent-badge.waiting{display:block;background:#e6a23c;box-shadow:0 0 6px #e6a23c;animation:wtwait 1.4s ease-in-out infinite;}
 .agent-badge.approval{display:block;background:#e5484d;box-shadow:0 0 7px #e5484d;animation:wtappr 0.9s ease-in-out infinite;}
-.agent-pop-inner{width:340px;max-width:calc(100vw - 24px);padding:12px;}
-.agent-pop-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+.agent-pop-inner{width:380px;max-width:calc(100vw - 24px);padding:12px;}
+.agent-pop-head{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;margin-bottom:8px;}
 .agent-pop-head label{margin-bottom:0;}
 /* Queue | Grid toggle shared by the agent queue popover and the live overview (one Sessions home) */
-.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;font-size:11px;letter-spacing:.04em;text-transform:none;font-weight:400;}
+.seg{display:inline-flex;white-space:nowrap;border:1px solid var(--line);border-radius:6px;overflow:hidden;font-size:11px;letter-spacing:.04em;text-transform:none;font-weight:400;}
 .seg button{font:inherit;color:var(--muted);background:transparent;border:0;padding:4px 10px;cursor:pointer;}
 .seg button+button{border-left:1px solid var(--line);}
 .seg button{transition:background-color .12s,color .12s;}
 .seg button:hover:not(.on){color:var(--text);background:color-mix(in srgb,var(--text) 10%,transparent);}
 .seg button.on{background:var(--accent);color:var(--on-accent,#08120f);font-weight:600;cursor:default;}
-.agent-pop-count{font-size:10px;color:var(--muted);letter-spacing:.06em;}
+.agent-pop-count{white-space:nowrap;font-size:10px;color:var(--muted);letter-spacing:.06em;}
 .agent-list{display:flex;flex-direction:column;gap:3px;max-height:280px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent;}
 .agent-list::-webkit-scrollbar{width:8px;}
 .agent-list::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px;}
