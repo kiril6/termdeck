@@ -75,7 +75,8 @@ document.getElementById("ov-close").addEventListener("click",closeOverview);
 ovOverlay.addEventListener("click",(e)=>{if(e.target===ovOverlay) closeOverview();});   // a click on the scrim, outside the sheet
 // One Sessions home: the toolbar button opens the queue; Queue | Grid flips between it and this overview.
 document.getElementById("agent-to-grid").addEventListener("click",openOverview);
-document.getElementById("ov-to-queue").addEventListener("click",openAgentPop);
+document.getElementById("ov-to-queue").addEventListener("click",()=>openAgentPop());
+document.getElementById("ov-to-history").addEventListener("click",()=>openAgentPop(true));
 
 /* ════════════════════════════════════════════════
    COMMAND PALETTE
@@ -87,6 +88,8 @@ const PAL_CMDS=[
   ...LAYOUT_PRESETS.map(([c,r])=>({layout:1,icon:ICON.grid,label:"Layout "+c+"\u00d7"+r,sub:c+" column"+(c>1?"s":"")+" \u00d7 "+r+" row"+(r>1?"s":"")+" \u2014 extra windows are minimized",run:()=>tileGrid(c,r,"Layout "+c+"\u00d7"+r)})),
   {icon:ICON.x,label:"Kill orphaned tmux sessions\u2026",sub:"List termdeck shells still running in tmux that no open window uses, and end them",run:()=>{closePalette();sweepOrphans();}},
   {icon:ICON.monitor,label:"Live overview",sub:"Read-only tiles of every session's latest output",run:()=>{closePalette();openOverview();}},
+  {icon:ICON.bell,label:"Notification history",sub:"What finished, waited or asked while you were away",run:()=>{closePalette();openAgentPop(true);}},
+  {icon:ICON.bell,label:"Jump to latest unread",sub:"Open the terminal behind the newest notification you have not seen",kbd:"\u2318\u2325Y",run:()=>{closePalette();jumpToUnread();}},
   {icon:ICON.sidebar,label:"Toggle directory tree",sub:"Show/hide sidebar",kbd:"\u2318B",run:toggleSidebar},
   {icon:ICON.move,label:"Move or resize window",sub:"With the keyboard \u2014 arrows move, Shift+arrows resize, Enter done, Esc cancel",run:()=>{const s=focusedId&&sessions.get(focusedId); closePalette(); if(s) keyboardMoveWindow(s); else toast(ICON.warn,"No window focused","Click a window or press \u2325+1\u20139 first",2800);}},
   {icon:ICON.search,label:"Search sessions",sub:"Filter by name or path",kbd:"\u2318F",run:()=>{closePalette();openSessSearch();}},

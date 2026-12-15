@@ -247,6 +247,11 @@ html.td-shield .agent-q,.agent-row.shielded .agent-q{display:none;}   /* hidden 
 .agent-row.approval .agent-row-state{color:#ff9b93;}
 .agent-row.waiting .agent-row-state{color:#e6a23c;}
 .agent-row.working .agent-row-state{color:var(--muted);}
+.notice-row{font-family:inherit;color:inherit;background:transparent;text-align:left;width:100%;flex:0 0 auto;}
+.notice-row.unread .agent-row-dot{background:var(--accent);}
+.notice-row:not(.unread) .agent-row-path{font-weight:400;}
+.notice-row[aria-disabled]{cursor:default;color:var(--muted);}
+.notice-foot{display:flex;justify-content:flex-end;border-top:1px solid var(--line);margin-top:6px;padding-top:8px;}
 .agent-empty{padding:18px 10px;text-align:center;font-size:12px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:6px;}
 .agent-empty-sub{font-size:11px;}
 .agent-start{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:5px 12px;font-size:12px;}

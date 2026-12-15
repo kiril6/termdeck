@@ -404,12 +404,12 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   via `GET /api/update-check` (5 s timeout, successes cached 6 h, `TD_UPDATE_URL` overrides the source) and the
   result line says *up to date* / *vX is available — run `npx @kiril6/termdeck@latest`* / *couldn't reach npm*.
   No background network calls.
-- 🖥️ **Live overview** (the Sessions button uses the robot icon, the same as the old Agents button; the grid icon is reserved for Tile/layouts, and the palette entry has its own monitor icon) — the **Grid** view of the toolbar **Sessions** button (its *Queue | Grid* toggle; ⋯ menu below 1260px) or palette → *Live overview* opens a full-screen, read-only grid with one tile per
+- 🖥️ **Live overview** (the Sessions button uses the robot icon, the same as the old Agents button; the grid icon is reserved for Tile/layouts, and the palette entry has its own monitor icon) — the **Grid** view of the toolbar **Sessions** button (its *Queue | Grid | History* toggle; ⋯ menu below 1260px) or palette → *Live overview* opens a full-screen, read-only grid with one tile per
   tab across all projects (grouped by project): the tab's last ~9 output lines plus its state (needs approval /
   waiting / running / idle / exited; dot and border tinted). Tiles are **sorted by urgency** within each project (needs approval → waiting → working → running → idle → exited; window order kept inside a state) and the border/dot is colour-coded (red / amber / teal). An **All | Active** filter beside the view toggle hides idle and exited sessions (*Active · N* shows the count); with no saved choice it defaults to Active while anything is running and to All otherwise, and an explicit pick is remembered in browser storage. With *Active* and nothing running it says so instead of showing an empty grid. Refreshes every 1.5 s **only while open** (timer
   stops on close); output is rendered as text, no input. Click a tile (or Tab to its header, a button, and press Enter) to jump to that window and
   tab; Esc, ✕ or a click on the backdrop closes; **Queue** in its header switches back to the agent queue. Reads the already-streamed xterm buffer — no extra endpoint or WebSocket.
-  The grid sits on a theme-coloured sheet (header with *Queue | Grid* left, *Show All | Active* and ✕ right; a
+  The grid sits on a theme-coloured sheet (header with *Queue | Grid | History* left, *Show All | Active* and ✕ right; a
   footer with the hints), so its text keeps the theme's contrast on light themes too. Tiles show the state as a
   tinted pill, lift on hover with an *Open ↵* hint, take a visible keyboard focus ring, and open with Enter or Space.
 - 🖥️ **Cross-project agent queue** — the toolbar **Sessions** button (⋯ overflow menu below 1260px) opens a popover
@@ -568,6 +568,14 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   the snooze and it ends on time; the end shows one toast counting what you missed (*"While snoozed: 2 finished, 1 need
   approval"*; the count is lost on a reload). Not part of exported settings. The webhook follows the browser's snooze (no
   separate switch); a server restart forgets it until the page next loads.
+- 🖥️ **Notification history (#352)** — **Sessions → History** (beside *Queue* and *Grid*, also in the Live overview header;
+  palette → *Notification history*) lists the last 100 *Done*, *Waiting on you*, *Needs approval* and *Still working*
+  notifications, newest first, with project, window, tab and time, including those held back by a snooze. The button counts the
+  unread ones. Looking at a tab (or closing it) marks its entries read, *Mark all read* clears the rest, and an event on the tab you are already
+  watching is never unread. Clicking an entry opens its tab; an entry whose tab was closed stays listed (*closed*) but leads
+  nowhere. **Jump to latest unread** (`⌘⌥Y`, palette) opens the tab behind the newest unread entry, in any project; pressing it
+  again goes to the next one. The *finished in …* detail is covered by the privacy shield, and names blur when names are
+  shielded. Kept in the page's memory only: a reload empties it, nothing is stored or sent to the server.
 
 ## Appearance & layout
 - 🖥️ Themes — per-terminal or dashboard-wide, searchable picker (`⌘⇧P`). 24 built-in: 17 dark + 7 light (GitHub Light, Paper, Solarized Light, One Light, Catppuccin Latte, Rose Pine Dawn, Gruvbox Light). **Matrix** keeps the neon `#00ff41` for the accent and cursor, but its text is a

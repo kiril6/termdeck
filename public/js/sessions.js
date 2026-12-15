@@ -497,6 +497,7 @@ function markAttn(s,tab){
 }
 function clearTabAttn(s,tab){
   if(!tab)return;
+  tabNoticesRead(s,tab);
   if(tab.waiting) setWaiting(s,tab,false);   // viewing the tab clears its "waiting" queue mark
   if(!tab.attn)return;
   tab.attn=false; tab.wt.classList.remove("attn");
@@ -533,7 +534,7 @@ function closeTab(s,tid){
   const tab=s.tabs[idx];
   if(findTarget===tab) closeFind();
   tab.closedByUser=true; clearTimeout(tab.reconnectTimer); stopAgentIdle(s,tab); clearRunning(s,tab);
-  killTabShell(s,tab);
+  killTabShell(s,tab); tabNoticesRead(s,tab);   // closed = dealt with: nothing left to jump to
   glDetach(tab); try{tab.term.dispose();}catch{}
   tab.wt.remove(); tab.pane.remove();
   s.tabs.splice(idx,1); updTabEdges(s.wtabsTrack);
