@@ -465,9 +465,7 @@ function addTab(s, opts){
     e.preventDefault();
     const sel=term.getSelection();
     const items=[{label:"Copy",key:kbd("⌘","C"),disabled:!sel,run:()=>{try{navigator.clipboard.writeText(sel);}catch{}}}];
-    if(!s.isLog) items.push({label:"Paste",key:kbd("⌘","V"),run:async()=>{
-      try{const t=await navigator.clipboard.readText(); if(t)safePaste(s,tab,t);}catch{}
-    }});
+    if(!s.isLog) items.push({label:"Paste",key:kbd("⌘","V"),run:()=>pasteClipboard(s,tab)});
     if(sel) items.push({label:"Send selection to agent…",run:()=>sendToAgent({text:sel,build:()=>"Output from \u201c"+s.name+"\u201d:\n"+fenceOf(cleanSel(sel)),prefProject:s.project,exclude:tab})});
     items.push({sep:true},
       {label:"Find…",key:kbd("⌘","F"),run:()=>openFind(s,tab)},

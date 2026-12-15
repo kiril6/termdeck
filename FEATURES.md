@@ -52,7 +52,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   saved to `localStorage` (`td.scrollback.v1`). Bigger = long build/test logs survive; smaller = less
   RAM across many terminals.
 - 🖥️ Custom right-click menu on terminals: Copy, Paste, Find…, Select all, Clear, Save output…
-  (native browser menu preserved on chrome/inputs; Paste hidden on read-only log panels).
+  (native browser menu preserved on chrome/inputs; Paste hidden on read-only log panels). *Paste* also takes an image (#283).
 - 🖥️ **Desktop right-click menu** — right-click the empty desktop (not a window, the tree or a control) for a launcher
   of the frequent actions instead of the browser's native menu: *New terminal · New agent task… · Open file… · Open
   directory…*, then only what can work right now — *Tile windows* (something to tile), *Restore minimized (N)*,
@@ -261,6 +261,22 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   input (broadcast + long-run timer apply). A **multi-line paste** (more than one command) asks for
   confirmation first — belt-and-suspenders for shells/TUIs that don't enable bracketed paste. Applies
   to the right-click *Paste*; native `⌘V` uses xterm's own bracketed paste.
+- 🔌 **Drop files, paste images (#283)** — drop a file on a terminal and its **shell-quoted path is typed there, never
+  followed by Enter**. Several files give several paths, with a space after each. The
+  quoting follows the tab's shell (sh family, fish, PowerShell).
+  - **From the file tree or the find results:** drag a file or folder. The path is typed as it is, nothing is copied.
+  - **From your desktop:** the browser hides the real path, so the file is uploaded to
+    `~/.termdeck/drops/<terminal id>/` (folder 0700, file 0600) and the path of that copy is typed. The limit is 25 MB per
+    file and 100 MB per drop. Folders are refused: drag them from the tree instead.
+  - **An image on the clipboard** (a screenshot, a copied picture): `⌘V` on macOS, or right-click → *Paste* in any OS.
+    Outside macOS `Ctrl+V` goes to the shell as `^V`, so use the menu there. If the clipboard also holds text, the text is pasted.
+  - **In Claude Code** an image path becomes `[Image #1]` with no prompt. For any other file it asks for permission to read
+    it; you can allow that terminal's drop folder for the session (checked with Claude Code 2.1.347).
+  - **Cleanup:** the copies are deleted when you close the terminal, and after 7 days in any case. A browser refresh or a
+    server restart keeps them.
+  - The path goes to that one terminal, also while **Cast** is on. Read-only log panels take no files, and a file let go
+    beside a terminal no longer replaces the termdeck page. Uploaded names are reduced to letters, digits and `-`, plus a
+    random part and the extension; a tree path with control characters in it is refused. A phone or another machine in token mode can upload too.
 - 🖥️ **Run command on start** — spawn a shell that immediately runs a command. The Dir popover (📁) has
   an optional *Run command on start* field (e.g. `npm run dev`, `ssh user@host`); the command is typed
   into the fresh shell so you see it run and the interactive shell stays afterwards. Backend runs it

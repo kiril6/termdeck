@@ -27,6 +27,7 @@ const fsApi      = require('./scripts/fs-api');
 const layoutsApi = require('./scripts/layouts-api');
 const sessionsApi = require('./scripts/sessions-api');
 const { gitApi } = require('./scripts/git-api');
+const { dropsApi } = require('./scripts/drops');
 
 // ── Load node-pty — try both the standard and the Linux prebuilt fork ────────
 let pty, ptyDir;
@@ -182,6 +183,7 @@ const live = new Map();
 const agent = agentApi({ apiGuard, hasAuthCookie: security.hasAuthCookie, secret: security.SECRET, live, logDir: LOG_DIR });
 app.use(fsApi({ apiGuard, expandDir, safeDir }));
 app.use(layoutsApi({ apiGuard }));
+app.use(dropsApi({ apiGuard, live }));
 app.use(agent.router);
 app.use(gitApi({ apiGuard, expandDir, safeDir }));
 

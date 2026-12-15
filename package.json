@@ -41,6 +41,7 @@
     "scripts/cli.js",
     "scripts/doctor.js",
     "scripts/fs-api.js",
+    "scripts/drops.js",
     "scripts/git-api.js",
     "scripts/git-watch.js",
     "scripts/hooks.js",

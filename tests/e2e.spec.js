@@ -1941,6 +1941,83 @@ test.describe('refit, glue hover and overview cost (#312)', () => {
   });
 });
 
+test.describe('drop and paste files on a terminal (#283)', () => {
+  const screen = (page, n = 0) => page.evaluate((i) => { const b = window.__terms[i].buffer.active; let t = ''; for (let y = 0; y < b.length; y++) { const l = b.getLine(y); t += (l.isWrapped ? '' : '\n') + l.translateToString(true); } return t; }, n);
+  // A drop or a paste carrying files, as the browser would fire it on `sel`.
+  const give = (page, sel, type, files, text = '') => page.evaluate(([q, ty, fs_, tx]) => {
+    const dt = new DataTransfer(); for (const f of fs_) dt.items.add(new File([new Uint8Array(f.bytes || 0).fill(97)], f.name, { type: f.type || '' }));
+    if (tx) dt.setData('text/plain', tx);
+    const ev = ty === 'paste' ? new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }) : new DragEvent(ty, { dataTransfer: dt, bubbles: true, cancelable: true });
+    if (ty === 'paste') Object.defineProperty(ev, 'clipboardData', { value: dt });   // Firefox may ignore it in the constructor
+    document.querySelector(q).dispatchEvent(ev);
+    return { prevented: ev.defaultPrevented, lit: document.querySelectorAll('.win.drop-on').length };
+  }, [sel, type, files, text]);
+
+  test('a file dragged from the tree types its quoted path, without Enter', async ({ page }) => {
+    const name = "it's a $(touch pwned) file.txt", file = path.join(process.env.TD_E2E_HOME, name);
+    fs.writeFileSync(file, 'TREE-DRAG-OK\n');
+    await trackTerms(page);
+    const errors = await boot(page, '/');
+    await page.evaluate("openSidebar(); 0");
+    const row = page.locator('#tree .tn', { hasText: name });
+    await page.locator('.win .xterm').first().click({ force: true });
+    await page.keyboard.type('cat ');
+    await row.dragTo(page.locator('.win .win-pane.active').first());
+    await expect.poll(() => screen(page)).toContain("'\\''s a $(touch pwned) file.txt'");
+    expect(await screen(page)).not.toContain('TREE-DRAG-OK');             // typed, not run
+    await expect(page.locator('.win.drop-on')).toHaveCount(0);
+    await page.keyboard.press('Enter');                                   // the terminal has the focus again
+    await expect.poll(() => screen(page)).toContain('TREE-DRAG-OK');
+    expect(fs.existsSync(path.join(process.env.TD_E2E_HOME, 'pwned'))).toBe(false);
+    expect(errors).toEqual([]);
+    fs.rmSync(file);
+  });
+
+  test('dropped files and a pasted image are uploaded; the paths go to that terminal only, and go with it', async ({ page }) => {
+    await trackTerms(page);
+    const errors = await boot(page, '/');
+    const drops = path.join(process.env.TD_E2E_HOME, '.termdeck', 'drops'), all = () => { try { return fs.readdirSync(drops, { recursive: true }).map(String); } catch { return []; } };
+    await page.locator('#new').click();
+    await expect(page.locator('.win')).toHaveCount(2);
+    await page.evaluate("setBroadcast(true); 0");                         // Cast repeats typing in the other shell, not this
+    const win = '.win .xterm-screen';
+    expect(await give(page, win, 'dragover', [{ name: 'a.txt' }])).toEqual({ prevented: true, lit: 1 });
+    await give(page, win, 'drop', [{ name: 'my log.txt', bytes: 5 }, { name: 'b.csv', bytes: 3 }]);
+    await expect.poll(() => screen(page)).toMatch(/drops\/[\w-]+\/my-log-[0-9a-f]{8}\.txt' '.*\/b-[0-9a-f]{8}\.csv'/);
+    await expect(page.locator('.win').first()).toHaveClass(/focused/);
+    const shot = { name: 'image.png', type: 'image/png', bytes: 4 };
+    expect((await give(page, '.win .xterm-helper-textarea', 'paste', [shot])).prevented).toBe(true);
+    await expect.poll(() => screen(page)).toMatch(/\.csv' '\S+\/image-[0-9a-f]{8}\.png'/);   // a space after each path
+    await give(page, '.win .xterm-helper-textarea', 'paste', [shot], 'CELLS-AS-TEXT');   // both on the clipboard: the text
+    await expect.poll(() => screen(page)).toContain('CELLS-AS-TEXT');
+    expect(all().filter((f) => f.endsWith('.png'))).toHaveLength(1);
+    expect(await screen(page, 1)).not.toContain('drops/');
+
+    const beside = await give(page, '#desktop', 'drop', [{ name: 'a.txt' }]);   // let go beside a terminal: the page must stay
+    expect(beside.prevented).toBe(true);
+    await give(page, win, 'drop', [{ name: 'huge.bin', bytes: 25 * 1024 * 1024 + 1 }]);
+    await expect(page.locator('.toast', { hasText: 'File too large' })).toBeVisible();
+    expect(all().some((f) => f.includes('huge'))).toBe(false);
+
+    const dir = path.dirname(all().find((f) => f.includes('my-log')));
+    await page.evaluate("closeSession([...sessions.values()][0]); 0");
+    await expect.poll(() => fs.existsSync(path.join(drops, dir))).toBe(false);
+    expect(errors).toEqual([]);
+  });
+
+  test('a read-only log and the demo take no files', async ({ page }) => {
+    await boot(page, '/?demo');
+    await give(page, '.win .xterm-screen', 'drop', [{ name: 'a.txt', bytes: 1 }]);
+    await expect(page.locator('.toast', { hasText: 'Demo mode' })).toBeVisible();
+    const quoted = (sh, p) => page.evaluate(`quotePath(${JSON.stringify({ shellName: sh })}, ${JSON.stringify(p)})`);
+    expect(await quoted('zsh', "a'$(x)\\")).toBe("'a'\\''$(x)\\'");
+    expect(await quoted('powershell.exe', "a'b\u2019$(x)\\")).toBe("'a''b\u2019\u2019$(x)\\'");
+    expect(await quoted('fish', "a'(x)\\")).toBe("'a\\'(x)\\\\'");
+    await page.evaluate("[...sessions.values()][0].isLog=true; 0");
+    expect(await give(page, '.win .xterm-screen', 'dragover', [{ name: 'a.txt' }])).toEqual({ prevented: true, lit: 0 });
+  });
+});
+
 test('the window shows the git branch of its folder and marks uncommitted changes (#34)', async ({ page }) => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(require('os').tmpdir(), 'td-badge-')));
   const git = (...a) => execFileSync('git', a, { cwd: path.join(root, 'repo'), stdio: 'pipe' });
