@@ -110,7 +110,7 @@ const until = async (fn, ms = 5000) => { for (let t = 0; t < ms; t += 50) { cons
     r = cli(['ask', 'after reload?']); await askOf('after reload?');
     a.ws.close(); await sleep(200); a = await open('w1-t1');
     ev = await askOf('after reload?');
-    assert.ok(a.msgs.some((m) => m.type === 'labels' && m.label === 'x'));
+    assert.ok(await until(() => a.msgs.some((m) => m.type === 'labels' && m.label === 'x')));   // sent after the question
     assert.ok(!a.msgs.some((m) => m.type === 'agent' && m.event.type === 'ask'));
     click(ev.reqId, 'allow'); assert.strictEqual((await r).code, 0);
 
