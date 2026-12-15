@@ -557,6 +557,17 @@ test.describe('small leaks and polish (#313)', () => {
     expect(await page.evaluate("closeSession([...sessions.values()][0]); window.mxStats().length")).toBe(0);
   });
 
+  test('an identical toast replaces the one on screen; a different one stacks', async ({ page }) => {
+    await boot(page, '/?demo');
+    const mine = page.locator('.toast', { hasText: 'dedupe' });
+    await page.evaluate(() => { window.__hit = 0; window.toast('<svg></svg>', 'dedupe', 'say "hi" \\ bye', 0, () => { window.__hit = 1; }); window.toast('<svg></svg>', 'dedupe', 'say "hi" \\ bye', 0, () => { window.__hit = 2; }); });
+    await expect(mine).toHaveCount(1);
+    await page.evaluate(() => window.toast('<svg></svg>', 'dedupe', 'other', 0));
+    await expect(mine).toHaveCount(2);
+    await mine.first().click();
+    expect(await page.evaluate(() => window.__hit)).toBe(2);   // the latest one won
+  });
+
   test('desktop notifications are offered once, with context, not on the first click', async ({ page }) => {
     await page.addInitScript(() => {
       window.asked = 0;
