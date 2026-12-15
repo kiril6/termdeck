@@ -1823,7 +1823,7 @@ test.describe('drop and paste files on a terminal (#283)', () => {
     await boot(page, '/?demo');
     await give(page, '.win .xterm-screen', 'drop', [{ name: 'a.txt', bytes: 1 }]);
     await expect(page.locator('.toast', { hasText: 'Demo mode' })).toBeVisible();
-    const quoted = (sh, p) => page.evaluate(([a, b]) => window.eval('quotePath')({ shellName: a }, b), [sh, p]);
+    const quoted = (sh, p) => page.evaluate(`quotePath(${JSON.stringify({ shellName: sh })}, ${JSON.stringify(p)})`);
     expect(await quoted('zsh', "a'$(x)\\")).toBe("'a'\\''$(x)\\'");
     expect(await quoted('powershell.exe', "a'b\u2019$(x)\\")).toBe("'a''b\u2019\u2019$(x)\\'");
     expect(await quoted('fish', "a'(x)\\")).toBe("'a\\'(x)\\\\'");
