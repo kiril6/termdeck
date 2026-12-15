@@ -2,6 +2,22 @@
 
 User-facing changes per release, newest first. Shown in the app under Help → What's new.
 
+## 1.36.0
+- **Notification history** — *Sessions → History* lists the last 100 *Done*, *Waiting on you*, *Needs approval* and *Still working* notifications, including those a snooze held back, and counts the unread ones. `⌘⌥Y` (*Jump to latest unread*) opens the terminal behind the newest one, in any project. Kept until you reload the page.
+- **Drop files, paste images** — drop a file on a terminal, or paste a screenshot into it, and its quoted path is typed there; Enter is never pressed for you. Works from the file tree, the find results and your desktop. Files from the desktop are copied to `~/.termdeck/drops/` (25 MB per file) and deleted when you close the terminal, or after 7 days.
+- **Events from your own scripts** — inside a termdeck terminal, `termdeck ask "Deploy?"` waits for your Approve / Deny, `termdeck notify "Tests failed"` alerts you and `termdeck status --label PROJ-123` labels the window. A script can act only for its own terminal, and an allow-rule never answers a question. [How to use it](https://github.com/kiril6/termdeck/blob/master/docs/agent-hooks.md#events-from-your-own-scripts).
+- **Git branch in every window** — the footer and the Live overview show the branch of the folder the shell is in, with a `*` for uncommitted changes. It never runs anything a repository's own config asks for. Not on Windows.
+- **Instant folder badge (optional)** — a small zsh, bash or fish snippet makes the folder in the footer follow `cd` at once instead of within about 1.5 s. [Get the snippet](https://github.com/kiril6/termdeck/blob/master/docs/shell-integration.md).
+- **Changed: desktop notifications** — the browser's permission is no longer requested on your first click. termdeck offers it once, when there is something to tell you; ⌘K → *Enable desktop notifications* asks any time.
+- **Changed: lighter resizing and Live overview** — dragging or resizing a window refits its terminal once per frame, and the overview stops refreshing while the browser tab is hidden.
+- **Fixed: privacy shield from a script** did nothing in terminals that run in tmux (the default where tmux is installed). Use the new command, `printf '\ePtmux;\e\e]7777;shield\a\e\\'`; inside tmux it needs tmux 3.3 or newer.
+- **Fixed: secrets in the window footer** — known secret shapes in the last command (`export API_KEY=…`) show as `[REDACTED]`. Pattern based: a best effort, not a guarantee.
+- **Fixed: agent queue** — an agent's question card keeps the keyboard focus and cursor position when the queue updates, and a click on its text no longer jumps to the terminal.
+- **Fixed: file viewer and tree** — a slow answer for an earlier file, diff or folder no longer replaces the one you opened last.
+- **Fixed: toasts** — *Still working* no longer appears for closed tabs, agents or full-screen programs such as vim, and an identical toast replaces the one on screen instead of stacking.
+- **Fixed: page load** — terminals open only once every script has loaded, so early output no longer causes an error on a slow load.
+- **Fixed: smaller things** — token totals follow a window moved to another project, an interrupted drag no longer leaves a window stuck to the pointer, the games run at the same speed on 120 Hz screens, and GPU rendering recovers after a failed start.
+
 ## 1.35.1
 - **Fixed: privacy shield** now also covers agent question cards, the queue's risk and overlap-warning lines and your AI CLI preset commands in the palette. A shielded tab or project also hides that tab's queue and recent-approval text.
 - **Fixed: restoring a layout** from a bigger screen brings off-screen windows back into view. Damaged saved state no longer breaks startup (a toast says so and a copy is kept), and a damaged named layout is refused without closing any window, and no longer breaks the layout list.
