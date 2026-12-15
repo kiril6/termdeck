@@ -8,6 +8,8 @@ const url = require('url');
 const { execFile, execFileSync } = require('child_process');
 const access = require('./access');
 const { redact } = require('./redact');
+const { removeDrops } = require('./drops');
+const { createGitWatch } = require('./git-watch');
 
 const isWindows = os.platform() === 'win32';
 function positiveEnvNumber(name, fallback) {
@@ -246,12 +248,13 @@ function createSessions({ pty, live, approvals, secret, home, logDir, safeDir })
       existing.killTimer = null;
       // Opened on another device / browser: close the old socket so it can't keep typing into a screen it no longer sees.
       const prev = existing.ws;
-      existing.ws = ws;
+      existing.ws = ws; existing.gitSent = undefined;   // this browser hasn't got the git badge yet
       if (prev && prev !== ws) { send(prev, { type:'taken' }); prev.close(4001, 'opened elsewhere'); }
       replayTo(existing, ws, id);
       const heldReqs = approvals.pending.get(id);   // every request still waiting for a click (#286), not only the last event
       const last = existing.agentEvt;
-      for (const p of heldReqs?.values() || []) if (p.ev !== last) send(ws, { type:'agent', event: p.ev });
+      for (const p of heldReqs?.values() || []) if (p.ev !== last) send(ws, { type: p.ev.type === 'ask' ? 'ask' : 'agent', event: p.ev });
+      if (existing.labels) send(ws, { type:'labels', ...existing.labels });
       if (last) {   // a replayed request is only answerable while its hook is still held; settled ones lose the reqId
         send(ws, { type:'agent', event: !last.reqId || heldReqs?.has(last.reqId) ? last : { ...last, reqId: undefined } });
       }
@@ -333,14 +336,14 @@ function createSessions({ pty, live, approvals, secret, home, logDir, safeDir })
       return;
     }
 
-    const sess = { term, buffer:'', pend:'', flushT:null, behind:false, ws, killTimer:null, cwd, shellName:baseName(usedShell), isLog, tmuxName };
+    const sess = { term, buffer:'', pend:'', flushT:null, behind:false, ws, killTimer:null, cwd, shellName:baseName(usedShell), isLog, tmuxName, outAt:0, gitSent:undefined };   // agent-api.js adds evtWin/evtCount, agentEvt and labels
     live.set(id, sess);
     console.log('  [+]', usedShell, tmuxName ? '(tmux '+tmuxName+')' : '', 'pid='+term.pid, 'id='+id);
 
     term.onData((data) => {
       // Amortized trim: slicing on every chunk copied the whole ring each time (~100× slower under heavy output).
       // The ring may hold up to 2× BUFFER; readers take the last BUFFER via tail().
-      sess.buffer += data;
+      sess.buffer += data; sess.outAt = Date.now();
       if (sess.buffer.length > 2 * BUFFER) sess.buffer = tail(sess);
       try { pushOutput(sess, id, data); } catch (e) { console.error('  [pty] output failed for ' + id + ':', e.message); }   // the ring already has it
     });
@@ -398,7 +401,7 @@ function createSessions({ pty, live, approvals, secret, home, logDir, safeDir })
       if      (m.type === 'input'  && !s.isLog && typeof m.data === 'string') {
         // Typing in the terminal = you're handling the prompt there; stop holding the hook (Codex blocks on it
         // before showing its prompt). Terminal-generated replies (cursor/device reports, focus) don't count.
-        if (approvals.pending.has(id) && !/^\x1b(\[[\x30-\x3f]*[\x20-\x2f]*[cRnIOty$]|\]|P)/.test(String(m.data))) approvals.settle(id, null, 'terminal');
+        if (approvals.pending.has(id) && !/^\x1b(\[[\x30-\x3f]*[\x20-\x2f]*[cRnIOty$]|\]|P)/.test(String(m.data))) approvals.settle(id, null, 'terminal', undefined, (p) => p.ev.type !== 'ask');   // a script's question has no prompt in the terminal
         s.term.write(m.data);
       }
       else if (m.type === 'approve' && !s.isLog) {
@@ -421,6 +424,7 @@ function createSessions({ pty, live, approvals, secret, home, logDir, safeDir })
     if (s.tmuxName) { try { execFile('tmux', ['kill-session', '-t', tmuxTarget(s.tmuxName)], () => {}); } catch {} }
     try { s.term.kill(); } catch {}
     clearTimeout(s.killTimer); live.delete(id);
+    removeDrops(id);
   }
   // Close a terminal without its socket (#302): the window was closed while reconnecting, with the server briefly
   // unreachable, or after "opened elsewhere" — no `kill` message could go out, and the tmux session would live on.
@@ -428,6 +432,7 @@ function createSessions({ pty, live, approvals, secret, home, logDir, safeDir })
     if (!VALID_ID.test(String(id))) return false;
     const s = live.get(id);
     if (s) { killLive(s, id); return true; }
+    removeDrops(id);
     if (!TMUX_OK) return false;
     const name = tmuxSessionName(id);
     if ([...live.values()].some((x) => x.tmuxName === name)) return false;   // another live terminal owns that name
@@ -453,6 +458,7 @@ function createSessions({ pty, live, approvals, secret, home, logDir, safeDir })
     });
   }
 
+  const gitWatch = createGitWatch({ live, send });   // the branch follows the folder, so it looks right after each folder poll
   let cwdHint = null;
   const pollCwds = async () => {
     // Raw shells: OS pid → cwd. tmux sessions have the wrong pid (the tmux client), so ask tmux.
@@ -465,13 +471,14 @@ function createSessions({ pty, live, approvals, secret, home, logDir, safeDir })
     // One tmux call for every session (not one per session): the active pane of each session's active window.
     const byName = new Map();
     for (const s of live.values()) if (s.tmuxName) byName.set(s.tmuxName, s);
-    if (byName.size) execFile('tmux', ['list-panes', '-a', '-F', '#{window_active}#{pane_active} #{session_name} #{pane_current_path}'],
+    if (!byName.size) gitWatch.tick();
+    else execFile('tmux', ['list-panes', '-a', '-F', '#{window_active}#{pane_active} #{session_name} #{pane_current_path}'],
       { timeout: CWD_POLL_MS }, (e, out) => {
-        if (e) return;
-        for (const line of out.split('\n')) {
+        for (const line of e ? [] : out.split('\n')) {
           const m = /^11 (\S+) (.+)$/.exec(line);                 // tmux may print a tab as "_": split on spaces (names have none)
           if (m) pushCwd(byName.get(m[1]), m[2]);
         }
+        gitWatch.tick();
       });
   };
   if (readCwds || TMUX_OK) setInterval(pollCwds, CWD_POLL_MS).unref();

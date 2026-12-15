@@ -73,6 +73,8 @@ termdeck uses tmux under the hood when it's installed, so you keep tmux's durabi
 
 **3. Unblock.** With the optional [agent hooks](docs/agent-hooks.md) (small scripts your agent CLI runs to report what it's doing; `termdeck hooks install` sets them up and asks first), the queue shows the exact command an agent wants to run with **Approve / Deny** buttons. When Claude Code asks a question or wants a plan approved, the row becomes a card: pick an option (or type an answer), or review the plan and approve it or keep planning. termdeck never answers on its own — only when you click, or through an allow-rule you created yourself (a saved pattern such as `npm test` that may run without asking). When several requests wait for one terminal (parallel sub-agents do ask at the same time), the row shows *1 of N* and each is answered on its own.
 
+**Your own scripts** can use the same queue: `termdeck ask "Deploy?"` waits for Approve / Deny, `termdeck notify "Tests failed"` alerts you, and `termdeck status --label PROJ-123` labels the window ([how](docs/agent-hooks.md#events-from-your-own-scripts)).
+
 **4. Review.** *Review agent changes…* shows a read-only diff of everything the agent changed since its branch was cut — committed and uncommitted work in one view. *Run check…* runs your test command in the worktree and shows pass or fail next to the diff (the last result is still there when you reopen it, and is marked out of date once the agent changes more), and files that run code or carry secrets (lockfiles, CI config, `.env`) are flagged for a closer look.
 
 ![Read-only diff of an agent's worktree: a passing check above the files added and modified, then the unified diff](https://raw.githubusercontent.com/kiril6/termdeck/master/docs/screenshots/review-changes.png)
@@ -108,7 +110,7 @@ termdeck spawns real shells, so it is locked down by default:
 - **It never answers for you.** An agent's permission prompt is only answered when you click Approve, or by an allow-rule you created for that repo. Rules are off by default, and a hard deny-list (`rm -rf`, `sudo`, force-push, curl-to-shell, reading secrets…) can never be allowed automatically. The deny-list is a safety net, not a sandbox. Every decision, manual or by rule, is recorded in an audit log ([details](docs/agent-hooks.md)).
 - **Secrets are redacted on the way out.** Known secret shapes (API keys, GitHub/AWS/Slack/npm tokens, JWTs, private keys, `Authorization:` headers, `user:pass@` URLs, `NAME_TOKEN=value` lines) become `[REDACTED]` in session logs, the approval audit log, webhook detail and *Save output* (a separate *unredacted* item keeps the raw text; `TD_REDACT=0` turns it off on the server). Pattern based, so a best effort, not a guarantee.
 - **Local only.** The server listens on `127.0.0.1` ("loopback"), so nothing else on your network can reach it.
-- **Only your browser drives it.** Other programs on the same computer can reach a loopback port too (another user account, or an agent running inside termdeck), so the browser signs in once: the tab termdeck opens on start, or `termdeck open`, carries a link that sets a cookie. The secret lives in `~/.termdeck/token` (readable only by you) and survives restarts, so this happens once per browser. Terminals never get it: each gets its own `TD_HOOK_AUTH`, which can only report that terminal's agent events. Approvals are a guard against mistakes, not a sandbox: an agent that can already run arbitrary code as you can read your files, so use your agent CLI's own sandbox for untrusted work.
+- **Only your browser drives it.** Other programs on the same computer can reach a loopback port too (another user account, or an agent running inside termdeck), so the browser signs in once: the tab termdeck opens on start, or `termdeck open`, carries a link that sets a cookie. The secret lives in `~/.termdeck/token` (readable only by you) and survives restarts, so this happens once per browser. Terminals never get it: each gets its own `TD_HOOK_AUTH`, which can only report events for that terminal. Approvals are a guard against mistakes, not a sandbox: an agent that can already run arbitrary code as you can read your files, so use your agent CLI's own sandbox for untrusted work.
 - **Blocks malicious web pages.** Every API call and WebSocket is rejected unless its `Origin` and `Host` headers resolve to a known localhost name (or a `TD_ALLOWED_HOSTS` entry). This blocks cross-site and DNS-rebinding attacks, so a website can't connect to your shells or read your files.
 - **Token when exposed.** Bind to another address (`HOST=0.0.0.0` or a specific IP) and termdeck prints a warning and a tokenized URL (`/?t=…`). Opening it once sets a cookie for that browser; everything else gets 401. In this mode each restart creates a new token. For several users or the internet, put real authentication in front of it.
 - **Nothing phones home.** No telemetry, no CDN (xterm.js is served locally), no cloud service.
@@ -126,7 +128,7 @@ See also [Known limits](#known-limits). Found a vulnerability? Report it private
 - **Layouts:** click *Tile* to auto-tile, or its **▾** for a fixed grid (1×1, 2×1, 1×2, 2×2, 3×2), *Restore minimized* and Fullscreen (also in the palette's *Layout* tab) — extra windows are minimized, not closed. `⌥1`–`9` jumps to the Nth window.
 - **Live overview:** the toolbar *Sessions* button → *Grid* (or palette → *Live overview*) shows a read-only tile per session across all projects with its latest output and state, most urgent first (needs approval, waiting, working, idle); an *All | Active* filter hides idle sessions; click a tile to jump to it.
 - **Projects** group windows; each remembers its folder. A **file tree** (`⌘B`, drag its edge to resize) with a *Find files…* box (`/`) that searches names across the whole project root, and a built-in file viewer (text, Markdown, CSV tables, images, PDF, audio and video); its ⋯ menu has **Follow focused terminal**, which reveals the focused window's live folder in the tree.
-- **Live working directory, last command and dev-server port** in every window's footer (a globe icon opens the port when running locally; right-click for Copy URL / Stop server), clickable links (plain URLs and OSC 8 hyperlinks, which open in a new tab) and `file:line` paths, search the terminal's history, GPU-accelerated rendering.
+- **Live working directory, git branch (with a `*` for uncommitted changes), last command and dev-server port** in every window's footer (a globe icon opens the port when running locally; right-click for Copy URL / Stop server), clickable links (plain URLs and OSC 8 hyperlinks, which open in a new tab) and `file:line` paths, search the terminal's history, GPU-accelerated rendering.
 - **Version, What's new and update check:** the version shows in the footer and Help; Help → *What's new* lists the changelog offline, a one-time toast appears after an upgrade, and *Check for updates* asks npm only when you click.
 - 24 themes (17 dark, 7 light), per terminal or for the whole dashboard, all with readable text (WCAG AA contrast).
 - **Export / import settings** (palette): theme, font, snippets, SSH hosts and AI CLI presets in one JSON file, for another browser or a backup.
@@ -148,8 +150,9 @@ See also [Known limits](#known-limits). Found a vulnerability? Report it private
 
 **Productivity**
 - Command palette (`⌘K`), snippets, broadcast input to every shell in a project, safe multi-line paste.
+- Drop files on a terminal or paste a screenshot into it: the path is typed for your agent, ready to send.
 - **Phone alerts:** set `TD_NOTIFY_URL` (e.g. an [ntfy](https://ntfy.sh) topic) and get a push when an agent is blocked on an approval — tap it to open that terminal. [Setup](docs/remote-access.md#phone-notifications).
-- Notifications when a background command finishes or an agent needs you — in-app, and native when the window isn't focused. Snooze them for 30 min, 1 h or until you resume (⌘K → *Snooze notifications*): toasts, native alerts and the phone webhook pause, the agent queue keeps working.
+- Notifications when a background command finishes or an agent needs you — in-app, and native when the window isn't focused. Snooze them for 30 min, 1 h or until you resume (⌘K → *Snooze notifications*): toasts, native alerts and the phone webhook pause, the agent queue keeps working. Missed one? *Sessions → History* keeps the last 100, and `⌘⌥Y` jumps to the newest unread.
 - A first-run tour, and a game to play while a long command runs (Dino or Snake, each remembers its best score).
 
 **Privacy & effects**
@@ -181,6 +184,7 @@ See also [Known limits](#known-limits). Found a vulnerability? Report it private
 termdeck [options]             # start the server (--port <n>, --host <h>, --no-open, -v, -h)
 termdeck open                  # open the running dashboard in your browser, signed in (--no-open: print the link)
 termdeck doctor                # check Node, node-pty, shell, tmux, git, ports (offline)
+termdeck ask "Deploy?"         # from a script in a termdeck terminal: wait for Approve / Deny (also: notify, status)
 termdeck hooks install         # wire Claude Code, Gemini CLI, Codex and Copilot hooks (also: uninstall, --dry-run, --yes)
 termdeck autostart install     # start termdeck at login via launchd/systemd (also: uninstall, --port, --dry-run)
 termdeck uninstall             # remove hooks, start-at-login, termdeck's tmux sessions and ~/.termdeck (--dry-run, --yes)
@@ -209,7 +213,7 @@ Set via environment variable; `--port`, `--host` and `--no-open` also exist as f
 | `TD_LOG_DIR` | *(none)* | Write session logs (and the approval audit log) here. Off by default. |
 | `TD_REDACT` | on | `0` stops redacting known secret shapes in session logs, the approval audit log and webhook detail (#226). |
 | `TD_ALLOWED_HOSTS` | *(none)* | Extra exact hostnames for a reverse proxy (e.g. `tailscale serve`). Switches to a per-start access token. |
-| `TD_NOTIFY_URL` | *(none)* | Webhook POSTed when an agent needs you (ntfy-ready). Also `TD_NOTIFY_EVENTS` (default `permission_request`), `TD_NOTIFY_DETAIL=1` (include the command). See [remote access](docs/remote-access.md#phone-notifications). |
+| `TD_NOTIFY_URL` | *(none)* | Webhook POSTed when an agent needs you (ntfy-ready). Also `TD_NOTIFY_EVENTS` (default `permission_request`; add `notify` to forward `termdeck notify`), `TD_NOTIFY_DETAIL=1` (include the command). See [remote access](docs/remote-access.md#phone-notifications). |
 | `XDG_CONFIG_HOME` | `~/.config` | Linux only: where `termdeck autostart install` writes its systemd user unit (`systemd/user/termdeck.service`). |
 
 ### Updating
@@ -274,6 +278,7 @@ On Windows/Linux, `⌘` = `Ctrl` and `⌥` = `Alt`. Press `?` in the app for the
 | Jump to the Nth window of the project | `⌥1`–`⌥9` (`⌘⌥1`–`9` also inside a terminal) |
 | Broadcast input to all shells | `⌘⌥B` |
 | Play game (Dino / Snake) | `⌘⌥G` |
+| Jump to the latest unread notification | `⌘⌥Y` |
 | Privacy shield on / off | `⌘⌥X` |
 | Open directory | `⌘⇧O` |
 | Open file | `⌘⌥O` |

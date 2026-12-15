@@ -353,7 +353,7 @@ function followTree(){
 function treeNode(en,full,depth){
   const wrap=el("div");
   const row=el("div","tn"+(en.dir?" dir-node":""));
-  row.style.paddingLeft=(8+depth*14)+"px"; row.dataset.path=full;
+  row.style.paddingLeft=(8+depth*14)+"px"; row.dataset.path=full; row.draggable=true;   // onto a terminal: drops.js
   const reveal=()=>apiPost("/api/reveal",{path:full}).catch(()=>{});
   const openEditor=()=>apiPost("/api/open-editor",{path:full}).then(async(r)=>{
     if(!r.ok){const j=await r.json().catch(()=>({}));toast(ICON.warn,"Open in editor",j.error||"failed",3500);}
@@ -487,6 +487,7 @@ function findRow(r,base){
   const nm=el("span","tn-name"); nm.textContent=name; row.append(ic,nm);
   if(parent){const pe=el("span","tn-sub"); pe.textContent=parent; row.append(pe);}
   const full=base&&base!=="~"?joinPath(base,r.path):r.path;
+  if(LIVE){row.dataset.path=full; row.draggable=true;}
   row.addEventListener("click",()=>{
     if(r.dir&&LIVE){findClear(); treeRoot=full; refreshTree();}   // a folder re-roots the tree there, like a breadcrumb click
     else if(!r.dir) LIVE?openFileViewer(full,name):(/\.md$/i.test(name)?openFileViewer("~/termdeck/"+name,name,DEMO_MD):toast(ICON.file,name,"Click to open in your editor",2000));

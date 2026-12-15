@@ -38,9 +38,11 @@ helpers, each listed one by one in `package.json` `files` (`scripts/check-pack.j
 - `log=1` query param = read-only terminal (input from client is ignored — `isLog` gate in `onMessage`).
 - `cwd` validated by `safeDir()` before spawn, falls back to `$HOME`.
 
+**`scripts/git-watch.js`** — the git badge (branch + uncommitted changes of each terminal's folder), driven by the folder poll in `sessions.js`. It runs unasked in every folder you `cd` into, so it must never run anything from a repository's own config; `git-watch.test.js` pins that with trap repositories. Don't replace its `git` call with `gitP`.
+
 **`scripts/http-security.js`** — CSP and baseline headers, the sign-in token/cookie, `apiGuard` (Origin + Host + Sec-Fetch-Site) and the WS `verifyClient`. Every `/api` route takes `apiGuard`.
 
-**`scripts/*-api.js`** — the HTTP routes by area, each an Express router built from the helpers `server.js` passes in: `fs-api.js` (tree, viewer, open/reveal), `layouts-api.js`, `git-api.js` (worktrees, review, Finish, conflict radar), `agent-api.js` (agent events, approvals, allow-rules, stop-port).
+**`scripts/*-api.js`** — the HTTP routes by area, each an Express router built from the helpers `server.js` passes in: `fs-api.js` (tree, viewer, open/reveal), `layouts-api.js`, `git-api.js` (worktrees, review, Finish, conflict radar), `agent-api.js` (agent events, approvals, allow-rules, stop-port). `drops.js` (files dropped on a terminal, and their cleanup) works the same way.
 
 **`public/index.html`** + **`public/js/*.js`** + **`public/app.css`** — the frontend: markup in `index.html`, styles in `app.css`, JS in `public/js/` split by area (`core.js` first, `tour.js` last). No bundler.
 - The scripts are **classic scripts sharing one global scope**, loaded in order by `index.html` — not ES modules, so the `file://` demo keeps working. A top-level name in one file is visible in all of them. Code that runs while the page loads may only call what an *earlier* file (or the same file) declares; later files aren't loaded yet. Handlers, timers and anything called after load can use every file. Don't name a top-level function after a `window` property (`focus`, `open`, `close`, …): it would replace it. A new file goes into `index.html` in the right place; ESLint picks it up on its own.
