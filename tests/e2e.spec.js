@@ -682,6 +682,10 @@ test.describe('accessibility', () => {
       }
       await page.locator('#agent-btn').click(); await page.locator('#agent-to-grid').click(); await page.waitForTimeout(250);
       found.push(...await axeIssues(page, 'live overview'));
+      await page.evaluate("{ const s=[...sessions.values()][0], src={s,tab:s.tabs[0],note:'finished in 2s'}; recordNotice('done','Done',src); notices[0].read=false; recordNotice('done','Done',src); notices[0].read=true; recordNotice('done','Done',{s,tab:{id:'gone',name:'gone'}}); }");
+      await page.locator('#ov-to-history').click(); await page.waitForTimeout(250);
+      await expect(page.locator('.notice-row')).toHaveCount(3);
+      found.push(...await axeIssues(page, 'notification history'));
       expect(found).toEqual([]);
     });
   }
@@ -1693,6 +1697,104 @@ test.describe('live backend', () => {
     await expect(page.locator('.toast')).toContainText(['Notifications back on']);
     await page.evaluate(() => window.notifyToast('done', 'x', 'Done', 'c finished'));
     await expect(page.locator('.toast', { hasText: 'c finished' })).toHaveCount(1);   // notifications are back
+  });
+});
+
+test.describe('notification history (#352)', () => {
+  const rows = (page) => page.locator('#notice-list .notice-row');
+  // Two windows; the first (watched by nobody) gets a second tab. Events go through the app's own callers, not notifyToast().
+  const setup = async (page) => {
+    await boot(page, '/?demo');
+    await page.evaluate("{ const a=[...sessions.values()][0]; a.name='alpha'; addTab(a); switchTab(a,a.tabs[0].id); createSession({}); const b=[...sessions.values()][1]; b.name='beta'; focusWindow(b); }");
+    await expect(page.locator('.win')).toHaveCount(2);
+  };
+  const waiting = (page, i) => page.evaluate(`{ const s=[...sessions.values()][0], t=s.tabs[${i}]; t.agent=true; t.status='live'; agentIdle.set(s.id+t.id,{}); agentWaiting(s,t); }`);
+  const state = (page) => page.evaluate('notices.map((e)=>[e.kind,e.read])');
+
+  test('unread until the tab is viewed; the shortcut jumps to the newest, also into another project', async ({ page }) => {
+    await setup(page);
+    await waiting(page, 0); await waiting(page, 1);
+    expect(await state(page)).toEqual([['waiting', false], ['waiting', false]]);
+    await page.evaluate('{ const home=activeProject; addProject("other"); if(activeProject===home) throw new Error("project did not switch"); }');
+    await page.locator('#agent-btn').click();
+    await expect(page.locator('#agent-to-history')).toHaveText('History (2)');
+    await page.locator('#agent-to-history').click();
+    await expect(page.locator('#agent-to-history')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#agent-list')).toBeHidden();
+    await expect(rows(page)).toHaveCount(2);
+    await expect(rows(page).first()).toContainText('alpha');
+    await expect(rows(page).first()).toContainText('Unread');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('ControlOrMeta+Alt+KeyY');
+    const at = () => page.evaluate('{ const s=sessions.get(focusedId); [s.name, s.tabs.findIndex((t)=>t.id===s.activeTabId), s.project===activeProject]; }');
+    expect(await at()).toEqual(['alpha', 1, true]);
+    expect(await state(page)).toEqual([['waiting', true], ['waiting', false]]);     // the window's other tab was not seen
+    await page.locator('.win.focused .win-pane.active .xterm').click({ force: true });
+    await page.keyboard.press('ControlOrMeta+Alt+KeyY');                              // works from a focused terminal
+    expect(await at()).toEqual(['alpha', 0, true]);
+    expect(await state(page)).toEqual([['waiting', true], ['waiting', true]]);
+    await page.keyboard.press('ControlOrMeta+Alt+KeyY');
+    await expect(page.locator('.toast', { hasText: 'Nothing unread' })).toHaveCount(1);
+    // a toast click opens its own tab and leaves the window's other tab unread
+    await page.evaluate('{ document.querySelectorAll(".toast").forEach((t)=>t.remove()); focusWindow([...sessions.values()][1]); notices=[]; }');
+    await waiting(page, 0); await waiting(page, 1);
+    await page.evaluate('switchTab([...sessions.values()][0],[...sessions.values()][0].tabs[0].id); notices.forEach((e)=>{e.read=false;}); focusWindow([...sessions.values()][1]); 0');
+    await page.locator('.toast', { hasText: 'Waiting on you' }).last().click();
+    expect(await at()).toEqual(['alpha', 1, true]);
+    expect(await state(page)).toEqual([['waiting', true], ['waiting', false]]);
+  });
+
+  test('snoozed events are kept; a row opens its tab; a closed tab stays listed but goes nowhere; mark all read', async ({ page }) => {
+    await setup(page);
+    await page.evaluate('snoozeFor(30)');
+    await waiting(page, 1); await waiting(page, 0);
+    await expect(page.locator('.toast', { hasText: 'Waiting on you' })).toHaveCount(0);
+    await page.evaluate('{ const s=[...sessions.values()][0]; closeTab(s,s.tabs[1].id); }');
+    await openPalette(page);
+    await page.locator('#pal-input').fill('notification history');
+    await page.keyboard.press('Enter');
+    await expect(rows(page)).toHaveCount(2);
+    await expect(page.locator('#agent-to-history')).toHaveText('History (1)');     // closing a tab settles its entries
+    const closed = rows(page).nth(1);
+    await expect(closed).toContainText('closed');
+    await expect(closed).toHaveAttribute('aria-disabled', 'true');
+    await closed.click({ force: true });
+    await expect(page.locator('#agent-pop')).toHaveClass(/open/);
+    await page.locator('#notice-read-all').click();
+    expect((await state(page)).every(([, read]) => read)).toBe(true);
+    await expect(page.locator('#agent-to-history')).toHaveText('History');
+    await rows(page).first().focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#agent-pop')).not.toHaveClass(/open/);
+    expect(await page.evaluate('sessions.get(focusedId).name')).toBe('alpha');
+  });
+
+  test('an event on the tab you are watching is already read; the list keeps 100; the shields cover its detail', async ({ page }) => {
+    await setup(page);
+    await page.evaluate("{ const s=sessions.get(focusedId), t=activeTab(s); markRunning(s,t); maybeNudge(s,t); clearRunning(s,t); }");
+    expect(await state(page)).toEqual([['running', true]]);
+    await page.evaluate("{ const s=[...sessions.values()][0]; for(let i=0;i<120;i++) recordNotice('done','Done',{s,tab:s.tabs[1],note:'finished in '+i+'s'}); openAgentPop(true); }");
+    await expect(rows(page)).toHaveCount(100);
+    const detail = rows(page).first().locator('.agent-row-evt');
+    await expect(detail).toHaveText(' · finished in 119s');
+    await page.evaluate('{ const s=[...sessions.values()][0]; toggleTabShield(s,s.tabs[1]); }');
+    await expect(detail).toBeHidden();
+    await page.evaluate('{ const s=[...sessions.values()][0]; toggleTabShield(s,s.tabs[1]); }');
+    await expect(detail).toBeVisible();
+    await page.evaluate('toggleShield()');
+    await expect(detail).toBeHidden();
+  });
+
+  test('a finished command in a real shell is listed with its duration; a reload empties the list', async ({ page }) => {
+    await boot(page, '/');
+    await page.waitForTimeout(3500);                            // let the first prompt's 3 s notification cooldown pass
+    await page.locator('.win .xterm').first().click({ force: true });
+    await page.keyboard.type('sleep 2\n');
+    await page.locator('#new').click();
+    await expect.poll(() => page.evaluate('notices.map((e)=>[e.kind,e.read,e.note.startsWith("finished in ")])'), { timeout: 8000 }).toEqual([['done', false, true]]);
+    await page.reload();
+    await expect(page.locator('.win')).toHaveCount(2);
+    expect(await page.evaluate('notices.length')).toBe(0);
   });
 });
 

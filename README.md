@@ -149,7 +149,7 @@ See also [Known limits](#known-limits). Found a vulnerability? Report it private
 **Productivity**
 - Command palette (`⌘K`), snippets, broadcast input to every shell in a project, safe multi-line paste.
 - **Phone alerts:** set `TD_NOTIFY_URL` (e.g. an [ntfy](https://ntfy.sh) topic) and get a push when an agent is blocked on an approval — tap it to open that terminal. [Setup](docs/remote-access.md#phone-notifications).
-- Notifications when a background command finishes or an agent needs you — in-app, and native when the window isn't focused. Snooze them for 30 min, 1 h or until you resume (⌘K → *Snooze notifications*): toasts, native alerts and the phone webhook pause, the agent queue keeps working.
+- Notifications when a background command finishes or an agent needs you — in-app, and native when the window isn't focused. Snooze them for 30 min, 1 h or until you resume (⌘K → *Snooze notifications*): toasts, native alerts and the phone webhook pause, the agent queue keeps working. Missed one? *Sessions → History* keeps the last 100, and `⌘⌥Y` jumps to the newest unread.
 - A first-run tour, and a game to play while a long command runs (Dino or Snake, each remembers its best score).
 
 **Privacy & effects**
@@ -274,6 +274,7 @@ On Windows/Linux, `⌘` = `Ctrl` and `⌥` = `Alt`. Press `?` in the app for the
 | Jump to the Nth window of the project | `⌥1`–`⌥9` (`⌘⌥1`–`9` also inside a terminal) |
 | Broadcast input to all shells | `⌘⌥B` |
 | Play game (Dino / Snake) | `⌘⌥G` |
+| Jump to the latest unread notification | `⌘⌥Y` |
 | Privacy shield on / off | `⌘⌥X` |
 | Open directory | `⌘⇧O` |
 | Open file | `⌘⌥O` |
