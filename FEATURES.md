@@ -553,7 +553,8 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
 - 🖥️ In-app toasts, mirrored to native desktop notifications **only when the window is unfocused**
   (opt-in via browser permission: termdeck offers it once, in a toast you click, the first time there is something to tell you
   about; palette → *Enable desktop notifications* asks any time). Hovering a toast **pauses its auto-hide** (so you can read or
-  click it, e.g. the game offer); moving the pointer away re-arms the countdown. ✕ dismisses now.
+  click it, e.g. the game offer); moving the pointer away re-arms the countdown. ✕ dismisses now. A toast with the same
+  icon, title and text as one on screen replaces it instead of stacking.
 - 🖥️ **Command-done alerts** — a shell you're not watching finishing (prompt returns `$ # % >`,
   bell, or OSC 133;D shell-integration mark) fires a toast/notification. 3s per-tab cooldown on the
   notification only. Trailing escape codes after the prompt (zsh's erase-line, bash/zsh bracketed-paste
