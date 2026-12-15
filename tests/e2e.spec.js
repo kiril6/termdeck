@@ -1801,6 +1801,8 @@ test.describe('notification history (#352)', () => {
     await page.evaluate('{ const home=activeProject; addProject("other"); if(activeProject===home) throw new Error("project did not switch"); }');
     await page.locator('#agent-btn').click();
     await expect(page.locator('#agent-to-history')).toHaveText('History (2)');
+    // the header stays on one line with many unread and the token total
+    expect(await page.evaluate('{ const h=document.querySelector(".agent-pop-head"), a=(histBtn.textContent="History", agentPopCount.textContent="", h.offsetHeight); histBtn.textContent="History (100)"; agentPopCount.textContent="3 active \u00b7 546k tok"; h.offsetHeight-a }')).toBe(0);
     await page.locator('#agent-to-history').click();
     await expect(page.locator('#agent-to-history')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#agent-list')).toBeHidden();
