@@ -71,11 +71,50 @@ let snoozeTimer=0, snoozeTally={};
 function snoozeEnd(){try{return +localStorage.getItem(SNOOZE_KEY)||0;}catch{return 0;}}
 const snoozed=()=>snoozeEnd()>Date.now();
 // kind: "done" | "waiting" | "approval" | "running" — counted for the summary shown on resume.
-function notifyToast(kind,...args){
+// src: {s,tab,note?} — the terminal it is about, for the history (Sessions → History). Recorded while snoozed too.
+function notifyToast(kind,icon,title,msg,ms,onClick,src){
+  recordNotice(kind,title,src);
   if(snoozed()){snoozeTally[kind]=(snoozeTally[kind]||0)+1; return null;}
-  const shown=toast(...args); offerNotify();
+  const shown=toast(icon,title,msg,ms,onClick); offerNotify();
   return shown;
 }
+/* ════════════════════════════════════════════════
+   NOTIFICATION HISTORY (#352) — newest first, in memory only: a reload empties it.
+   Ids and names, never the window or tab objects: an entry must not keep a closed terminal alive.
+   ════════════════════════════════════════════════ */
+const NOTICE_MAX=100;
+let notices=[], noticeSeq=0;
+const noticePath=(s,tab)=>(projects.get(s.project)?.name||"project")+" · "+(s.name||"session")+" · "+(tab.name||"tab");
+const watchingTab=(s,tab)=>focusedId===s.id&&s.activeTabId===tab.id&&!s.minimized&&s.project===activeProject&&document.hasFocus();
+function recordNotice(kind,title,src){
+  const {s,tab,note}=src||{};
+  notices.unshift({n:++noticeSeq,kind,title,note:note||"",ts:Date.now(),sid:s?.id,tid:tab?.id,path:s?noticePath(s,tab):"",
+    read:!!s&&watchingTab(s,tab)});   // "Still working" also fires while you look at the tab
+  notices.length=Math.min(notices.length,NOTICE_MAX);
+  renderNotices();
+}
+function noticeTarget(e){   // null once the tab or window is closed
+  const s=sessions.get(e.sid), tab=s?.tabs.find((t)=>t.id===e.tid);
+  return tab?{s,tab}:null;
+}
+function markNoticesRead(match){
+  const hit=notices.filter((e)=>!e.read&&match(e)); if(!hit.length)return;
+  hit.forEach((e)=>{e.read=true;}); renderNotices();
+}
+const tabNoticesRead=(s,tab)=>markNoticesRead((e)=>e.sid===s.id&&e.tid===tab.id);
+// The tab first, then the window: the other way round would "view" the window's current tab and mark its entries read too.
+function revealTab(s,tab){switchTab(s,tab.id); revealWindow(s);}
+function openNotice(e){
+  const at=noticeTarget(e); if(!at){renderNotices();return;}
+  agentPop.classList.remove("open");
+  revealTab(at.s,at.tab);
+}
+function jumpToUnread(){
+  const e=notices.find((x)=>!x.read&&noticeTarget(x));
+  if(e) openNotice(e); else toast(ICON.bell,"Nothing unread","No notification is waiting for you",2200);
+}
+// Back in the browser with the tab already focused: no click follows, so this is the moment it is seen.
+window.addEventListener("focus",()=>{const s=sessions.get(focusedId), t=s&&activeTab(s); if(t&&watchingTab(s,t)) tabNoticesRead(s,t);});
 function snoozeLabel(end){
   if(end>=SNOOZE_FOREVER)return "On";
   const m=Math.max(1,Math.ceil((end-Date.now())/60000));
