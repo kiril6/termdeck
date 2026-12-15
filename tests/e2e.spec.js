@@ -19,6 +19,8 @@ async function boot(page, url) {
   await expect(page.locator('.win')).toHaveCount(1);   // a fresh visit opens one terminal
   return errors;
 }
+// The app fits a new terminal and attaches WebGL (which changes the cell width) in animation frames, late on a slow machine: let them run before measuring.
+const settle = (page) => page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok()))));
 // Keep a handle on the app's xterm instances (the app runs inside an IIFE): window.__terms, in creation order.
 const trackTerms = (page) => page.addInitScript(() => {
   let T; Object.defineProperty(window, 'Terminal', { configurable: true, get: () => T,
@@ -62,6 +64,7 @@ test.describe('demo mode (no backend)', () => {
   test('OSC 8 hyperlinks: web links open in a new tab, other schemes are ignored', async ({ page }) => {
     await trackTerms(page);
     await boot(page, '/?demo');
+    await settle(page);   // or the link moves between measuring and clicking
     await page.evaluate(() => new Promise((ok) => window.__terms[0].write(
       '\r\n\x1b]8;;https://example.com/ok\x1b\\WEBLINK\x1b]8;;\x1b\\ \x1b]8;;file:///etc/passwd\x1b\\FILELINK\x1b]8;;\x1b\\', ok)));
     // the renderer is canvas/WebGL, so click by cell: the links are on the cursor row
@@ -527,15 +530,16 @@ test.describe('small leaks and polish (#313)', () => {
   test('game runs by time with one timer; a failed WebGL attach is retried; closed rain canvases are dropped', async ({ page }) => {
     await boot(page, '/?demo');
     const steps = await page.evaluate(`
-      let live=0; const si=window.setInterval, ci=window.clearInterval;
-      window.setInterval=(f,ms)=>{live++; return si(f,ms);}; window.clearInterval=(id)=>{if(id) live--; ci(id);};
+      // only timers started in here: opening the game blurs the terminal, and xterm then clears its older cursor-blink timer
+      const live=new Set(), si=window.setInterval, ci=window.clearInterval;
+      window.setInterval=(f,ms)=>{const id=si(f,ms); live.add(id); return id;}; window.clearInterval=(id)=>{live.delete(id); ci(id);};
       openGame(); openGame();
       let n=0; const real=gCur.step; gCur.step=()=>{n++;};
       gPrev=gAcc=0;
       for(let i=0;i<=120;i++){gLoop(1000+i*1000/120); cancelAnimationFrame(gameRAF);}   // one second of a 120 Hz screen
       gCur.step=real; closeGame();
       window.setInterval=si; window.clearInterval=ci;
-      [n, live]`);
+      [n, live.size]`);
     expect(steps[0]).toBeGreaterThanOrEqual(60);
     expect(steps[0]).toBeLessThanOrEqual(62);
     expect(steps[1]).toBe(0);
@@ -1905,6 +1909,7 @@ test.describe('refit, glue hover and overview cost (#312)', () => {
     });
     await boot(page, '/');
     await expect.poll(() => page.evaluate("activeTab([...sessions.values()][0]).status")).toBe('live');
+    await settle(page);   // the late WebGL attach and the refit on socket open may each send a resize
     // a refit that keeps the same cols/rows sends nothing
     await page.evaluate("const s=[...sessions.values()][0]; refitActive(s); 0");
     const base = await page.evaluate('window.__resizes');
