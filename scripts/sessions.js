@@ -410,7 +410,7 @@ function createSessions({ pty, live, approvals, secret, home, logDir, safeDir })
         }
       }
       else if (m.type === 'resize') { try { s.term.resize(clampInt(m.cols,80,MAX_COLS), clampInt(m.rows,24,MAX_ROWS)); } catch {} }
-      else if (m.type === 'cwd') pollCwds();   // the shell said it changed folder (OSC 7): look now. Its own word isn't taken, any output can print that
+      else if (m.type === 'cwd') cwdHint ||= setTimeout(() => { cwdHint = null; pollCwds(); }, 50);   // the shell said it changed folder (OSC 7): look now, once for all terminals. Its own word isn't taken, any output can print that
       else if (m.type === 'kill')   {
         // tmux: killing the pty only detaches the client — the session would live on and
         // reattach as a "dead" terminal. Kill the session so the shell actually ends.
@@ -453,6 +453,7 @@ function createSessions({ pty, live, approvals, secret, home, logDir, safeDir })
     });
   }
 
+  let cwdHint = null;
   const pollCwds = async () => {
     // Raw shells: OS pid → cwd. tmux sessions have the wrong pid (the tmux client), so ask tmux.
     const rawByPid = new Map();
