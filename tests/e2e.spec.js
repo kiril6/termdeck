@@ -19,6 +19,8 @@ async function boot(page, url) {
   await expect(page.locator('.win')).toHaveCount(1);   // a fresh visit opens one terminal
   return errors;
 }
+// The app fits a new terminal and attaches WebGL (which changes the cell width) in animation frames, late on a slow machine: let them run before measuring.
+const settle = (page) => page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok()))));
 // Keep a handle on the app's xterm instances (the app runs inside an IIFE): window.__terms, in creation order.
 const trackTerms = (page) => page.addInitScript(() => {
   let T; Object.defineProperty(window, 'Terminal', { configurable: true, get: () => T,
@@ -62,6 +64,7 @@ test.describe('demo mode (no backend)', () => {
   test('OSC 8 hyperlinks: web links open in a new tab, other schemes are ignored', async ({ page }) => {
     await trackTerms(page);
     await boot(page, '/?demo');
+    await settle(page);   // or the link moves between measuring and clicking
     await page.evaluate(() => new Promise((ok) => window.__terms[0].write(
       '\r\n\x1b]8;;https://example.com/ok\x1b\\WEBLINK\x1b]8;;\x1b\\ \x1b]8;;file:///etc/passwd\x1b\\FILELINK\x1b]8;;\x1b\\', ok)));
     // the renderer is canvas/WebGL, so click by cell: the links are on the cursor row
@@ -1906,8 +1909,7 @@ test.describe('refit, glue hover and overview cost (#312)', () => {
     });
     await boot(page, '/');
     await expect.poll(() => page.evaluate("activeTab([...sessions.values()][0]).status")).toBe('live');
-    // WebGL attaches in a frame and changes the cell width, and the socket opening refits in one: both may send a resize, so let them run first
-    await page.evaluate('new Promise((ok)=>requestAnimationFrame(()=>requestAnimationFrame(()=>ok())))');
+    await settle(page);   // the late WebGL attach and the refit on socket open may each send a resize
     // a refit that keeps the same cols/rows sends nothing
     await page.evaluate("const s=[...sessions.values()][0]; refitActive(s); 0");
     const base = await page.evaluate('window.__resizes');
