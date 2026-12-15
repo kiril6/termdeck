@@ -527,15 +527,16 @@ test.describe('small leaks and polish (#313)', () => {
   test('game runs by time with one timer; a failed WebGL attach is retried; closed rain canvases are dropped', async ({ page }) => {
     await boot(page, '/?demo');
     const steps = await page.evaluate(`
-      let live=0; const si=window.setInterval, ci=window.clearInterval;
-      window.setInterval=(f,ms)=>{live++; return si(f,ms);}; window.clearInterval=(id)=>{if(id) live--; ci(id);};
+      // only timers started in here: opening the game blurs the terminal, and xterm then clears its older cursor-blink timer
+      const live=new Set(), si=window.setInterval, ci=window.clearInterval;
+      window.setInterval=(f,ms)=>{const id=si(f,ms); live.add(id); return id;}; window.clearInterval=(id)=>{live.delete(id); ci(id);};
       openGame(); openGame();
       let n=0; const real=gCur.step; gCur.step=()=>{n++;};
       gPrev=gAcc=0;
       for(let i=0;i<=120;i++){gLoop(1000+i*1000/120); cancelAnimationFrame(gameRAF);}   // one second of a 120 Hz screen
       gCur.step=real; closeGame();
       window.setInterval=si; window.clearInterval=ci;
-      [n, live]`);
+      [n, live.size]`);
     expect(steps[0]).toBeGreaterThanOrEqual(60);
     expect(steps[0]).toBeLessThanOrEqual(62);
     expect(steps[1]).toBe(0);
@@ -1905,6 +1906,8 @@ test.describe('refit, glue hover and overview cost (#312)', () => {
     });
     await boot(page, '/');
     await expect.poll(() => page.evaluate("activeTab([...sessions.values()][0]).status")).toBe('live');
+    // WebGL attaches in a frame and changes the cell width, and the socket opening refits in one: both may send a resize, so let them run first
+    await page.evaluate('new Promise((ok)=>requestAnimationFrame(()=>requestAnimationFrame(()=>ok())))');
     // a refit that keeps the same cols/rows sends nothing
     await page.evaluate("const s=[...sessions.values()][0]; refitActive(s); 0");
     const base = await page.evaluate('window.__resizes');
