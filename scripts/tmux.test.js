@@ -84,7 +84,8 @@ setTimeout(() => { console.error('tmux.test: timed out'); cleanup(1); }, 60000).
       q.on('error', no); q.end(body ? JSON.stringify(body) : undefined);
     });
     const has = (name) => tmux('list-sessions', '-F', '#{session_name}').split('\n').includes(name);
-    const open = async (cid) => { const k = await connect(cid); await until(() => k.msgs.some((m) => m.type === 'attach')); return k; };
+    // 'attach' arrives while tmux is still starting: wait for the session itself.
+    const open = async (cid) => { const k = await connect(cid); assert.ok(await until(() => has('td_' + cid)), 'tmux session started'); return k; };
     const restart = async () => { await new Promise((r) => { srv.once('exit', r); srv.kill('SIGKILL'); }); start(); await connect().then((k) => k.ws.close()); };
     const live = id + 'live', gone = id + 'gone', orph = id + 'orph';
     const kl = await open(live);
