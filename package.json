@@ -42,6 +42,7 @@
     "scripts/doctor.js",
     "scripts/fs-api.js",
     "scripts/git-api.js",
+    "scripts/git-watch.js",
     "scripts/hooks.js",
     "scripts/http-security.js",
     "scripts/json-store.js",

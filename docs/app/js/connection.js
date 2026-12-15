@@ -81,6 +81,16 @@ async function stopPort(id,port){
   }catch(e){toast(ICON.warn,"Couldn't stop server",String(e.message||e));}
 }
 function setCwdBadge(s,cwd){s.badgeCwd.textContent=tildePath(cwd); s.badgeCwd.title=cwd||"";}
+// Branch and uncommitted changes of the tab's folder (#34), read by the server. A branch name is the repository's: textContent only.
+function fillGit(node,git){
+  node.replaceChildren(); node.title="";
+  if(!git) return node;
+  node.innerHTML=ICON.branch;
+  const name=el("span","git-name"); name.textContent=git.branch; node.append(name);
+  if(git.dirty){const m=el("span","git-dirty"); m.textContent="*"; node.append(m);}
+  node.title="Git: "+git.branch+(git.dirty?" \u00b7 uncommitted changes":"");
+  return node;
+}
 // Collapse the home dir to ~ for the cwd badge (Linux /home/<user>, macOS /Users/<user>).
 function tildePath(p){return (p||"~").replace(/^\/(?:home|Users)\/[^/]+/,"~");}
 

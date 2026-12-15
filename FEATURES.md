@@ -72,6 +72,17 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   or OSC 7 needed. Linux reads `/proc/<pid>/cwd`; macOS runs one batched `lsof` for all shells;
   other platforms fall back to the spawn dir. The tree stays project-anchored (this answers
   "where is this shell?" on the shell itself, not by moving the sidebar).
+- 🔌 **Git branch per window (#34)** — beside the folder in the window footer, and under each tile's header in the Live
+  overview: the branch of the repository or worktree the shell is in, with a `*` when there are uncommitted changes
+  (untracked files count; changes inside a submodule don't). A detached HEAD shows the short commit id; outside a
+  repository there is nothing. A branch switch or a `cd` shows within about 2 s, an edited file within about 5 s while a
+  terminal there prints something and 30 s otherwise; slow repositories are checked less often. Each folder and repository
+  is looked at once however many terminals are in it, and only while a browser is attached. **It never runs anything a
+  repository chose:** the branch is read from `.git/HEAD` without git, and `git status` runs with fsmonitor, index writes,
+  submodules and fetching off. Where a repository's own config defines a filter, or `git` is missing or older than 2.26, the
+  branch shows without the `*` (Git LFS set up the usual, global way is fine). Not on Windows (no live folder there).
+  Branch names blur with the titles under the privacy shield. `scripts/git-watch.js`; `git-watch.test.js` runs it against
+  hostile repositories.
 - 🖥️ **Window uptime** — each window's footer ends with how long it has been open (`mm:ss`, then `Hh MMm`). One shared
   1-second clock updates only the windows you can see (not minimized, current project) and nothing while the browser tab
   is hidden; a window catches up the moment it shows. (It used to be one timer per window: 10 idle windows cost ~10

@@ -1935,3 +1935,36 @@ test.describe('refit, glue hover and overview cost (#312)', () => {
     expect(n).toBe(0);
   });
 });
+
+test('the window shows the git branch of its folder and marks uncommitted changes (#34)', async ({ page }) => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(require('os').tmpdir(), 'td-badge-')));
+  const git = (...a) => execFileSync('git', a, { cwd: path.join(root, 'repo'), stdio: 'pipe' });
+  for (const d of ['repo', 'plain']) fs.mkdirSync(path.join(root, d));
+  git('init', '-q'); git('symbolic-ref', 'HEAD', 'refs/heads/feat/a-fairly-long-branch-name-for-the-footer');
+  try {
+    const errors = await boot(page, '/');
+    const badge = page.locator('.win .badge.git').first(), type = (t) => page.keyboard.type(t + '\n');
+    await page.locator('.win .xterm').first().click({ force: true });
+    await type(`cd '${root}/repo'`);
+    await expect(badge.locator('.git-name')).toHaveText('feat/a-fairly-long-branch-name-for-the-footer');
+    await expect(badge.locator('.git-dirty')).toHaveCount(0);
+    await type('touch new.txt');                                          // seen because the terminal printed something
+    await expect(badge.locator('.git-dirty')).toBeVisible({ timeout: 15000 });   // a long name is cut, its mark is not
+    const [mark, box] = [await badge.locator('.git-dirty').boundingBox(), await badge.boundingBox()];
+    expect(mark.x + mark.width).toBeLessThanOrEqual(box.x + box.width);
+    await expect(badge).toHaveAttribute('title', /footer · uncommitted changes$/);
+    await type('git symbolic-ref HEAD refs/heads/main');
+    await expect(badge.locator('.git-name')).toHaveText('main');
+
+    await page.evaluate("ovFilterPref='all'; openOverview(); 0");
+    await expect(page.locator('.ov-tile .ov-git')).toHaveText('main*');
+    await page.evaluate('closeOverview(); 0');
+
+    await page.reload();                                                  // a reattaching browser gets it again
+    await expect(badge).toHaveText('main*');
+    await page.locator('.win .xterm').first().click({ force: true });
+    await type(`cd '${root}/plain'`);
+    await expect(badge).toBeHidden();                                     // not a repository: nothing
+    expect(errors).toEqual([]);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
