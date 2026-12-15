@@ -191,6 +191,7 @@ function createSession(desc, isLog){
   if(LIVE&&!isLog){badgeShell.classList.add("pick"); badgeShell.title="Change shell"; badgeShell.onclick=(e)=>{e.stopPropagation(); const sx=sessions.get(id); if(sx) openShellMenu(sx,badgeShell);};}
   const badgeCwd=el("span","badge cwd"); badgeCwd.textContent=desc.cwd||"~";
   const badgeCmd=el("span","badge cmd"), badgePort=el("span","foot-port");   // last command + detected dev-server port of the active tab (#22); the port is a globe icon in the action group
+  const badgeLabel=el("span","badge label");   // set by a script: termdeck status (#224)
   badgePort.hidden=true; badgePort.innerHTML=ICON.globe;
   const portOf=()=>activeTab(sessions.get(id))?.port;
   const openPort=(port)=>window.open("http://localhost:"+port,"_blank","noopener");
@@ -216,7 +217,7 @@ function createSession(desc, isLog){
   footActions.append(badgePort);   // globe sits left of the snippet icon
   if(!isLog) footActions.append(footSnip);   // read-only log terminals ignore input, so no insert affordance
   footActions.append(footGame);
-  foot.append(badgeShell,badgeCwd,badgeCmd,footActions,uptimeEl);   // icons grouped, timer pinned to the trailing corner
+  foot.append(badgeShell,badgeLabel,badgeCwd,badgeCmd,footActions,uptimeEl);   // icons grouped, timer pinned to the trailing corner
   const grips=["n","s","e","w","nw","ne","sw","se"].map((d)=>{const g=el("div","wgrip wgrip-"+d);g.dataset.dir=d;return g;});
   win.append(head,panes,foot,...grips);
   desktop.append(win);
@@ -239,7 +240,7 @@ function createSession(desc, isLog){
 
   const s={
     id,project,name,isLog:!!isLog,cwd:desc.cwd||curCwd()||"",
-    win,head,led,winTabs,wtabsTrack,wtabAdd,bShield,panes,foot,badgeShell,badgeCwd,badgeCmd,badgePort,uptimeEl,startedAt,chip,cled,cname,cmove,
+    win,head,led,winTabs,wtabsTrack,wtabAdd,bShield,panes,foot,badgeShell,badgeLabel,badgeCwd,badgeCmd,badgePort,uptimeEl,startedAt,chip,cled,cname,cmove,
     themeId:desc.themeId&&THEMES[desc.themeId]?desc.themeId:null,fx:typeof desc.fx==="boolean"?desc.fx:null,   // fx: this window's own Matrix-rain choice (null = follow the default)
     tabs:[],activeTabId:null,
     status:"pending",minimized:false,maximized:false,prevRect:desc.prevRect?onDesk(desc.prevRect):null,glue:moved?null:desc.glue||null,   // a moved window no longer touches its glued partner
@@ -497,7 +498,7 @@ function markAttn(s,tab){
 }
 function clearTabAttn(s,tab){
   if(!tab)return;
-  if(tab.waiting) setWaiting(s,tab,false);   // viewing the tab clears its "waiting" queue mark
+  if(tab.waiting&&!scriptAsking(tab)) setWaiting(s,tab,false);   // viewing the tab clears its "waiting" queue mark
   if(!tab.attn)return;
   tab.attn=false; tab.wt.classList.remove("attn");
   if(!s.tabs.some((t)=>t.attn)) s.chip.classList.remove("attn");

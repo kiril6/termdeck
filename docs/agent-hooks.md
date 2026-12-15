@@ -12,7 +12,7 @@ Every terminal termdeck spawns has these environment variables:
 | `TD_ID` | this terminal's id (tells termdeck which window an event belongs to) |
 | `TD_URL` | where to POST events (the running server) |
 | `TD_HOOK` | absolute path of the helper, `scripts/td-hook.js` |
-| `TD_HOOK_AUTH` | this terminal's event credential: sent as the `X-TD-Hook-Auth` header, it lets a hook report events **for this terminal only** (it can't open a terminal, answer an approval or create a rule). Survives server restarts. |
+| `TD_HOOK_AUTH` | this terminal's event credential: sent as the `X-TD-Hook-Auth` header, it lets a hook or a script report events **for this terminal only** (it can't open a terminal, answer an approval or create a rule). Survives server restarts. |
 
 An event without a valid `TD_HOOK_AUTH` (e.g. from a shell started before it existed) is **display only**: the queue still
 shows working / waiting / needs approval, but it is never held for Approve / Deny — the CLI shows its own prompt.
@@ -216,6 +216,43 @@ curl -s -X POST "$TD_URL/api/agent-events" -H 'Content-Type: application/json' \
   -d "{\"id\":\"$TD_ID\",\"agent\":\"mycli\",\"type\":\"stop\"}"
 ```
 
+## Events from your own scripts
+
+A script running in a termdeck terminal can label that terminal, notify you, or ask you for a yes or no. No agent CLI and
+no hook setup is needed:
+
+```bash
+termdeck status --label "PROJ-123" --phase develop     # shown in the window footer, the agent queue and the Live overview
+termdeck status --phase ""                             # clears one part; --clear clears both
+termdeck notify --level failed "Tests failed on PROJ-123"   # waiting | failed | done (default: done)
+
+if termdeck ask "Move PROJ-123 to Done?"; then
+  ./close-ticket.sh PROJ-123
+fi
+```
+
+| Exit code | Meaning |
+|---|---|
+| 0 | done; for `ask`: approved |
+| 1 | `ask`: denied |
+| 2 | `ask`: no answer (nobody clicked within 120 s, no browser is open, or 5 requests are already waiting) |
+| 3 | could not do it: wrong usage, not inside a termdeck terminal, server unreachable or request refused |
+
+So `if termdeck ask …` goes ahead only on a click on **Approve**.
+
+- **`termdeck` not on your PATH** (started with `npx` or from a git clone)? Use `node "$(dirname "$TD_HOOK")/report.js" ask "…"`,
+  same arguments.
+- **`ask`** lists the terminal in the agent queue with the full question (500 characters at most; a longer one is refused,
+  never cut). Typing in the terminal doesn't answer it and a page reload keeps it. `Ctrl+C` in the script withdraws it. An
+  allow-rule never answers it, and every question is recorded in the audit log.
+- **`status`** holds up to 60 characters each for the label and the phase. They last until you change them, close the
+  terminal or restart the server.
+- **Phone alerts** (`TD_NOTIFY_URL`): `ask` sends the same alert as an agent's approval. `notify` sends one only if
+  `TD_NOTIFY_EVENTS` includes `notify`. Alerts leave out the text unless `TD_NOTIFY_DETAIL=1`, and each kind is sent at most
+  once a minute per terminal. See [remote access](remote-access.md#phone-notifications).
+- **`notify` with no browser open** reaches only the webhook; the toast is not shown later.
+- A script can act only for the terminal it runs in. It never turns a plain shell into an agent tab.
+
 ## Event reference
 
 `POST /api/agent-events` — JSON, max 64KB:
@@ -223,8 +260,11 @@ curl -s -X POST "$TD_URL/api/agent-events" -H 'Content-Type: application/json' \
 | Field | |
 |---|---|
 | `id` | required — `$TD_ID` |
-| `type` | required — `prompt_submit`, `tool_start`, `tool_end`, `permission_request`, `stop`, `error` |
+| `type` | required — `prompt_submit`, `tool_start`, `tool_end`, `permission_request`, `stop`, `error`; from scripts: `status`, `notify`, `ask` (these need a valid `X-TD-Hook-Auth`, else 403) |
 | `agent`, `tool`, `detail`, `files` | optional display strings (capped; `files` ≤ 10) |
+| `label`, `phase` | `type: "status"`: display strings; an empty one clears it |
+| `level`, `message` | `type: "notify"`: `waiting`, `failed` or `done`, and the text |
+| `message` | `type: "ask"`: the question. The request stays open and returns `{"decision": "allow"}` or `"deny"`; an empty 204 or `null` means no answer |
 | `tokens`, `cacheTokens`, `cost` | optional numbers (the helper sends the first two on `stop`; `cost` only if an agent supplies one), shown only if present |
 
 `permission_request` → red *needs approval*; `stop`/`error` → amber *waiting*; the rest → *working*.

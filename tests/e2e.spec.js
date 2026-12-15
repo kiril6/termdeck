@@ -1696,6 +1696,73 @@ test.describe('live backend', () => {
   });
 });
 
+test.describe('events from scripts (#224)', () => {
+  const T = '[...sessions.values()][0].tabs[0]';
+  const run = async (page, args) => {   // in the real shell, the way a script without `termdeck` on its PATH does it
+    await page.locator('.win .xterm').first().click({ force: true });
+    await page.keyboard.type(`node "$(dirname "$TD_HOOK")/report.js" ${args}; echo "exit=$?"\n`);
+  };
+  const screen = (page) => page.evaluate(`tabTail(${T},40)`);
+  const queue = async (page) => { if (!(await page.locator('#agent-pop').evaluate((n) => n.classList.contains('open')))) await page.evaluate('openAgentPop()'); };
+
+  test('ask: a plain shell is listed while it asks, survives a look at the tab and a reload, and gets the answer', async ({ page }) => {
+    await boot(page, '/');
+    await page.waitForTimeout(1000);
+    await run(page, 'ask "Move PROJ-1 to <b>Done</b>? ' + 'long '.repeat(40) + 'end"');
+    const toast = page.locator('.toast', { hasText: 'asks: Move PROJ-1' });
+    await expect(toast).toBeVisible();                                    // also while you watch the tab: the shell shows no prompt
+    await toast.click();                                                  // leads to the buttons, not to the terminal
+    await expect(page.locator('#agent-pop')).toHaveClass(/open/);
+    const row = page.locator('.agent-row.approval');
+    const text = row.locator('.agent-row-ask');
+    await expect(text).toContainText('to <b>Done</b>? long');              // text, not parsed
+    expect(await text.evaluate((n) => n.scrollWidth <= n.clientWidth && n.getBoundingClientRect().height > 30)).toBe(true);   // wrapped, never cut
+    await expect(row.getByRole('button', { name: 'Always allow' })).toHaveCount(0);
+    await page.evaluate('toggleShield()'); await expect(text).toBeHidden(); await page.evaluate('toggleShield()');
+    await page.keyboard.press('Escape');
+    await page.evaluate('{ const s=[...sessions.values()][0]; focusWindow(s); switchTab(s,s.tabs[0].id); }');   // looking at it does not settle it
+    await page.setViewportSize({ width: 390, height: 780 });              // phone
+    await page.reload();
+    await expect.poll(() => page.evaluate(`!!${T}?.asks?.length`)).toBe(true);
+    await queue(page);
+    await page.locator('.agent-row.approval .agent-btn.allow').click();
+    await expect.poll(() => screen(page)).toContain('exit=0');
+    await expect(page.locator('.agent-row')).toHaveCount(0);              // a plain shell again
+    expect(await page.evaluate(`[!!${T}.agent, !!${T}.waiting, !!${T}.approval]`)).toEqual([false, false, false]);
+  });
+
+  test('status and notify: footer, overview tile and toast; a covered tab shows no message; names blur with the titles', async ({ page }) => {
+    await boot(page, '/');
+    await page.waitForTimeout(1000);
+    await run(page, 'status --label "PROJ-123" --phase "<i>dev</i>"');
+    const badge = page.locator('.win-foot .badge.label');
+    await expect(badge).toHaveText('PROJ-123 · <i>dev</i>');
+    await page.reload();
+    await expect(badge).toHaveText('PROJ-123 · <i>dev</i>');                // replayed by the server
+    await page.evaluate('openOverview()');
+    await page.locator('#ov-filter [data-f="all"]').click();
+    await expect(page.locator('.ov-label')).toHaveText('PROJ-123 · <i>dev</i>');
+    await page.keyboard.press('Escape');
+    await run(page, 'notify --level failed "tests broke"');
+    const toast = page.locator('.toast', { hasText: 'Failed' });
+    await expect(toast).toContainText(': tests broke');
+    await toast.locator('.t-close').click();
+    await page.evaluate('{ const s=[...sessions.values()][0]; toggleTabShield(s,s.tabs[0]); }');
+    await run(page, 'notify --level failed "secret phase"');
+    await expect(toast).toHaveCount(1);
+    await expect(toast).not.toContainText('secret phase');
+    await page.evaluate('{ const s=[...sessions.values()][0]; toggleTabShield(s,s.tabs[0]); }');
+    await page.evaluate('mx.titles=true; toggleShield()');
+    await expect.poll(() => badge.evaluate((n) => getComputedStyle(n).filter)).toContain('blur');
+    await page.evaluate('toggleShield()');
+    await run(page, 'status --clear');
+    await expect(badge).toBeHidden();
+    expect(await page.evaluate(`!!${T}.agent`)).toBe(false);
+    await page.locator('#agent-btn').click();
+    await expect(page.locator('#agent-pop .agent-empty')).toBeVisible();   // labels alone never list a shell
+  });
+});
+
 test.describe('still-working nudge (#309)', () => {
   test('closing a tab or window drops its timer; agent tabs and the alternate screen get no nudge', async ({ page }) => {
     await boot(page, '/?demo');

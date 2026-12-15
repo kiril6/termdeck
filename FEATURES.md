@@ -512,6 +512,18 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   termdeck — `termdeck hooks install` upgrades old entries in place and leaves hand-edited ones alone; Codex
   `apply_patch` shows the patched file(s) instead of the raw patch text; and Codex needs
   `[shell_environment_policy] inherit = "all"` for hooks to see `TD_*` (documented, and `hooks install` prints a note).
+- 🔌 **Events from your own scripts (#224)** — inside a termdeck terminal, `termdeck status --label X --phase Y` labels the
+  window, `termdeck notify [--level waiting|failed|done] "text"` raises a toast, a desktop notification and (if opted in)
+  the webhook, and `termdeck ask "question"` waits for **Approve / Deny**. Exit codes: 0 ok / approved, 1 denied, 2 no
+  answer, 3 could not do it; `ask` gives no answer after 120 s (`TD_APPROVAL_HOLD_MS`) or at once when no browser is open.
+  Both label parts show in the window footer, the agent queue and the Live overview (60 characters each; they reset when the
+  server restarts). A question puts the plain shell in the agent queue, with its full text, until it is settled: typing in
+  the terminal, looking at the tab or an agent's own events don't release it, a browser reload keeps it, and ending the
+  script withdraws it. These events never tag a tab as an agent, an allow-rule never answers a question, and every question
+  lands in the audit log (source `ask`). A script can act only for its own terminal (`TD_HOOK_AUTH`, 403 otherwise); text
+  is untrusted: length-capped, control and direction-changing characters removed, hidden while the privacy shield is on.
+  `scripts/report.js`, sent through the agent event bridge (`POST /api/agent-events`), so it works inside tmux and after a
+  restart on another port. How to use it: [docs/agent-hooks.md](docs/agent-hooks.md#events-from-your-own-scripts).
 - 🖥️ **Broadcast input** — 📢 Cast toolbar toggle / `⌘⌥B`: keystrokes **and inserted snippets** mirror to
   every live shell **in the active project** (not other projects — a cast can't hit shells you can't see).
   Pulsing red state signals ON (destructive — one command hits all of the project's shells).
@@ -866,7 +878,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   `⌘⌥/Ctrl+Alt+1–9` works everywhere, including inside a terminal. Matched by `e.code`, so macOS Option works. In the Help overlay.
 - 🔌 **Phone notifications webhook (#84)** — `TD_NOTIFY_URL=<http(s) url>` makes the server POST one short JSON body
   (`event, project, session, tool, detail, url`) when an agent hook event matches `TD_NOTIFY_EVENTS` (default
-  `permission_request`; also `stop`, `error`, …). Works with ntfy.sh (sends `Title`/`Click` headers, so a tap opens
+  `permission_request`, which includes a script's `termdeck ask`; also `stop`, `error`, `notify`, …). Works with ntfy.sh (sends `Title`/`Click` headers, so a tap opens
   termdeck), Slack/Discord/Home Assistant webhooks or any script. Node-core `http(s)`, no dependencies. Max one per terminal
   per event type per 60 s; 5 s timeout; fire-and-forget, one warning on failure, never affects the terminal. `detail` (the command / file
   path) is left out unless `TD_NOTIFY_DETAIL=1` (commands can hold secrets). Unset = no network calls. `termdeck doctor` validates the URL. The `url`

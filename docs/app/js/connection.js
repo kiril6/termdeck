@@ -68,6 +68,7 @@ const LOCAL_PAGE=/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 function updateCmdBadges(s){
   const t=activeTab(s); if(!t)return;
   s.badgeCmd.textContent=t.lastCmd?"$ "+t.lastCmd:""; s.badgeCmd.title=t.lastCmd?"Last command: "+t.lastCmd:"";
+  s.badgeLabel.textContent=s.badgeLabel.title=tabLabel(t);
   s.badgePort.hidden=!t.port; s.badgePort.title=t.port?(LOCAL_PAGE?"Open localhost:"+t.port:"Port "+t.port+" on the termdeck host")+" · right-click for more":"";
   s.badgePort.style.cursor=LOCAL_PAGE?"":"default";
 }
