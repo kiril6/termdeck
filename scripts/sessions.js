@@ -290,7 +290,10 @@ function createSessions({ pty, live, approvals, secret, home, logDir, safeDir })
                                      ...(wantShell ? [wantShell] : []),    // trailing shell-command: only used when the session is created
                                      // Hide tmux's status bar: the window chrome already shows name/shell/time, and its default
                                      // black-on-green is unreadable on light themes. This session only — the user's own tmux keeps its bar.
-                                     ';', 'set-option', '-t', name, 'status', 'off'],
+                                     ';', 'set-option', '-t', name, 'status', 'off',
+                                     // tmux drops escape sequences it doesn't know; let ones wrapped for it through (the OSC 7777 shield, #351).
+                                     // -q: tmux < 3.3 has no such option.
+                                     ';', 'set-option', '-wq', '-t', tmuxTarget(name, true), 'allow-passthrough', 'on'],
                          { name:'xterm-256color', cols, rows, cwd, env });
         usedShell = wantShell || process.env.SHELL || 'sh';            // tmux runs the login shell inside; badge shows it
         tmuxName  = name;

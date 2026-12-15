@@ -86,12 +86,18 @@
   <!-- Agent Overview popover -->
   <div class="popover agent-pop-inner" id="agent-pop">
     <div class="agent-pop-head">
-      <div class="seg" role="group" aria-label="Sessions view"><button type="button" class="on" aria-pressed="true">Queue</button><button type="button" id="agent-to-grid" aria-pressed="false" title="Live grid of every session's latest output">Grid</button></div>
+      <div class="seg" role="group" aria-label="Sessions view"><button type="button" class="on" id="agent-to-queue" aria-pressed="true" title="Agent queue (who needs you)">Queue</button><button type="button" id="agent-to-grid" aria-pressed="false" title="Live grid of every session's latest output">Grid</button><button type="button" id="agent-to-history" aria-pressed="false" title="Past notifications, newest first">History</button></div>
       <span class="agent-pop-count" id="agent-pop-count">0 active</span>
     </div>
-    <div class="agent-list" id="agent-list"></div>
-    <div class="agent-audit" id="agent-audit" hidden></div>
-    <div class="agent-audit" id="agent-rules" hidden></div>
+    <div id="agent-queue">
+      <div class="agent-list" id="agent-list"></div>
+      <div class="agent-audit" id="agent-audit" hidden></div>
+      <div class="agent-audit" id="agent-rules" hidden></div>
+    </div>
+    <div id="agent-history" hidden>
+      <div class="agent-list" id="notice-list" role="group" aria-label="Notification history"></div>
+      <div class="notice-foot"><button type="button" class="agent-btn" id="notice-read-all" disabled>Mark all read</button></div>
+    </div>
   </div>
 </div>
 
@@ -199,7 +205,7 @@
 <!-- ═══ LIVE GRID OVERVIEW (#25) ═══ -->
 <div class="ov-overlay" id="ov-overlay" role="dialog" aria-modal="true" aria-label="Live overview">
   <div class="ov-sheet">
-  <div class="ov-head"><span class="seg" role="group" aria-label="Sessions view"><button type="button" id="ov-to-queue" aria-pressed="false" title="Agent queue (who needs you)">Queue</button><button type="button" class="on" aria-pressed="true">Grid</button></span><span class="ov-head-r"><span class="ov-show" aria-hidden="true">Show</span><span class="seg" id="ov-filter" role="group" aria-label="Show"><button type="button" data-f="all" title="Every session">All</button><button type="button" data-f="active" title="Agents and running commands only">Active</button></span><button type="button" class="ov-x" id="ov-close" title="Close (Esc)" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></span></div>
+  <div class="ov-head"><span class="seg" role="group" aria-label="Sessions view"><button type="button" id="ov-to-queue" aria-pressed="false" title="Agent queue (who needs you)">Queue</button><button type="button" class="on" aria-pressed="true">Grid</button><button type="button" id="ov-to-history" aria-pressed="false" title="Past notifications, newest first">History</button></span><span class="ov-head-r"><span class="ov-show" aria-hidden="true">Show</span><span class="seg" id="ov-filter" role="group" aria-label="Show"><button type="button" data-f="all" title="Every session">All</button><button type="button" data-f="active" title="Agents and running commands only">Active</button></span><button type="button" class="ov-x" id="ov-close" title="Close (Esc)" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></span></div>
   <div class="ov-body" id="ov-body"></div>
   <div class="ov-foot">Read-only · click a tile or press Enter to jump to it · Esc closes</div>
   </div>
@@ -239,6 +245,7 @@
       <div class="sc-row"><span>Minimize focused</span><div class="sc-keys"><kbd>⌘</kbd><kbd>⌥</kbd><kbd>M</kbd></div></div>
       <div class="sc-row"><span>Maximize / restore focused</span><div class="sc-keys"><kbd>⌘</kbd><kbd>⌥</kbd><kbd>⇧</kbd><kbd>M</kbd></div></div>
       <div class="sc-row"><span>Save snippet</span><div class="sc-keys"><kbd>⌘</kbd><kbd>⌥</kbd><kbd>S</kbd></div></div>
+      <div class="sc-row"><span>Jump to latest unread notification</span><div class="sc-keys"><kbd>⌘</kbd><kbd>⌥</kbd><kbd>Y</kbd></div></div>
       <div class="sc-row"><span>Privacy shield</span><div class="sc-keys"><kbd>⌘</kbd><kbd>⌥</kbd><kbd>X</kbd></div></div>
       <div class="sc-row"><span>Peek through the shield</span><div class="sc-keys"><span>hold</span><kbd>⌥</kbd></div></div>
       <div class="sc-row"><span>Toggle pixel pets</span><div class="sc-keys"><kbd>⌘</kbd><kbd>⌥</kbd><kbd>P</kbd></div></div>

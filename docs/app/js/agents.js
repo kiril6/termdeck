@@ -171,8 +171,7 @@ function renderAgentList(queue){
     if(ov){const w=el("div","agent-row-warn"); w.textContent="\u26a0 "+overlapText(ov); w.title=w.textContent; info.append(w);}   // textContent: file names are untrusted
     row.append(dot,info);
     row.addEventListener("click",()=>{
-      revealWindow(s);
-      switchTab(s,tab.id);
+      revealTab(s,tab);
       if(agentPop) agentPop.classList.remove("open");
     });
     agentList.append(row);
@@ -262,14 +261,48 @@ async function alwaysAllow(tab){
   if(tab.ask&&tab.ask.reqId===a.reqId&&tab.conn?.approve) tab.conn.approve(a.reqId,"allow");   // and answer this one now
   loadRules();
 }
-function openAgentPop(){
+// Sessions → History (#352): what the toasts said, so a missed or snoozed one can still be found.
+const noticeList=document.getElementById("notice-list"), histBtn=document.getElementById("agent-to-history"), queueBtn=document.getElementById("agent-to-queue");
+function renderNotices(){
+  const unread=notices.filter((e)=>!e.read).length;
+  histBtn.textContent="History"+(unread?" ("+unread+")":"");
+  document.getElementById("notice-read-all").disabled=!unread;
+  if(document.getElementById("agent-history").hidden||!agentPop.classList.contains("open"))return;
+  const held=noticeList.contains(document.activeElement)&&document.activeElement.dataset.n, scrolled=noticeList.scrollTop;
+  noticeList.innerHTML="";
+  if(!notices.length){const emp=el("div","agent-empty"); emp.textContent="No notifications yet"; noticeList.append(emp);}
+  notices.forEach((e)=>{
+    const at=noticeTarget(e);
+    const row=el("button","agent-row notice-row"+(e.read?"":" unread")+(at&&tabShielded(at.s,at.tab)?" shielded":"")); row.type="button";
+    row.dataset.n=e.n; row.dataset.term=e.sid+"-"+e.tid;   // mxShieldSync() keeps the shield class current
+    const info=el("span","agent-row-info"), path=el("span","agent-row-path"), st=el("span","agent-row-state");
+    path.textContent=at?noticePath(at.s,at.tab):e.path; path.title=path.textContent;   // textContent only: names are yours, but can hold anything
+    st.textContent=(e.read?"":"Unread · ")+e.title+" · "+new Date(e.ts).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})+(at?"":" · closed");
+    st.title=new Date(e.ts).toLocaleString();
+    if(e.note){const x=el("span","agent-row-evt"); x.textContent=" · "+e.note; st.append(x);}
+    info.append(path,st); row.append(el("span","agent-row-dot"),info);
+    if(at) row.addEventListener("click",()=>openNotice(e)); else row.setAttribute("aria-disabled","true");
+    noticeList.append(row);
+  });
+  noticeList.scrollTop=scrolled;
+  if(held) noticeList.querySelector('[data-n="'+held+'"]')?.focus({preventScroll:true});
+}
+function setAgentView(history){
+  document.getElementById("agent-queue").hidden=history; document.getElementById("agent-history").hidden=!history;
+  [[queueBtn,!history],[histBtn,history]].forEach(([b,on])=>{b.classList.toggle("on",on); b.setAttribute("aria-pressed",String(on));});
+  renderNotices();
+}
+queueBtn.addEventListener("click",()=>setAgentView(false));
+histBtn.addEventListener("click",()=>setAgentView(true));
+document.getElementById("notice-read-all").addEventListener("click",()=>markNoticesRead(()=>true));
+function openAgentPop(history=false){
   closeModals("agent");
   loadAudit(); loadRules();
   const r=agentBtn.getBoundingClientRect();
   agentPop.style.top=(r.bottom+6)+"px";
   agentPop.style.left=Math.max(12,Math.min(window.innerWidth-352,r.right-340))+"px";
   agentPop.classList.add("open");
-  renderAgentList();
+  renderAgentList(); setAgentView(history);
 }
 function openTabWS(s,tab){
   const proto=location.protocol==="https:"?"wss":"ws";
@@ -326,7 +359,7 @@ function openTabWS(s,tab){
       if(promptBack&&tab.port){tab.port=null; if(s.activeTabId===tab.id)updateCmdBadges(s);}   // command ended → its server is gone
       const dur=promptBack?clearRunning(s,tab):null;   // elapsed ms (null if untracked)
       const done=promptBack&&!doneCooldown.get(key);
-      const watching=focusedId===s.id&&s.activeTabId===tab.id&&!s.minimized&&s.project===activeProject&&document.hasFocus();
+      const watching=watchingTab(s,tab);
       if(done){
         doneCooldown.set(key,true); setTimeout(()=>doneCooldown.delete(key),3000);
         if(gameMatches(s,tab)) gameOnTermDone(s.name,dur);
@@ -334,7 +367,7 @@ function openTabWS(s,tab){
           markAttn(s,tab);
           // Only announce completion of a command we actually saw start (Enter \u2192 markRunning).
           // A bare prompt redraw \u2014 e.g. every shell reflowing when you tile \u2014 is not a "done".
-          if(dur!=null) notifyToast("done",ICON.check,"Done","\""+s.name+"\" finished in "+fmtDur(dur),3000,()=>revealWindow(s));
+          if(dur!=null) notifyToast("done",ICON.check,"Done","\""+s.name+"\" finished in "+fmtDur(dur),3000,()=>revealTab(s,tab),{s,tab,note:"finished in "+fmtDur(dur)});
         }
       }else if(!watching){
         markAttn(s,tab);
@@ -469,7 +502,7 @@ function closeSession(s,skipCount){
   s.tabs.forEach((tab)=>{
     if(findTarget===tab) closeFind();
     tab.closedByUser=true; clearTimeout(tab.reconnectTimer); stopAgentIdle(s,tab); clearRunning(s,tab);
-    killTabShell(s,tab);
+    killTabShell(s,tab); tabNoticesRead(s,tab);
     glDetach(tab); try{tab.term.dispose();}catch{}
   });
   s.win.remove(); s.chip.remove(); syncWebgl();
