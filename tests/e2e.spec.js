@@ -2018,6 +2018,20 @@ test.describe('drop and paste files on a terminal (#283)', () => {
   });
 });
 
+// Terminals connect as soon as boot.js runs, so every other script must be there first: output can arrive between two.
+test('a refresh opens the terminals only once every script has loaded', async ({ page }) => {
+  const errors = await boot(page, '/');
+  await page.locator('.win .xterm').first().click({ force: true });
+  await page.keyboard.type('echo before-refresh\n');
+  const shown = () => page.evaluate(() => { const b = [...sessions.values()][0].tabs[0].term.buffer.active; let t = ''; for (let i = 0; i < b.length; i++) t += b.getLine(i).translateToString(true) + '\n'; return t; });
+  await expect.poll(shown).toMatch(/^before-refresh$/m);
+  await page.route('**/js/games.js', async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.continue(); });
+  await page.reload();
+  await expect.poll(shown).toMatch(/^before-refresh$/m);   // the replayed output went through the whole handler
+  expect(errors).toEqual([]);
+  expect(await page.evaluate(() => [...document.scripts].at(-1).getAttribute('src'))).toBe('js/boot.js');
+});
+
 test('the window shows the git branch of its folder and marks uncommitted changes (#34)', async ({ page }) => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(require('os').tmpdir(), 'td-badge-')));
   const git = (...a) => execFileSync('git', a, { cwd: path.join(root, 'repo'), stdio: 'pipe' });
