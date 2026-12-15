@@ -359,6 +359,7 @@ function openTabWS(s,tab){
   let sentC=0,sentR=0;   // #312: a refit that kept the same grid sends nothing
   tab.conn={
     send:(d)=>ws.readyState===1&&ws.send(JSON.stringify({type:"input",data:d})),
+    cwd:()=>{if(ws.readyState===1) ws.send('{"type":"cwd"}');},
     resize:(c,r)=>{if(ws.readyState!==1||(c===sentC&&r===sentR))return; sentC=c; sentR=r; ws.send(JSON.stringify({type:"resize",cols:c,rows:r}));},
     kill:()=>ws.readyState===1&&(ws.send(JSON.stringify({type:"kill"})),true),   // true = sent
     approve:(reqId,decision)=>ws.readyState===1&&ws.send(JSON.stringify({type:"approve",reqId,decision})),

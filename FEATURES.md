@@ -69,7 +69,10 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
 - 🖥️ **GPU rendering** — WebGL renderer for every terminal on screen (up to 12 at once; browsers allow ~16 per page). Hidden terminals (other projects, minimized windows, background tabs) give theirs up when a shown one needs it, the one shown longest ago first. If the GPU drops a context (sleep/wake, driver reset), that terminal draws with the DOM renderer and gets WebGL back when shown again or a few seconds later. A failed attach is retried; only three failures in a row keep the page on the DOM renderer.
 - 🔌 **Live working directory** — each window's cwd badge follows the shell as it `cd`s. The backend
   polls each shell's real working dir from the OS (~1.5s) and pushes it on change — no shell config
-  or OSC 7 needed. Linux reads `/proc/<pid>/cwd`; macOS runs one batched `lsof` for all shells;
+  needed. For an instant update, add the opt-in snippet for zsh, bash or fish from
+  [docs/shell-integration.md](docs/shell-integration.md): it sends **OSC 7** on `cd` and termdeck looks right away (#34). The
+  path in the sequence is ignored, so printed text can't fake a folder; a shell that already sends OSC 7 gets this without
+  the snippet when it isn't in tmux. Linux reads `/proc/<pid>/cwd`; macOS runs one batched `lsof` for all shells;
   other platforms fall back to the spawn dir. The tree stays project-anchored (this answers
   "where is this shell?" on the shell itself, not by moving the sidebar).
 - 🖥️ **Window uptime** — each window's footer ends with how long it has been open (`mm:ss`, then `Hh MMm`). One shared
