@@ -62,6 +62,14 @@ setTimeout(() => { console.error('tmux.test: timed out'); cleanup(1); }, 60000).
     c.ws.send(JSON.stringify({ type: 'input', data: `cd '${sub}'\r` }));
     assert.ok(await until(() => c.msgs.some((m) => m.type === 'cwd' && m.cwd === fs.realpathSync(sub))), 'cwd change reported');
 
+    // #351: tmux drops escape sequences it doesn't know, so the documented shield command is wrapped for tmux and termdeck
+    // lets wrapped ones through. In its own windows only: another session on the same tmux server keeps the default.
+    c.ws.send(JSON.stringify({ type: 'input', data: "printf '\\ePtmux;\\e\\e]7777;shield\\a\\e\\\\'\r" }));
+    assert.ok(await until(() => out(c).includes('\x1b]7777;shield\x07')), 'the shield sequence reaches the browser through tmux');
+    tmux('new-session', '-d', '-s', 'mine');
+    assert.strictEqual(tmux('show-options', '-wv', '-t', '=mine:', 'allow-passthrough').trim(), '', 'other tmux sessions are left alone');
+    tmux('kill-session', '-t', '=mine');
+
     // The server goes away (crash / restart); tmux keeps the shell.
     await new Promise((r) => { srv.once('exit', r); srv.kill('SIGKILL'); });
     start();

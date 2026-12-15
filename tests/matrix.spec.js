@@ -301,6 +301,13 @@ test.describe('privacy shield', () => {
     await expect(page.locator('.win-pane.mx-lock')).toHaveCount(1);
   });
 
+  test('live: the documented shield command (wrapped for tmux) also works without tmux', async ({ page }) => {
+    await boot(page, '/');
+    await page.locator('.win .xterm').first().click({ force: true });
+    await page.keyboard.type("printf '\\ePtmux;\\e\\e]7777;shield\\a\\e\\\\'\n");
+    await expect(page.locator('.win-pane.mx-lock')).toHaveCount(1);
+  });
+
   test('walk-away: pets at 45s, the shield after the set minutes; moving the mouse is not enough, a click is', async ({ page }) => {
     await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
     await boot(page, '/?demo', { away: 2 });

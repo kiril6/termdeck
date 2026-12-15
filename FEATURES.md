@@ -648,7 +648,9 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   layouts too); the global shield and its options persist in `td.matrix.v1` (exported with the settings), are
   followed by other open browser tabs, and are painted by the `<head>` script before the app loads, so a
   reload mid-stream never shows a frame of output. `?shield` in the URL opens covered (a "streaming"
-  bookmark). **From the shell**: `printf '\e]7777;shield\a'` covers the pane it's printed in — a sequence
+  bookmark). **From the shell**: `printf '\ePtmux;\e\e]7777;shield\a\e\\'` covers the pane it's printed in, with or without tmux
+  (tmux drops unknown sequences, so the command wraps it for tmux and termdeck sets `allow-passthrough on` for its own windows only,
+  tmux ≥ 3.3; the bare `\e]7777;shield\a` works only where the shell isn't in tmux, #351) — a sequence
   can only turn the shield **on**, never off (a `cat`'d file must not uncover you), at most once a second,
   and it's ignored for 1.5s after a reattach replays old output. **Walk-away** (*Privacy & effects…*:
   never · 2 · 5 · 10 min idle): covers everything after that long without mouse or keys (losing focus alone
