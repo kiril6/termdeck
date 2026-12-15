@@ -45,6 +45,7 @@ to you unless you prefer otherwise. Only the latest release gets fixes.
 | `~/.termdeck/token` | The sign-in secret (0600) | Until deleted; deleting it signs every browser out |
 | `~/.termdeck/server.json` | The running server's URL, no secret (0600) | Removed when the server exits |
 | `~/.termdeck/layouts.json`, `approval-rules.json` | Saved layouts (max 50), allow-rules (max 100), 0600 | Until deleted |
+| `~/.termdeck/drops/` | Copies of the files you drop on a terminal and images you paste into it (folders 0700, files 0600) | Until you close that terminal, at most 7 days (checked at server start and daily) |
 | `~/.termdeck/tmux-optout` | Remembers that you declined installing tmux | Until deleted |
 | `TD_LOG_DIR` (off by default) | Session output on exit and the approval audit log (`approvals.jsonl`, 0600) | Session logs until deleted; the audit log rotates at 10 MB, keeping one previous file |
 | Agent settings backups (`*.termdeck-bak-<time>`) | A copy of e.g. `~/.claude/settings.json` taken before `termdeck hooks install` / `uninstall` changes it; may hold API keys from that file | The newest 3 per file |

@@ -148,6 +148,7 @@ See also [Known limits](#known-limits). Found a vulnerability? Report it private
 
 **Productivity**
 - Command palette (`⌘K`), snippets, broadcast input to every shell in a project, safe multi-line paste.
+- Drop files on a terminal or paste a screenshot into it: the path is typed for your agent, ready to send.
 - **Phone alerts:** set `TD_NOTIFY_URL` (e.g. an [ntfy](https://ntfy.sh) topic) and get a push when an agent is blocked on an approval — tap it to open that terminal. [Setup](docs/remote-access.md#phone-notifications).
 - Notifications when a background command finishes or an agent needs you — in-app, and native when the window isn't focused. Snooze them for 30 min, 1 h or until you resume (⌘K → *Snooze notifications*): toasts, native alerts and the phone webhook pause, the agent queue keeps working.
 - A first-run tour, and a game to play while a long command runs (Dino or Snake, each remembers its best score).

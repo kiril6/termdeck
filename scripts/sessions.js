@@ -8,6 +8,7 @@ const url = require('url');
 const { execFile, execFileSync } = require('child_process');
 const access = require('./access');
 const { redact } = require('./redact');
+const { removeDrops } = require('./drops');
 
 const isWindows = os.platform() === 'win32';
 function positiveEnvNumber(name, fallback) {
@@ -417,6 +418,7 @@ function createSessions({ pty, live, approvals, secret, home, logDir, safeDir })
     if (s.tmuxName) { try { execFile('tmux', ['kill-session', '-t', tmuxTarget(s.tmuxName)], () => {}); } catch {} }
     try { s.term.kill(); } catch {}
     clearTimeout(s.killTimer); live.delete(id);
+    removeDrops(id);
   }
   // Close a terminal without its socket (#302): the window was closed while reconnecting, with the server briefly
   // unreachable, or after "opened elsewhere" — no `kill` message could go out, and the tmux session would live on.
@@ -424,6 +426,7 @@ function createSessions({ pty, live, approvals, secret, home, logDir, safeDir })
     if (!VALID_ID.test(String(id))) return false;
     const s = live.get(id);
     if (s) { killLive(s, id); return true; }
+    removeDrops(id);
     if (!TMUX_OK) return false;
     const name = tmuxSessionName(id);
     if ([...live.values()].some((x) => x.tmuxName === name)) return false;   // another live terminal owns that name
