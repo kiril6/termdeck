@@ -5,7 +5,7 @@ Repeatable performance numbers for the output path, backpressure, PTY churn, tmu
 Each script starts its own server on a free port with a throwaway `HOME` (and, for tmux, its own tmux socket). Your `~/.termdeck`, shells' rc files and tmux sessions are never touched. Not in CI: timings depend on the machine.
 
 ```bash
-node tools/soak/backend.js                 # all server scenarios (~70 s), or name some: throughput stalled churn tmux
+node tools/soak/backend.js                 # all server scenarios (~150 s), or name some: throughput stalled churn tmux git
 node tools/soak/browser.js                 # 20 terminals in Chromium (~40 s); N=30 for more, HEADED=1 to watch
 ```
 
@@ -18,6 +18,7 @@ node tools/soak/browser.js                 # 20 terminals in Chromium (~40 s); N
 | `stalled reader` | RSS levels off (a few hundred MB at most) instead of growing with the output |
 | `churn` | RSS roughly flat after warm-up; 0 child processes left |
 | `tmux … calls/s` | Does not grow with the number of sessions |
+| `git …` | A few calls/s with 20 repositories printing at once; about one or less when quiet |
 | `renderers` | No terminal on the `dom` renderer while WebGL is available |
 | `streaming` | ~60 fps |
 | `idle` | Main thread busy a few % at most |

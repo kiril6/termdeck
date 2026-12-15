@@ -42,7 +42,7 @@ function maybeNudge(s,tab){
   if(gameOv.classList.contains("open"))return;   // already playing — no offer needed
   // Note: fire even while you're watching the tab — waiting on a slow command IS the moment to offer a game.
   notifyToast("running",ICON.hourglass,"Still working…","\""+s.name+"\" running "+Math.round(NUDGE_MS/1000)+"s — play a game? "+kbd("⌘","⌥","G"),6000,
-    ()=>{revealWindow(s);switchTab(s,tab.id);openGame();});   // toast() mirrors to an OS notification itself
+    ()=>{revealTab(s,tab);openGame();},{s,tab});   // toast() mirrors to an OS notification itself
 }
 function fmtDur(ms){const s=Math.round(ms/1000);return s<60?s+"s":s<3600?Math.floor(s/60)+"m"+String(s%60).padStart(2,"0")+"s":Math.floor(s/3600)+"h"+String(Math.floor(s%3600/60)).padStart(2,"0")+"m";}
 // cwd badge text is ~-collapsed and CSS-truncated, so keep the full path in the hover title.
@@ -68,6 +68,7 @@ const LOCAL_PAGE=/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 function updateCmdBadges(s){
   const t=activeTab(s); if(!t)return;
   s.badgeCmd.textContent=t.lastCmd?"$ "+t.lastCmd:""; s.badgeCmd.title=t.lastCmd?"Last command: "+t.lastCmd:"";
+  s.badgeLabel.textContent=s.badgeLabel.title=tabLabel(t);
   s.badgePort.hidden=!t.port; s.badgePort.title=t.port?(LOCAL_PAGE?"Open localhost:"+t.port:"Port "+t.port+" on the termdeck host")+" · right-click for more":"";
   s.badgePort.style.cursor=LOCAL_PAGE?"":"default";
 }
@@ -80,6 +81,16 @@ async function stopPort(id,port){
   }catch(e){toast(ICON.warn,"Couldn't stop server",String(e.message||e));}
 }
 function setCwdBadge(s,cwd){s.badgeCwd.textContent=tildePath(cwd); s.badgeCwd.title=cwd||"";}
+// Branch and uncommitted changes of the tab's folder (#34), read by the server. A branch name is the repository's: textContent only.
+function fillGit(node,git){
+  node.replaceChildren(); node.title="";
+  if(!git) return node;
+  node.innerHTML=ICON.branch;
+  const name=el("span","git-name"); name.textContent=git.branch; node.append(name);
+  if(git.dirty){const m=el("span","git-dirty"); m.textContent="*"; node.append(m);}
+  node.title="Git: "+git.branch+(git.dirty?" \u00b7 uncommitted changes":"");
+  return node;
+}
 // Collapse the home dir to ~ for the cwd badge (Linux /home/<user>, macOS /Users/<user>).
 function tildePath(p){return (p||"~").replace(/^\/(?:home|Users)\/[^/]+/,"~");}
 
@@ -179,10 +190,10 @@ function agentWaiting(s,tab){
   const cur=agentIdle.get(s.id+tab.id); if(!cur||cur.notified)return;
   if(tab.exited||tab.status!=="live")return;
   cur.notified=true;
-  const watching=focusedId===s.id&&s.activeTabId===tab.id&&!s.minimized&&s.project===activeProject&&document.hasFocus();
+  const watching=watchingTab(s,tab);
   setWaiting(s,tab,true,tab.approval);   // dock/tab pulse marks the queue even while you watch; preserve a red approval flag, never downgrade it
   if(watching)return;              // looking right at it → the pulse is enough, skip the toast
-  notifyToast("waiting",ICON.bot,"Waiting on you","\""+s.name+"\" is waiting for input",6000,()=>{revealWindow(s);switchTab(s,tab.id);});
+  notifyToast("waiting",ICON.bot,"Waiting on you","\""+s.name+"\" is waiting for input",6000,()=>revealTab(s,tab),{s,tab});
 }
 // #3 approval-prompt routing: a tool-approval prompt blocks ALL progress, so it fires a
 // louder, STICKY toast (ms=0) distinct from the plain idle "waiting", and flags the tab/chip
@@ -197,9 +208,9 @@ const APPROVAL_RE=/allow this (tool|command|action|edit)|do you want to (proceed
 function agentApproval(s,tab){
   if(tab.approval||tab.exited||tab.status!=="live")return;   // fire only on the transition into "blocked" — repaints of the prompt are ignored
   setWaiting(s,tab,true,true);
-  const watching=focusedId===s.id&&s.activeTabId===tab.id&&!s.minimized&&s.project===activeProject&&document.hasFocus();
+  const watching=watchingTab(s,tab);
   if(watching)return;
-  notifyToast("approval",'<span class="t-appr">'+ICON.bot+"</span>","Needs approval","\""+s.name+"\" is blocked on a permission prompt",0,()=>{revealWindow(s);switchTab(s,tab.id);});
+  notifyToast("approval",'<span class="t-appr">'+ICON.bot+"</span>","Needs approval","\""+s.name+"\" is blocked on a permission prompt",0,()=>revealTab(s,tab),{s,tab});
 }
 function setWaiting(s,tab,on,approval){
   const ap=on&&!!approval;

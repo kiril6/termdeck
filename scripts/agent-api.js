@@ -19,6 +19,11 @@ const isWindows = process.platform === 'win32';
 // Events are UNTRUSTED data: whitelisted fields, length caps, per-terminal rate limit, unknown ids
 // ignored. They only ever flow to that terminal's own browser socket — nothing here writes to a PTY.
 const AGENT_EVT_TYPES = new Set(['prompt_submit', 'tool_start', 'tool_end', 'permission_request', 'stop', 'error']);
+// From a script in the terminal (#224, scripts/report.js): label the window, notify, ask for a yes/no. Never agent state.
+const SCRIPT_EVT_TYPES = new Set(['status', 'notify', 'ask']);
+const NOTIFY_LEVELS = new Set(['waiting', 'failed', 'done']);
+const LABEL_MAX = 60, NOTE_MAX = 200, QUESTION_MAX = 500;
+const oneLine = (v) => (typeof v === 'string' ? v.replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim() : undefined);   // no control or direction-changing characters
 const cap = (v, n) => typeof v === 'string' && v ? v.slice(0, n) : undefined;
 // #280: what the queue shows for a question or a plan, rebuilt field by field from the hook's payload. A question's text and
 // option labels are the answer keys/values Claude Code matches on, so an over-long one rejects the whole ask (the row then
@@ -87,10 +92,11 @@ module.exports = function agentApi({ apiGuard, hasAuthCookie, secret, live, logD
       fs.appendFileSync(f, JSON.stringify(entry) + '\n', { mode: 0o600 });
     } catch {}
   }
+  const isAsk = (p) => p.ev.type === 'ask';   // a script's question (#224): only a click, the timeout or the script ending settles it
   function settleOne(id, p, decision, source, answered) {
     const m = pendingApprovals.get(id); m?.delete(p.reqId); if (m && !m.size) pendingApprovals.delete(id);
     clearTimeout(p.timer);
-    recordApproval({ ts: Date.now(), id, agent: p.ev.agent, tool: p.ev.tool, detail: p.ev.detail, files: p.ev.files, cwd: p.ev.cwd, decision, source, ...(answered ? { answer: answered.chosen } : {}) });
+    recordApproval({ ts: Date.now(), id, agent: p.ev.agent, tool: p.ev.tool, detail: p.ev.detail, files: p.ev.files, cwd: p.ev.cwd, decision, ...(isAsk(p) ? { source: 'ask', by: source } : { source }), ...(answered ? { answer: answered.chosen } : {}) });
     if (!p.res.writableEnded) { if (decision) p.res.json({ decision, ...(answered ? { answers: answered.answers } : {}) }); else p.res.status(204).end(); }
     const s = live.get(id); if (s?.ws) send(s.ws, { type: 'approval', reqId: p.reqId, done: true, decision, source });
   }
@@ -104,6 +110,43 @@ module.exports = function agentApi({ apiGuard, hasAuthCookie, secret, live, logD
       settleOne(id, p, decision, source, answered); any = true;
     }
     return any;
+  }
+  // Keep this request open until it is answered, times out, or its sender is gone.
+  function hold(id, ev, res) {
+    const p = { reqId: ev.reqId, res, ev, timer: setTimeout(() => settleApproval(id, null, 'timeout', undefined, ev.reqId), APPROVAL_HOLD_MS) };
+    if (!pendingApprovals.has(id)) pendingApprovals.set(id, new Map());
+    pendingApprovals.get(id).set(ev.reqId, p);
+    res.on('close', () => { if (pendingApprovals.get(id)?.get(ev.reqId) === p) settleApproval(id, null, 'terminal', undefined, ev.reqId); });   // helper gone: the CLI was answered or died
+  }
+  const webhook = (req, s, id, ev) => {
+    if (Date.now() >= snoozeUntil) notify(id, ev, { project: path.basename(s.cwd || '') || 'termdeck', link: `${req.get('x-forwarded-proto') || req.protocol}://${req.get('host')}/#t=${encodeURIComponent(id)}` });
+  };
+  // #224. Kept apart from the agent path on purpose: these never tag a tab as an agent, never release a held request, and
+  // an allow-rule never sees them.
+  function scriptEvent(req, res, s) {
+    const b = req.body, message = oneLine(b.message), bad = (error) => res.status(400).json({ error });
+    if (b.type === 'status') {
+      const labels = { ...s.labels };
+      for (const k of ['label', 'phase']) if (b[k] !== undefined) labels[k] = (oneLine(b[k]) ?? '').slice(0, LABEL_MAX);
+      s.labels = labels;                                              // replayed to a reattaching browser
+      if (s.ws) send(s.ws, { type: 'labels', ...labels });
+      return res.status(204).end();
+    }
+    if (!message) return bad('no text');
+    if (b.type === 'notify') {
+      if (!NOTIFY_LEVELS.has(b.level)) return bad('unknown level');
+      const text = message.slice(0, NOTE_MAX);
+      webhook(req, s, b.id, { type: 'notify', tool: b.level, detail: text });
+      if (s.ws) send(s.ws, { type: 'notify', level: b.level, message: text });
+      return res.status(204).end();
+    }
+    if (message.length > QUESTION_MAX) return bad(`the question is too long (max ${QUESTION_MAX} characters)`);   // never cut: you would approve half of it
+    if (!s.ws) return res.json({ decision: null, reason: 'no browser is open' });
+    if ((pendingApprovals.get(b.id)?.size || 0) >= MAX_HELD) return res.json({ decision: null, reason: 'too many requests are waiting' });
+    const ev = { type: 'ask', agent: 'script', tool: 'ask', detail: message, reqId: crypto.randomUUID(), ts: Date.now() };
+    hold(b.id, ev, res);
+    webhook(req, s, b.id, { ...ev, type: 'permission_request' });   // someone has to answer: the same phone alert as an approval
+    send(s.ws, { type: 'ask', event: ev });
   }
   const recentReqs = new Map();         // reqId -> { agent, tool, command, cwd, ts }
   const rulesFile = createStore(RULES_FILE, {   // shared safely by several servers; an unreadable file is kept aside, never overwritten
@@ -145,7 +188,7 @@ module.exports = function agentApi({ apiGuard, hasAuthCookie, secret, live, logD
   });
   api.post('/api/agent-events', apiGuard, (req, res) => {
     const b = req.body;
-    if (!b || typeof b !== 'object' || typeof b.id !== 'string' || !AGENT_EVT_TYPES.has(b.type)) return res.status(400).end();
+    if (!b || typeof b !== 'object' || typeof b.id !== 'string' || !(AGENT_EVT_TYPES.has(b.type) || SCRIPT_EVT_TYPES.has(b.type))) return res.status(400).end();
     const s = live.get(b.id);
     if (!s || s.isLog) return res.status(404).end();
     const now = Date.now();
@@ -155,6 +198,7 @@ module.exports = function agentApi({ apiGuard, hasAuthCookie, secret, live, logD
     // existed (still show working / waiting / needs approval), or any other local program: display only — never held
     // for a click, never answered by a rule, never settles or supersedes a real held request.
     const trusted = hasAuthCookie(req) || tokenEq(req.get('x-td-hook-auth') || '', access.hookAuth(secret, b.id));
+    if (SCRIPT_EVT_TYPES.has(b.type)) return trusted ? scriptEvent(req, res, s) : res.status(403).json({ error: "this terminal's own TD_HOOK_AUTH is missing or wrong" });
     if (!trusted && pendingApprovals.has(b.id)) return res.status(204).end();   // can't clear or hide a request awaiting your click
     const ev = { type: b.type, agent: cap(b.agent, 32), tool: cap(b.tool, 64), detail: cap(b.detail, 200), session: cap(b.session, 64), ts: now };
     if (Array.isArray(b.files)) ev.files = b.files.slice(0, 10).map((f) => cap(f, 300)).filter(Boolean);
@@ -164,7 +208,7 @@ module.exports = function agentApi({ apiGuard, hasAuthCookie, secret, live, logD
     // Any event other than the request itself means the agent moved on (you answered in the terminal) — that agent only:
     // a sub-agent's event must not release the main agent's request, or the other way round (#286).
     ev.sub = cap(b.sub, 64);
-    if (trusted && b.type !== 'permission_request') settleApproval(b.id, null, 'terminal', undefined, (p) => (p.ev.sub || '') === (ev.sub || ''));
+    if (trusted && b.type !== 'permission_request') settleApproval(b.id, null, 'terminal', undefined, (p) => !isAsk(p) && (p.ev.sub || '') === (ev.sub || ''));
     // #44 phase 2: an opt-in allow-rule answers on its own — visibly (audit entry + toast), never for a deny-list command.
     // #280: a question or plan is only ever answered by a click — it never takes the rule path below.
     const ask = trusted && b.type === 'permission_request' && b.wait === true ? cleanAsk(b.ask, ev.tool) : undefined;
@@ -193,13 +237,10 @@ module.exports = function agentApi({ apiGuard, hasAuthCookie, secret, live, logD
         if (recentReqs.size >= 50) recentReqs.delete(recentReqs.keys().next().value);
         recentReqs.set(ev.reqId, { agent: ev.agent, tool: ev.tool, command: cmd, cwd: ev.cwd, ts: now });
       }
-      const p = { reqId: ev.reqId, res, ev, timer: setTimeout(() => settleApproval(b.id, null, 'timeout', undefined, ev.reqId), APPROVAL_HOLD_MS) };
-      if (!pendingApprovals.has(b.id)) pendingApprovals.set(b.id, new Map());
-      pendingApprovals.get(b.id).set(ev.reqId, p);
-      res.on('close', () => { if (pendingApprovals.get(b.id)?.get(ev.reqId) === p) settleApproval(b.id, null, 'terminal', undefined, ev.reqId); });   // helper gone: the CLI was answered or died
+      hold(b.id, ev, res);
     }
     s.agentEvt = ev;                                                // replayed to a reattaching browser
-    if (Date.now() >= snoozeUntil) notify(b.id, ev, { project: path.basename(s.cwd || '') || 'termdeck', link: `${req.get('x-forwarded-proto') || req.protocol}://${req.get('host')}/#t=${encodeURIComponent(b.id)}` });
+    webhook(req, s, b.id, ev);
     if (s.ws) send(s.ws, { type: 'agent', event: ev });
     if (!held) res.status(204).end();
   });

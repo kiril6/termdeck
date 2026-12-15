@@ -557,6 +557,17 @@ test.describe('small leaks and polish (#313)', () => {
     expect(await page.evaluate("closeSession([...sessions.values()][0]); window.mxStats().length")).toBe(0);
   });
 
+  test('an identical toast replaces the one on screen; a different one stacks', async ({ page }) => {
+    await boot(page, '/?demo');
+    const mine = page.locator('.toast', { hasText: 'dedupe' });
+    await page.evaluate(() => { window.__hit = 0; window.toast('<svg></svg>', 'dedupe', 'say "hi" \\ bye', 0, () => { window.__hit = 1; }); window.toast('<svg></svg>', 'dedupe', 'say "hi" \\ bye', 0, () => { window.__hit = 2; }); });
+    await expect(mine).toHaveCount(1);
+    await page.evaluate(() => window.toast('<svg></svg>', 'dedupe', 'other', 0));
+    await expect(mine).toHaveCount(2);
+    await mine.first().click();
+    expect(await page.evaluate(() => window.__hit)).toBe(2);   // the latest one won
+  });
+
   test('desktop notifications are offered once, with context, not on the first click', async ({ page }) => {
     await page.addInitScript(() => {
       window.asked = 0;
@@ -682,6 +693,10 @@ test.describe('accessibility', () => {
       }
       await page.locator('#agent-btn').click(); await page.locator('#agent-to-grid').click(); await page.waitForTimeout(250);
       found.push(...await axeIssues(page, 'live overview'));
+      await page.evaluate("{ const s=[...sessions.values()][0], src={s,tab:s.tabs[0],note:'finished in 2s'}; recordNotice('done','Done',src); notices[0].read=false; recordNotice('done','Done',src); notices[0].read=true; recordNotice('done','Done',{s,tab:{id:'gone',name:'gone'}}); }");
+      await page.locator('#ov-to-history').click(); await page.waitForTimeout(250);
+      await expect(page.locator('.notice-row')).toHaveCount(3);
+      found.push(...await axeIssues(page, 'notification history'));
       expect(found).toEqual([]);
     });
   }
@@ -1696,6 +1711,172 @@ test.describe('live backend', () => {
   });
 });
 
+test.describe('events from scripts (#224)', () => {
+  const T = '[...sessions.values()][0].tabs[0]';
+  const run = async (page, args) => {   // in the real shell, the way a script without `termdeck` on its PATH does it
+    await page.locator('.win .xterm').first().click({ force: true });
+    await page.keyboard.type(`node "$(dirname "$TD_HOOK")/report.js" ${args}; echo "exit=$?"\n`);
+  };
+  const screen = (page) => page.evaluate(`tabTail(${T},40)`);
+  const queue = async (page) => { if (!(await page.locator('#agent-pop').evaluate((n) => n.classList.contains('open')))) await page.evaluate('openAgentPop()'); };
+
+  test('ask: a plain shell is listed while it asks, survives a look at the tab and a reload, and gets the answer', async ({ page }) => {
+    await boot(page, '/');
+    await page.waitForTimeout(1000);
+    await run(page, 'ask "Move PROJ-1 to <b>Done</b>? ' + 'long '.repeat(40) + 'end"');
+    const toast = page.locator('.toast', { hasText: 'asks: Move PROJ-1' });
+    await expect(toast).toBeVisible();                                    // also while you watch the tab: the shell shows no prompt
+    await toast.click();                                                  // leads to the buttons, not to the terminal
+    await expect(page.locator('#agent-pop')).toHaveClass(/open/);
+    const row = page.locator('.agent-row.approval');
+    const text = row.locator('.agent-row-ask');
+    expect(await page.evaluate('notices.map((e)=>[e.kind,!!e.sid&&!!e.tid,e.note.startsWith("Move PROJ-1 to <b>Done</b>?")])')).toEqual([['approval', true, true]]);   // #352: kept in the history
+    await expect(text).toContainText('to <b>Done</b>? long');              // text, not parsed
+    expect(await text.evaluate((n) => n.scrollWidth <= n.clientWidth && n.getBoundingClientRect().height > 30)).toBe(true);   // wrapped, never cut
+    await expect(row.getByRole('button', { name: 'Always allow' })).toHaveCount(0);
+    await page.evaluate('toggleShield()'); await expect(text).toBeHidden(); await page.evaluate('toggleShield()');
+    await page.keyboard.press('Escape');
+    await page.evaluate('{ const s=[...sessions.values()][0]; focusWindow(s); switchTab(s,s.tabs[0].id); }');   // looking at it does not settle it
+    await page.setViewportSize({ width: 390, height: 780 });              // phone
+    await page.reload();
+    await expect.poll(() => page.evaluate(`!!${T}?.asks?.length`)).toBe(true);
+    await queue(page);
+    await page.locator('.agent-row.approval .agent-btn.allow').click();
+    await expect.poll(() => screen(page)).toContain('exit=0');
+    await expect(page.locator('.agent-row')).toHaveCount(0);              // a plain shell again
+    expect(await page.evaluate(`[!!${T}.agent, !!${T}.waiting, !!${T}.approval]`)).toEqual([false, false, false]);
+  });
+
+  test('status and notify: footer, overview tile and toast; a covered tab shows no message; names blur with the titles', async ({ page }) => {
+    await boot(page, '/');
+    await page.waitForTimeout(1000);
+    await run(page, 'status --label "PROJ-123" --phase "<i>dev</i>"');
+    const badge = page.locator('.win-foot .badge.label');
+    await expect(badge).toHaveText('PROJ-123 · <i>dev</i>');
+    await page.reload();
+    await expect(badge).toHaveText('PROJ-123 · <i>dev</i>');                // replayed by the server
+    await page.evaluate('openOverview()');
+    await page.locator('#ov-filter [data-f="all"]').click();
+    await expect(page.locator('.ov-label')).toHaveText('PROJ-123 · <i>dev</i>');
+    await page.keyboard.press('Escape');
+    await run(page, 'notify --level failed "tests broke"');
+    const toast = page.locator('.toast', { hasText: 'Failed' });
+    await expect(toast).toContainText(': tests broke');
+    await toast.locator('.t-close').click();
+    await page.evaluate('{ const s=[...sessions.values()][0]; toggleTabShield(s,s.tabs[0]); }');
+    await run(page, 'notify --level failed "secret phase"');
+    await expect(toast).toHaveCount(1);
+    await expect(toast).not.toContainText('secret phase');
+    await page.evaluate('{ const s=[...sessions.values()][0]; toggleTabShield(s,s.tabs[0]); }');
+    await page.evaluate('mx.titles=true; toggleShield()');
+    await expect.poll(() => badge.evaluate((n) => getComputedStyle(n).filter)).toContain('blur');
+    await page.evaluate('toggleShield()');
+    await run(page, 'status --clear');
+    await expect(badge).toBeHidden();
+    expect(await page.evaluate(`!!${T}.agent`)).toBe(false);
+    await page.locator('#agent-btn').click();
+    await expect(page.locator('#agent-pop .agent-empty')).toBeVisible();   // labels alone never list a shell
+  });
+});
+
+test.describe('notification history (#352)', () => {
+  const rows = (page) => page.locator('#notice-list .notice-row');
+  // Two windows; the first (watched by nobody) gets a second tab. Events go through the app's own callers, not notifyToast().
+  const setup = async (page) => {
+    await boot(page, '/?demo');
+    await page.evaluate("{ const a=[...sessions.values()][0]; a.name='alpha'; addTab(a); switchTab(a,a.tabs[0].id); createSession({}); const b=[...sessions.values()][1]; b.name='beta'; focusWindow(b); }");
+    await expect(page.locator('.win')).toHaveCount(2);
+  };
+  const waiting = (page, i) => page.evaluate(`{ const s=[...sessions.values()][0], t=s.tabs[${i}]; t.agent=true; t.status='live'; agentIdle.set(s.id+t.id,{}); agentWaiting(s,t); }`);
+  const state = (page) => page.evaluate('notices.map((e)=>[e.kind,e.read])');
+
+  test('unread until the tab is viewed; the shortcut jumps to the newest, also into another project', async ({ page }) => {
+    await setup(page);
+    await waiting(page, 0); await waiting(page, 1);
+    expect(await state(page)).toEqual([['waiting', false], ['waiting', false]]);
+    await page.evaluate('{ const home=activeProject; addProject("other"); if(activeProject===home) throw new Error("project did not switch"); }');
+    await page.locator('#agent-btn').click();
+    await expect(page.locator('#agent-to-history')).toHaveText('History (2)');
+    await page.locator('#agent-to-history').click();
+    await expect(page.locator('#agent-to-history')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#agent-list')).toBeHidden();
+    await expect(rows(page)).toHaveCount(2);
+    await expect(rows(page).first()).toContainText('alpha');
+    await expect(rows(page).first()).toContainText('Unread');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('ControlOrMeta+Alt+KeyY');
+    const at = () => page.evaluate('{ const s=sessions.get(focusedId); [s.name, s.tabs.findIndex((t)=>t.id===s.activeTabId), s.project===activeProject]; }');
+    expect(await at()).toEqual(['alpha', 1, true]);
+    expect(await state(page)).toEqual([['waiting', true], ['waiting', false]]);     // the window's other tab was not seen
+    await page.locator('.win.focused .win-pane.active .xterm').click({ force: true });
+    await page.keyboard.press('ControlOrMeta+Alt+KeyY');                              // works from a focused terminal
+    expect(await at()).toEqual(['alpha', 0, true]);
+    expect(await state(page)).toEqual([['waiting', true], ['waiting', true]]);
+    await page.keyboard.press('ControlOrMeta+Alt+KeyY');
+    await expect(page.locator('.toast', { hasText: 'Nothing unread' })).toHaveCount(1);
+    // a toast click opens its own tab and leaves the window's other tab unread
+    await page.evaluate('{ document.querySelectorAll(".toast").forEach((t)=>t.remove()); focusWindow([...sessions.values()][1]); notices=[]; }');
+    await waiting(page, 0); await waiting(page, 1);
+    await page.evaluate('switchTab([...sessions.values()][0],[...sessions.values()][0].tabs[0].id); notices.forEach((e)=>{e.read=false;}); focusWindow([...sessions.values()][1]); 0');
+    await page.locator('.toast', { hasText: 'Waiting on you' }).last().click();
+    expect(await at()).toEqual(['alpha', 1, true]);
+    expect(await state(page)).toEqual([['waiting', true], ['waiting', false]]);
+  });
+
+  test('snoozed events are kept; a row opens its tab; a closed tab stays listed but goes nowhere; mark all read', async ({ page }) => {
+    await setup(page);
+    await page.evaluate('snoozeFor(30)');
+    await waiting(page, 1); await waiting(page, 0);
+    await expect(page.locator('.toast', { hasText: 'Waiting on you' })).toHaveCount(0);
+    await page.evaluate('{ const s=[...sessions.values()][0]; closeTab(s,s.tabs[1].id); }');
+    await openPalette(page);
+    await page.locator('#pal-input').fill('notification history');
+    await page.keyboard.press('Enter');
+    await expect(rows(page)).toHaveCount(2);
+    await expect(page.locator('#agent-to-history')).toHaveText('History (1)');     // closing a tab settles its entries
+    const closed = rows(page).nth(1);
+    await expect(closed).toContainText('closed');
+    await expect(closed).toHaveAttribute('aria-disabled', 'true');
+    await closed.click({ force: true });
+    await expect(page.locator('#agent-pop')).toHaveClass(/open/);
+    await page.locator('#notice-read-all').click();
+    expect((await state(page)).every(([, read]) => read)).toBe(true);
+    await expect(page.locator('#agent-to-history')).toHaveText('History');
+    await rows(page).first().focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#agent-pop')).not.toHaveClass(/open/);
+    expect(await page.evaluate('sessions.get(focusedId).name')).toBe('alpha');
+  });
+
+  test('an event on the tab you are watching is already read; the list keeps 100; the shields cover its detail', async ({ page }) => {
+    await setup(page);
+    await page.evaluate("{ const s=sessions.get(focusedId), t=activeTab(s); markRunning(s,t); maybeNudge(s,t); clearRunning(s,t); }");
+    expect(await state(page)).toEqual([['running', true]]);
+    await page.evaluate("{ const s=[...sessions.values()][0]; for(let i=0;i<120;i++) recordNotice('done','Done',{s,tab:s.tabs[1],note:'finished in '+i+'s'}); openAgentPop(true); }");
+    await expect(rows(page)).toHaveCount(100);
+    const detail = rows(page).first().locator('.agent-row-evt');
+    await expect(detail).toHaveText(' · finished in 119s');
+    await page.evaluate('{ const s=[...sessions.values()][0]; toggleTabShield(s,s.tabs[1]); }');
+    await expect(detail).toBeHidden();
+    await page.evaluate('{ const s=[...sessions.values()][0]; toggleTabShield(s,s.tabs[1]); }');
+    await expect(detail).toBeVisible();
+    await page.evaluate('toggleShield()');
+    await expect(detail).toBeHidden();
+  });
+
+  test('a finished command in a real shell is listed with its duration; a reload empties the list', async ({ page }) => {
+    await boot(page, '/');
+    await page.waitForTimeout(3500);                            // let the first prompt's 3 s notification cooldown pass
+    await page.locator('.win .xterm').first().click({ force: true });
+    await page.keyboard.type('sleep 2\n');
+    await page.locator('#new').click();
+    await expect.poll(() => page.evaluate('notices.map((e)=>[e.kind,e.read,e.note.startsWith("finished in ")])'), { timeout: 8000 }).toEqual([['done', false, true]]);
+    await page.reload();
+    await expect(page.locator('.win')).toHaveCount(2);
+    expect(await page.evaluate('notices.length')).toBe(0);
+  });
+});
+
 test.describe('still-working nudge (#309)', () => {
   test('closing a tab or window drops its timer; agent tabs and the alternate screen get no nudge', async ({ page }) => {
     await boot(page, '/?demo');
@@ -1830,4 +2011,37 @@ test.describe('drop and paste files on a terminal (#283)', () => {
     await page.evaluate("[...sessions.values()][0].isLog=true; 0");
     expect(await give(page, '.win .xterm-screen', 'dragover', [{ name: 'a.txt' }])).toEqual({ prevented: true, lit: 0 });
   });
+});
+
+test('the window shows the git branch of its folder and marks uncommitted changes (#34)', async ({ page }) => {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(require('os').tmpdir(), 'td-badge-')));
+  const git = (...a) => execFileSync('git', a, { cwd: path.join(root, 'repo'), stdio: 'pipe' });
+  for (const d of ['repo', 'plain']) fs.mkdirSync(path.join(root, d));
+  git('init', '-q'); git('symbolic-ref', 'HEAD', 'refs/heads/feat/a-fairly-long-branch-name-for-the-footer');
+  try {
+    const errors = await boot(page, '/');
+    const badge = page.locator('.win .badge.git').first(), type = (t) => page.keyboard.type(t + '\n');
+    await page.locator('.win .xterm').first().click({ force: true });
+    await type(`cd '${root}/repo'`);
+    await expect(badge.locator('.git-name')).toHaveText('feat/a-fairly-long-branch-name-for-the-footer');
+    await expect(badge.locator('.git-dirty')).toHaveCount(0);
+    await type('touch new.txt');                                          // seen because the terminal printed something
+    await expect(badge.locator('.git-dirty')).toBeVisible({ timeout: 15000 });   // a long name is cut, its mark is not
+    const [mark, box] = [await badge.locator('.git-dirty').boundingBox(), await badge.boundingBox()];
+    expect(mark.x + mark.width).toBeLessThanOrEqual(box.x + box.width);
+    await expect(badge).toHaveAttribute('title', /footer · uncommitted changes$/);
+    await type('git symbolic-ref HEAD refs/heads/main');
+    await expect(badge.locator('.git-name')).toHaveText('main');
+
+    await page.evaluate("ovFilterPref='all'; openOverview(); 0");
+    await expect(page.locator('.ov-tile .ov-git')).toHaveText('main*');
+    await page.evaluate('closeOverview(); 0');
+
+    await page.reload();                                                  // a reattaching browser gets it again
+    await expect(badge).toHaveText('main*');
+    await page.locator('.win .xterm').first().click({ force: true });
+    await type(`cd '${root}/plain'`);
+    await expect(badge).toBeHidden();                                     // not a repository: nothing
+    expect(errors).toEqual([]);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
