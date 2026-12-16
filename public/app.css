@@ -999,3 +999,21 @@ html.td-shield-titles :is(.wt-name,.cname,.badge.label,.ov-label,.badge.cwd,.bad
 
 #snooze-btn[hidden]{display:none}
 #snooze-btn{color:var(--warn,#e0a030)}
+/* Plan limits (#282). Colour sits on the border and the bar, never as a dot: dots mean waiting / needs approval. */
+#limits-btn[hidden]{display:none}
+[data-level="pace"]{--st:#e0a030} [data-level="high"]{--st:var(--dead)}
+#limits-btn:is([data-level="pace"],[data-level="high"]){border-color:var(--st);background:color-mix(in srgb,var(--st) 14%,transparent);color:var(--text)}
+.lim-overlay{position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;background:rgba(4,7,11,.6);backdrop-filter:blur(3px);padding:24px;}
+.lim-card{max-width:520px;width:100%;max-height:80vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;color:var(--text);font:13px/1.5 system-ui,sans-serif;box-shadow:0 18px 50px rgba(0,0,0,.5);}
+.lim-head{display:flex;justify-content:space-between;align-items:center;}
+.lim-acct{display:flex;flex-wrap:wrap;gap:0 8px;margin-top:14px;}
+.lim-acct .lim-note{overflow-wrap:anywhere;}
+.lim-row{margin:10px 0 12px;}
+.lim-top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;}
+.lim-bar{position:relative;height:8px;margin:5px 0;border:1px solid var(--line);border-radius:4px;background:var(--bg);}
+.lim-fill{display:block;height:100%;border-radius:3px;background:var(--accent);}
+.lim-row:is([data-level="pace"],[data-level="high"]) .lim-fill{background:var(--st);}
+.lim-even{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--text);}
+.lim-note{color:var(--muted);font-size:12px;}
+.lim-foot{margin-top:12px;}
+.lim-cmd{display:block;margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font:12px var(--mono);overflow-wrap:anywhere;user-select:text;}

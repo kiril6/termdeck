@@ -504,6 +504,20 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   covered:** Claude sub-agent runs (separate files), any dollar figure (no transcript has one; no price table),
   CLIs without a transcript. Verified against a real Claude Code transcript (matches an independent recount) and a
   real Codex rollout. No data → nothing shown, never `0`.
+- 🖥️🔌 **Plan limits (#282)** — how much of an agent plan's **5-hour and weekly limits** is used, as the CLI reports it, never
+  estimated from tokens. **Claude Code only so far** (Pro, Max, Ultra), opt-in: `termdeck hooks install --agent claude --limits`.
+  A **gauge button** in the top bar shows the % of the limit closest to running out; it is hidden until there is a reading.
+  It (or palette → **Plan limits…**) opens a dialog: per account each window with its bar, % used, reset time, a mark where even use
+  would be now, when it runs out at this rate, and how old the reading is. After its reset a window says *Reset, no reading since* instead of the old number.
+  **Amber** = at least 50 % used and gone before the reset at this rate; **red** = at least 90 % used. Either gives **one alert per
+  window and account** (toast and *History*; snooze applies; remembered in `localStorage` `td.limitalerts.v1`). No phone alert.
+  An account is a config folder (`~/.claude`, or `CLAUDE_CONFIG_DIR`); all terminals on it share one reading. The server keeps the readings
+  in memory (`GET /api/limits`, max 20 accounts), so a reload keeps them and a server restart forgets them.
+  *How:* Claude Code gives these numbers only to its status line command, so `scripts/td-limits.js` is put in front of yours and passes the
+  input on unchanged; details and limits in [agent hooks](docs/agent-hooks.md#plan-limits). A reading is its own event: it never changes an
+  agent's state and never releases a waiting approval. `scripts/limits.test.js` pins both.
+  Checked against `/usage` on a signed-in account (Claude Code 2.1.348): same reset times, same 5-hour %; the weekly % was one point lower,
+  as Claude Code itself gives it to the status line.
 - 🖥️🔌 **Opt-in allow-rules + hard deny-list (#44, phase 2)** — **off by default, none shipped.** A hook-backed
   approval row for a shell command also offers **Always allow…**: a confirm dialog names the scope (the **git
   repo / worktree** containing the agent's working directory, so a `cd` into a subfolder still matches) and
@@ -809,7 +823,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
 - 🖥️ **Export / import settings** — palette → *Export settings…* downloads `termdeck-settings.json`
   (`{termdeck:"settings", version:1, settings:{…}}`) with this browser's theme, terminal font, scrollback, snippets, SSH
   hosts, AI CLI presets, pets and the tree / overview toggles — not the window layout (*Save layout as…*) and nothing
-  per-tab (lock, caches, usage, the tour, the notification offer, review comments). *Import settings…* takes only those known keys with string values, asks first
+  per-tab (lock, caches, usage, plan-limit alerts, the tour, the notification offer, review comments). *Import settings…* takes only those known keys with string values, asks first
   (it warns that snippets and AI presets run commands), writes them over the same keys here, and reloads; terminals
   reconnect. A file from a newer format, invalid JSON or a non-settings file is refused with a toast.
   Saved snippets, SSH hosts and AI CLI presets load only entries with the text fields they need (a name and a
@@ -903,6 +917,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   as the equivalent env vars *before* the server boots and win over existing ones; a bad value or unknown flag prints
   help and exits 2; works through `npm start -- --port 4000` too). No argument-parsing dependency (`scripts/cli.js`).
 - 🔌 **`termdeck hooks install|uninstall`** — sets up the agent hooks without hand-editing JSON (`scripts/hooks.js`).
+  `--limits` also reads Claude Code's plan limits (#282): it wraps your `statusLine` command; `uninstall` restores it exactly.
   Detects Claude Code (`~/.claude/settings.json`), Gemini CLI (`~/.gemini/settings.json`), Codex
   (`~/.codex/hooks.json`) and GitHub Copilot CLI (its own file `~/.copilot/hooks/termdeck.json`, deleted again on uninstall) by their config dir (`--agent` forces one and creates its file). **Merges** the
   `node "$TD_HOOK" <agent>` entries into each event's list — your existing hooks and every other key are kept, a

@@ -67,7 +67,7 @@ async function main(argv) {
   const files = [STATE_DIR, OPTOUT_LEGACY].filter((p) => fs.existsSync(p));
 
   console.log('\n  termdeck uninstall will:');
-  console.log('    1. remove termdeck\'s agent hooks (each settings file is backed up first)');
+  console.log('    1. remove termdeck\'s agent hooks and status line reader (each settings file is backed up first)');
   console.log('    2. remove start-at-login, if set up');
   console.log(sessions.length ? `    3. end ${sessions.length} termdeck tmux session${sessions.length === 1 ? '' : 's'} — the shells in them stop: ${sessions.join(', ')}` : '    3. (no termdeck tmux sessions)');
   console.log(files.length ? `    4. delete ${files.map(tilde).join(', ')} — access secret, saved layouts, allow-rules` : '    4. (no ~/.termdeck)');

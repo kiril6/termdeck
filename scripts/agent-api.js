@@ -22,6 +22,7 @@ const AGENT_EVT_TYPES = new Set(['prompt_submit', 'tool_start', 'tool_end', 'per
 // From a script in the terminal (#224, scripts/report.js): label the window, notify, ask for a yes/no. Never agent state.
 const SCRIPT_EVT_TYPES = new Set(['status', 'notify', 'ask']);
 const NOTIFY_LEVELS = new Set(['waiting', 'failed', 'done']);
+const MAX_ACCOUNTS = 20;                                      // plan-limit readings kept, one per account (#282)
 const LABEL_MAX = 60, NOTE_MAX = 200, QUESTION_MAX = 500;
 const oneLine = (v) => (typeof v === 'string' ? v.replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim() : undefined);   // no control or direction-changing characters
 const cap = (v, n) => typeof v === 'string' && v ? v.slice(0, n) : undefined;
@@ -148,6 +149,25 @@ module.exports = function agentApi({ apiGuard, hasAuthCookie, secret, live, logD
     webhook(req, s, b.id, { ...ev, type: 'permission_request' });   // someone has to answer: the same phone alert as an approval
     send(s.ws, { type: 'ask', event: ev });
   }
+  // Plan limits (#282): the latest reading per account, in memory. Never agent state: a reading can arrive while a request
+  // waits for your click and must not release it.
+  const limits = new Map();   // "agent account" -> { agent, account, windows: [{ minutes, used, resetsAt }], at }
+  function limitsEvent(req, res, s) {
+    const b = req.body, agent = cap(oneLine(b.agent), 32), account = cap(oneLine(b.account), 200), now = Date.now();
+    const windows = (Array.isArray(b.windows) ? b.windows.slice(0, 4) : [])
+      .filter((w) => Number.isInteger(w?.minutes) && w.minutes > 0 && w.minutes <= 44640 && Number.isFinite(w.used) && w.used >= 0 && Number.isFinite(w.resetsAt))
+      .map((w) => ({ minutes: w.minutes, used: Math.min(100, w.used), resetsAt: w.resetsAt * 1000 }))
+      .filter((w) => w.resetsAt > now && w.resetsAt <= now + w.minutes * 60000 + 3600000);   // an hour of slack: clocks differ
+    if (!agent || !account || !windows.length) return res.status(400).end();
+    res.status(204).end();
+    if (Number.isFinite(b.seq) && s.limitSeq === b.seq) return;       // the same numbers again: another terminal may have newer ones
+    s.limitSeq = b.seq;
+    const key = agent + ' ' + account, old = limits.get(key), r = { agent, account, windows, at: now };
+    if (!old && limits.size >= MAX_ACCOUNTS) return;
+    limits.set(key, r);
+    if (old && JSON.stringify(old.windows) === JSON.stringify(windows)) return;
+    for (const t of live.values()) if (t.ws) send(t.ws, { type: 'limits', reading: r });
+  }
   const recentReqs = new Map();         // reqId -> { agent, tool, command, cwd, ts }
   const rulesFile = createStore(RULES_FILE, {   // shared safely by several servers; an unreadable file is kept aside, never overwritten
     parse: (j) => {
@@ -188,7 +208,7 @@ module.exports = function agentApi({ apiGuard, hasAuthCookie, secret, live, logD
   });
   api.post('/api/agent-events', apiGuard, (req, res) => {
     const b = req.body;
-    if (!b || typeof b !== 'object' || typeof b.id !== 'string' || !(AGENT_EVT_TYPES.has(b.type) || SCRIPT_EVT_TYPES.has(b.type))) return res.status(400).end();
+    if (!b || typeof b !== 'object' || typeof b.id !== 'string' || !(AGENT_EVT_TYPES.has(b.type) || SCRIPT_EVT_TYPES.has(b.type) || b.type === 'limits')) return res.status(400).end();
     const s = live.get(b.id);
     if (!s || s.isLog) return res.status(404).end();
     const now = Date.now();
@@ -199,6 +219,7 @@ module.exports = function agentApi({ apiGuard, hasAuthCookie, secret, live, logD
     // for a click, never answered by a rule, never settles or supersedes a real held request.
     const trusted = hasAuthCookie(req) || tokenEq(req.get('x-td-hook-auth') || '', access.hookAuth(secret, b.id));
     if (SCRIPT_EVT_TYPES.has(b.type)) return trusted ? scriptEvent(req, res, s) : res.status(403).json({ error: "this terminal's own TD_HOOK_AUTH is missing or wrong" });
+    if (b.type === 'limits') return trusted ? limitsEvent(req, res, s) : res.status(403).end();
     if (!trusted && pendingApprovals.has(b.id)) return res.status(204).end();   // can't clear or hide a request awaiting your click
     const ev = { type: b.type, agent: cap(b.agent, 32), tool: cap(b.tool, 64), detail: cap(b.detail, 200), session: cap(b.session, 64), ts: now };
     if (Array.isArray(b.files)) ev.files = b.files.slice(0, 10).map((f) => cap(f, 300)).filter(Boolean);
@@ -249,6 +270,7 @@ module.exports = function agentApi({ apiGuard, hasAuthCookie, secret, live, logD
     if (!Number.isFinite(u) || u < 0) return res.status(400).json({ error: 'until must be a time in ms' });
     snoozeUntil = u; res.status(204).end();
   });
+  api.get('/api/limits', apiGuard, (req, res) => res.json([...limits.values()]));
   api.get('/api/approvals', apiGuard, (req, res) => res.json(approvalAudit.slice(-50).reverse()));
 
   api.get('/api/approval-rules', apiGuard, (req, res) => res.json(rulesFile.load()));

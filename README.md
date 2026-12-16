@@ -147,6 +147,7 @@ See also [Known limits](#known-limits). Found a vulnerability? Report it private
 - One-click agent presets, worktree per task, agent queue, conflict radar, Approve / Deny, review, finish.
 - **Send to agent** — select code in the file viewer, a diff or terminal output, and send it with its `path:line` reference to an agent's prompt (typed, never run).
 - **Token totals** as reported by Claude Code and Codex, per agent and per project.
+- **Plan limits** — how much of Claude Code's 5-hour and weekly limits is used, when they reset, and one alert if you are about to run out. [Turn it on](docs/agent-hooks.md#plan-limits).
 
 **Productivity**
 - Command palette (`⌘K`), snippets, broadcast input to every shell in a project, safe multi-line paste.

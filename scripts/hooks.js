@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // `termdeck hooks install|uninstall` (#63; Copilot CLI #139): set up the agent hooks (docs/agent-hooks.md) without hand-editing JSON.
-//   termdeck hooks install   [--agent claude|gemini|codex|copilot|all] [--dry-run] [--yes]
+//   termdeck hooks install   [--agent claude|gemini|codex|copilot|all] [--limits] [--dry-run] [--yes]
 //   termdeck hooks uninstall [--agent …] [--dry-run] [--yes]
 // MERGES into the CLI's config (never overwrites), is idempotent, shows only OUR entries (other settings may hold
 // secrets), backs the file up and writes atomically. Only ever touches the four known paths, only on this command.
@@ -27,6 +27,16 @@ const isOurs = (h) => h && [h.command, h.bash].some((c) => typeof c === 'string'
 // A PermissionRequest hook is held open until you click, so Copilot must not time it out first (our hold is ~125 s).
 const flatEntry = (agent, ev) => ({ type: 'command', bash: commandFor(agent), powershell: psCommandFor(agent), timeoutSec: ev === 'PermissionRequest' ? 130 : 5 });
 
+// Plan limits (#282, opt-in with --limits): Claude Code reports them only to its status line command, so ours goes in front of
+// yours and hands the input on (td-limits.js). Outside termdeck, or when the helper is gone (an update moved it), `cat` does.
+// Yours stays readable between the two fixed strings, which is also how uninstall gets it back exactly.
+const LIMITS_JS = '${TD_HOOK%td-hook.js}td-limits.js';
+const LINE_PRE = `if [ -n "$TD_HOOK" ] && [ -f "${LIMITS_JS}" ] && command -v node >/dev/null 2>&1; then node "${LIMITS_JS}"; else cat; fi | {\n`;
+const LINE_POST = '\n}';
+const NO_LINE = 'cat >/dev/null';                           // what stands in for yours when you had none
+const wrapLine = (cmd) => LINE_PRE + cmd + LINE_POST;
+const unwrapLine = (cmd) => (typeof cmd === 'string' && cmd.startsWith(LINE_PRE) && cmd.endsWith(LINE_POST) ? cmd.slice(LINE_PRE.length, -LINE_POST.length) : null);
+
 class Abort extends Error {}
 
 function parseJson(file, raw) {
@@ -34,11 +44,25 @@ function parseJson(file, raw) {
   catch (e) { throw new Abort(`${file} is not valid JSON (${e.message}) — left untouched`); }
 }
 
-// Pure: returns { next, added:[event], present:[event], removed:[event] } without mutating `obj`.
-function plan(obj, agent, action) {
+// Pure: returns { next, added:[event], present:[event], removed:[event], line } without mutating `obj`.
+// line: what happens to the status line: 'add' | 'present' | 'remove' | 'foreign' (not a command, left alone) | undefined.
+function plan(obj, agent, action, limits = false) {
   if (obj === null || typeof obj !== 'object' || Array.isArray(obj)) throw new Abort('config is not a JSON object — left untouched');
   let next = JSON.parse(JSON.stringify(obj));
   const added = [], present = [], removed = [], updated = [];
+  let line;
+  if (agent === 'claude') {
+    const cur = next.statusLine, yours = unwrapLine(cur?.command);
+    if (action === 'uninstall' && yours !== null) {
+      line = 'remove';
+      if (yours === NO_LINE) delete next.statusLine; else cur.command = yours;
+    } else if (action === 'install' && limits) {
+      if (yours !== null) line = 'present';
+      else if (cur === undefined) { line = 'add'; next.statusLine = { type: 'command', command: wrapLine(NO_LINE) }; }
+      else if (cur?.type === 'command' && typeof cur.command === 'string' && cur.command.trim()) { line = 'add'; cur.command = wrapLine(cur.command); }
+      else line = 'foreign';
+    }
+  }
   if (next.hooks !== undefined && (next.hooks === null || typeof next.hooks !== 'object' || Array.isArray(next.hooks)))
     throw new Abort('"hooks" is not an object — left untouched');
   const flat = !!CLIS[agent].flat;                           // flat: entries sit directly in the event list (Copilot); else grouped under {hooks:[…]}
@@ -59,7 +83,7 @@ function plan(obj, agent, action) {
       groups.push(flat ? flatEntry(agent, ev) : { hooks: [{ type: 'command', command: commandFor(agent) }] });
       added.push(ev);
     }
-    return { next, added, present, removed, updated };
+    return { next, added, present, removed, updated, line };
   }
   for (const ev of Object.keys(next.hooks || {})) {          // uninstall: scan every event, not just the table's
     if (!Array.isArray(next.hooks[ev])) continue;
@@ -73,7 +97,7 @@ function plan(obj, agent, action) {
     if (next.hooks[ev].length === 0) delete next.hooks[ev];
   }
   if (next.hooks && Object.keys(next.hooks).length === 0 && removed.length) delete next.hooks;
-  return { next, added, present, removed, updated };
+  return { next, added, present, removed, updated, line };
 }
 
 function serialize(obj, raw) {                              // keep the file's own indent and trailing newline
@@ -112,15 +136,18 @@ async function confirm(q) {
 async function main(argv) {
   const action = argv[0];
   if (action !== 'install' && action !== 'uninstall') usage('expected "install" or "uninstall"');
-  let agent = 'all', dry = false, yes = false;
+  let agent = 'all', dry = false, yes = false, limits = false;
   for (let i = 1; i < argv.length; i++) {
     const [flag, inline] = argv[i].startsWith('--') ? argv[i].split(/=(.*)/s) : [argv[i]];
     if (flag === '--dry-run') dry = true;
     else if (flag === '--yes' || flag === '-y') yes = true;
+    else if (flag === '--limits' && action === 'install') limits = true;
     else if (flag === '--agent') agent = inline !== undefined ? inline : argv[++i];
     else usage(`unknown argument "${argv[i]}"`);
   }
   if (agent !== 'all' && !CLIS[agent]) usage(`--agent must be claude, gemini, codex, copilot or all (got "${agent ?? ''}")`);
+  if (limits && agent !== 'all' && agent !== 'claude') usage('--limits is for Claude Code only');
+  if (limits && process.platform === 'win32') usage('--limits does not work on Windows yet');   // without Git Bash, Claude Code runs the status line in PowerShell: ours would break yours
   const explicit = agent !== 'all';
   const targets = explicit ? [agent] : Object.keys(CLIS);
   const home = os.homedir();
@@ -134,17 +161,21 @@ async function main(argv) {
     try {
       const raw = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : undefined;
       const obj = raw === undefined || raw.trim() === '' ? {} : parseJson(file.replace(home, '~'), raw);
-      const p = plan(obj, a, action);
+      const p = plan(obj, a, action, limits);
       console.log(`\n  ${label}`);
       if (action === 'install') {
         p.added.forEach((e) => console.log(`    + ${e}  ${commandFor(a)}`));
         p.updated.forEach((e) => console.log(`    ~ ${e}  upgraded to the guarded command (silent outside termdeck)`));
         p.present.forEach((e) => console.log(`    = ${e}  already installed`));
         if (a === 'codex') console.log('    note: Codex hooks only see TD_* if ~/.codex/config.toml has  [shell_environment_policy] inherit = "all"');
-        if (!p.added.length && !p.updated.length) { console.log('    nothing to do'); continue; }
+        if (p.line === 'add') console.log(`    + statusLine  reads your plan limits${obj.statusLine ? '; your own status line keeps its input and output' : ' (shows nothing in Claude Code)'}`);
+        if (p.line === 'present') console.log('    = statusLine  already reads your plan limits');
+        if (p.line === 'foreign') console.log('    ! statusLine  is not a plain command — left untouched, plan limits stay off');
+        if (!p.added.length && !p.updated.length && p.line !== 'add') { console.log('    nothing to do'); continue; }
       } else {
         p.removed.forEach((e) => console.log(`    - ${e}`));
-        if (!p.removed.length) { console.log('    nothing to remove'); continue; }
+        if (p.line) console.log(`    - statusLine  ${p.next.statusLine ? 'back to your own' : 'removed'}`);
+        if (!p.removed.length && !p.line) { console.log('    nothing to remove'); continue; }
       }
       work.push({ a, file, raw, p, label });
     } catch (e) {
@@ -175,9 +206,9 @@ async function main(argv) {
 }
 
 function usage(msg) {
-  process.stderr.write(`termdeck hooks: ${msg}\n\nUsage:\n  termdeck hooks install   [--agent claude|gemini|codex|copilot|all] [--dry-run] [--yes]\n  termdeck hooks uninstall [--agent claude|gemini|codex|copilot|all] [--dry-run] [--yes]\n`);
+  process.stderr.write(`termdeck hooks: ${msg}\n\nUsage:\n  termdeck hooks install   [--agent claude|gemini|codex|copilot|all] [--limits] [--dry-run] [--yes]\n  termdeck hooks uninstall [--agent claude|gemini|codex|copilot|all] [--dry-run] [--yes]\n\n  --limits   also show your Claude plan limits in termdeck: reads them from Claude Code's status line and keeps yours\n`);
   process.exit(2);
 }
 
 if (require.main === module) main(process.argv.slice(2)).catch((e) => { console.error('  ✗', e.message); process.exit(1); });
-module.exports = { CLIS, plan, commandFor, psCommandFor, isOurs, pruneBackups };
+module.exports = { CLIS, plan, commandFor, psCommandFor, isOurs, pruneBackups, wrapLine, NO_LINE };

@@ -55,6 +55,7 @@
     "scripts/sessions-api.js",
     "scripts/sessions.js",
     "scripts/td-hook.js",
+    "scripts/td-limits.js",
     "scripts/td-post.js",
     "scripts/uninstall.js",
     "scripts/update-check.js",

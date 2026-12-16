@@ -208,6 +208,7 @@ document.getElementById("upd-btn").addEventListener("click",async()=>{
   }catch{updRes.textContent="Couldn\u2019t reach npm (offline?).";}
 });
 // Version (Help + footer), changelog and the once-per-version "updated" toast. Silent in demo/no-backend.
+if(LIVE) loadLimits();
 if(LIVE) fetch("/api/version").then(r=>r.ok?r.json():null).then(d=>{
   if(!d||!d.version) return;
   document.getElementById("app-ver").textContent="v"+d.version+" \u00b7 ";
