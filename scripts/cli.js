@@ -11,7 +11,7 @@ Usage:
   termdeck [options]       start the server
   termdeck open            open the running dashboard in your browser and print its sign-in link (--no-open: print only)
   termdeck doctor          check this machine (offline) and exit; 0 = all good, 1 = warnings/failures
-  termdeck hooks install   set up agent hooks for Claude Code / Gemini CLI / Codex / Copilot (also: uninstall, --dry-run, --yes)
+  termdeck hooks install   set up agent hooks for Claude Code / Gemini CLI / Codex / Copilot (also: uninstall, --limits, --dry-run, --yes)
   termdeck autostart install   start termdeck at login (launchd / systemd user unit; also: uninstall, --port, --dry-run)
   termdeck update          install the latest release with npm and restart the start-at-login service (--check, --dry-run, --yes)
   termdeck status|notify|ask   from a script inside a termdeck terminal: label it, notify you, or wait for Approve / Deny (--help)

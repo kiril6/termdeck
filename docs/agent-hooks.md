@@ -108,6 +108,29 @@ hand? The snippets below are exactly what it writes.
 }
 ```
 
+### Plan limits
+
+Claude Code (Pro, Max and Ultra plans) reports how much of the 5-hour and weekly limits is used, but only to its
+[status line](https://code.claude.com/docs/en/statusline) command. To see it in termdeck:
+
+```bash
+termdeck hooks install --agent claude --limits --dry-run   # preview
+termdeck hooks install --agent claude --limits             # then open a new terminal and start claude
+```
+
+This also installs the hooks above if you don't have them yet.
+
+- **Your own status line keeps working.** The command is put around yours in `~/.claude/settings.json`: `td-limits.js` reads
+  the same input first and passes it on unchanged. Outside termdeck it does nothing. If you have no status line, Claude Code
+  still shows none. `termdeck hooks uninstall` puts your own command back exactly as it was.
+- **What is sent:** the two percentages, their reset times, a counter and the name of the config folder, to your own
+  termdeck server only. Not the session, the folder you work in, your name or e-mail.
+- **One account per config folder.** Two logins kept apart with `CLAUDE_CONFIG_DIR` are listed separately.
+- **Nothing shows up?** The numbers arrive with the first answer in a session. They don't exist for API keys. A `statusLine` in a
+  project's or a managed settings file replaces yours, and Claude Code runs no status line in a folder you haven't trusted or
+  with `disableAllHooks`.
+- Not on Windows yet. Codex, Copilot and Gemini are not read yet, nor is Claude's `spend_limit`.
+
 ## Gemini CLI
 
 `~/.gemini/settings.json`:
@@ -260,11 +283,12 @@ So `if termdeck ask …` goes ahead only on a click on **Approve**.
 | Field | |
 |---|---|
 | `id` | required — `$TD_ID` |
-| `type` | required — `prompt_submit`, `tool_start`, `tool_end`, `permission_request`, `stop`, `error`; from scripts: `status`, `notify`, `ask` (these need a valid `X-TD-Hook-Auth`, else 403) |
+| `type` | required — `prompt_submit`, `tool_start`, `tool_end`, `permission_request`, `stop`, `error`; from scripts: `status`, `notify`, `ask`; from the status line: `limits` (these four need a valid `X-TD-Hook-Auth`, else 403) |
 | `agent`, `tool`, `detail`, `files` | optional display strings (capped; `files` ≤ 10) |
 | `label`, `phase` | `type: "status"`: display strings; an empty one clears it |
 | `level`, `message` | `type: "notify"`: `waiting`, `failed` or `done`, and the text |
 | `message` | `type: "ask"`: the question. The request stays open and returns `{"decision": "allow"}` or `"deny"`; an empty 204 or `null` means no answer |
+| `account`, `windows`, `seq` | `type: "limits"`: the account's config folder; up to 4 of `{"minutes": 300, "used": 62.4, "resetsAt": <epoch seconds>}`; a counter, and the same one again from a terminal is ignored. Never changes the agent's state |
 | `tokens`, `cacheTokens`, `cost` | optional numbers (the helper sends the first two on `stop`; `cost` only if an agent supplies one), shown only if present |
 
 `permission_request` → red *needs approval*; `stop`/`error` → amber *waiting*; the rest → *working*.

@@ -70,8 +70,8 @@ const SNOOZE_KEY="td.snooze.v1", SNOOZE_FOREVER=Number.MAX_SAFE_INTEGER;   // va
 let snoozeTimer=0, snoozeTally={};
 function snoozeEnd(){try{return +localStorage.getItem(SNOOZE_KEY)||0;}catch{return 0;}}
 const snoozed=()=>snoozeEnd()>Date.now();
-// kind: "done" | "waiting" | "approval" | "running" — counted for the summary shown on resume.
-// src: {s,tab,note?} — the terminal it is about, for the history (Sessions → History). Recorded while snoozed too.
+// kind: "done" | "waiting" | "approval" | "running" | "limit" — counted for the summary shown on resume.
+// src: {s,tab,note?} — the terminal it is about (a plan limit: just {path}), for the history (Sessions → History). Recorded while snoozed too.
 function notifyToast(kind,icon,title,msg,ms,onClick,src){
   recordNotice(kind,title,src);
   if(snoozed()){snoozeTally[kind]=(snoozeTally[kind]||0)+1; return null;}
@@ -88,7 +88,7 @@ const noticePath=(s,tab)=>(projects.get(s.project)?.name||"project")+" · "+(s.n
 const watchingTab=(s,tab)=>focusedId===s.id&&s.activeTabId===tab.id&&!s.minimized&&s.project===activeProject&&document.hasFocus();
 function recordNotice(kind,title,src){
   const {s,tab,note}=src||{};
-  notices.unshift({n:++noticeSeq,kind,title,note:note||"",ts:Date.now(),sid:s?.id,tid:tab?.id,path:s?noticePath(s,tab):"",
+  notices.unshift({n:++noticeSeq,kind,title,note:note||"",ts:Date.now(),sid:s?.id,tid:tab?.id,path:s?noticePath(s,tab):src?.path||"",
     read:!!s&&watchingTab(s,tab)});   // "Still working" also fires while you look at the tab
   notices.length=Math.min(notices.length,NOTICE_MAX);
   renderNotices();
@@ -131,7 +131,7 @@ function snoozeTick(){
     if(end){   // it ran out (or was cancelled): clear it, say what was held back
       try{localStorage.removeItem(SNOOZE_KEY);}catch{}
       snoozeSync(0);
-      const parts=[["done","finished"],["waiting","waiting"],["approval","need approval"],["running","still running"]].filter(([k])=>snoozeTally[k]).map(([k,w])=>snoozeTally[k]+" "+w);
+      const parts=[["done","finished"],["waiting","waiting"],["approval","need approval"],["running","still running"],["limit","plan limit"]].filter(([k])=>snoozeTally[k]).map(([k,w])=>snoozeTally[k]+" "+w);
       snoozeTally={};
       toast(ICON.bell,"Notifications back on",parts.length?"While snoozed: "+parts.join(", "):"Snooze ended",5000);
     }

@@ -277,11 +277,11 @@ function renderNotices(){
     row.dataset.n=e.n; row.dataset.term=e.sid+"-"+e.tid;   // mxShieldSync() keeps the shield class current
     const info=el("span","agent-row-info"), path=el("span","agent-row-path"), st=el("span","agent-row-state");
     path.textContent=at?noticePath(at.s,at.tab):e.path; path.title=path.textContent;   // textContent only: names are yours, but can hold anything
-    st.textContent=(e.read?"":"Unread · ")+e.title+" · "+new Date(e.ts).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})+(at?"":" · closed");
+    st.textContent=(e.read?"":"Unread · ")+e.title+" · "+new Date(e.ts).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})+(at||!e.sid?"":" · closed");
     st.title=new Date(e.ts).toLocaleString();
     if(e.note){const x=el("span","agent-row-evt"); x.textContent=" · "+e.note; st.append(x);}
     info.append(path,st); row.append(el("span","agent-row-dot"),info);
-    if(at) row.addEventListener("click",()=>openNotice(e)); else row.setAttribute("aria-disabled","true");
+    if(at) row.addEventListener("click",()=>openNotice(e)); else if(e.kind==="limit") row.addEventListener("click",()=>{markNoticesRead((x)=>x===e); openLimits();}); else row.setAttribute("aria-disabled","true");
     noticeList.append(row);
   });
   noticeList.scrollTop=scrolled;
@@ -328,6 +328,7 @@ function openTabWS(s,tab){
       if(m.shell){tab.shellName=m.shell; if(s.activeTabId===tab.id) s.badgeShell.textContent=m.shell;}
     }else if(m.type==="agent"){
       agentEvent(s,tab,m.event);
+    }else if(m.type==="limits"){ setLimits(m.reading);
     }else if(m.type==="labels"){ setLabels(s,tab,{label:m.label,phase:m.phase});
     }else if(m.type==="notify"){ scriptNotify(s,tab,m);
     }else if(m.type==="ask"){ scriptAsk(s,tab,m.event);
