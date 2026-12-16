@@ -720,6 +720,10 @@ test.describe('accessibility', () => {
       await boot(page, '/?demo');
       const H = 3600000, read = (used, left, minutes = 300, account = '~/.claude') => page.evaluate(`setLimits({agent:'claude',account:${JSON.stringify(account)},at:Date.now(),windows:[{minutes:${minutes},used:${used},resetsAt:Date.now()+${left}}]})`);
       const gauge = page.locator('#limits-btn'), toasts = page.locator('#toasts .toast', { hasText: 'limit' });
+      const dialog = page.getByRole('dialog', { name: 'Plan limits' });
+      await openPalette(page); await page.keyboard.type('plan limits'); await page.keyboard.press('Enter');
+      await expect(dialog).toContainText('termdeck hooks install --agent claude --limits');   // nothing read yet: how to turn it on
+      await page.keyboard.press('Escape'); await expect(dialog).toHaveCount(0); await expect(gauge).toBeHidden();
       await read(40, 4 * H);                                          // fast, but early: no warning below half
       await expect(gauge).toHaveText('40%'); await expect(toasts).toHaveCount(0);
       await read(60, 1 * H);                                          // past half, yet slower than even use
@@ -732,12 +736,18 @@ test.describe('accessibility', () => {
       await read(97, 80 * H, 10080, '~/.claude-work');                // another account, another window
       await expect(toasts).toHaveCount(2); await expect(gauge).toHaveText('97%');
       const found = await axeIssues(page, 'plan limits gauge');
-      await gauge.click(); await expect(page.getByRole('meter')).toHaveCount(2);
+      await gauge.focus(); await page.keyboard.press('Enter'); await expect(page.getByRole('meter')).toHaveCount(2);   // by keyboard: Safari doesn't focus a clicked button
       found.push(...await axeIssues(page, 'plan limits'));
       expect(found).toEqual([]);
+      await page.keyboard.press('Escape'); await expect(dialog).toHaveCount(0); await expect(gauge).toBeFocused();
+      // A window past its reset never keeps its old number, in the gauge or in the dialog.
+      await page.evaluate('limits.forEach((r)=>r.windows.forEach((w)=>{w.resetsAt=Date.now()-1;})); openLimits(); drawLimits()');
+      await expect(gauge).toBeHidden();
+      await expect(dialog.getByText('Reset, no reading since')).toHaveCount(2); await expect(dialog).not.toContainText('97%');
       await page.keyboard.press('Escape');
-      await expect(page.getByRole('dialog', { name: 'Plan limits' })).toHaveCount(0);
-      await expect(gauge).toBeFocused();
+      // The alert is in the history, names its account and opens the dialog.
+      await page.evaluate('openAgentPop(true)');
+      await page.locator('.notice-row', { hasText: '~/.claude-work' }).click(); await expect(dialog).toBeVisible();
     });
   }
 
@@ -1252,30 +1262,21 @@ test.describe('live backend', () => {
     expect(await (await held).json()).toEqual({ decision: 'allow', answers: { 'Pick a color': 'Blue', 'Sure?': 'Yes' } });
   });
 
-  test('plan limits: the gauge shows what the CLI reports, and a reset window never keeps its old number (#282)', async ({ page }) => {
+  test('plan limits: a reading from the CLI reaches the gauge and outlives a reload (#282)', async ({ page }) => {
     const ids = [];
     page.on('websocket', (ws) => { const m = /[?&]id=([^&]+)/.exec(ws.url()); if (m) ids.push(decodeURIComponent(m[1])); });
     await boot(page, '/');
     await expect.poll(() => ids.length).toBe(1);
     const gauge = page.locator('#limits-btn'), dialog = page.getByRole('dialog', { name: 'Plan limits' });
-    await openPalette(page); await page.keyboard.type('plan limits'); await page.keyboard.press('Enter');
-    await expect(dialog).toContainText('termdeck hooks install --agent claude --limits');   // nothing read yet: how to turn it on
-    await page.keyboard.press('Escape'); await expect(dialog).toHaveCount(0);
-    // The server is shared by all tests: this reading is over after a few seconds, so no later test sees it.
-    const resetsAt = Math.ceil(Date.now() / 1000) + 8;
-    const res = await page.request.post('/api/agent-events', { data: { id: ids[0], type: 'limits', agent: 'claude', account: '~/.claude', seq: 1, windows: [{ minutes: 300, used: 62.4, resetsAt }] } });
+    // All tests share the server: near its reset this reading raises no alert, and it is over in two minutes.
+    const res = await page.request.post('/api/agent-events', { data: { id: ids[0], type: 'limits', agent: 'claude', account: '~/.claude', seq: 1, windows: [{ minutes: 300, used: 62.4, resetsAt: Math.ceil(Date.now() / 1000) + 120 }] } });
     expect(res.status()).toBe(204);
     await expect(gauge).toHaveText('62%');
+    expect(await page.evaluate('!![...sessions.values()][0].tabs[0].agent')).toBe(false);   // a reading does not make a shell an agent
+    await page.reload(); await expect(gauge).toHaveText('62%');                             // the server kept it
     await gauge.click();
     await expect(dialog.getByRole('meter', { name: '5-hour limit, Claude Code' })).toHaveAttribute('aria-valuenow', '62');
     await expect(dialog).toContainText('~/.claude');
-    await expect(page.locator('.led.agent-work, .led.agent-wait')).toHaveCount(0);           // a reading does not make a shell an agent
-    await page.reload(); await expect(gauge).toHaveText('62%');                             // the server kept it
-    await page.waitForTimeout(Math.max(0, resetsAt * 1000 - Date.now()) + 200);
-    await page.evaluate('drawLimits()');                                                    // the minute tick
-    await expect(gauge).toBeHidden();
-    await openPalette(page); await page.keyboard.type('plan limits'); await page.keyboard.press('Enter');
-    await expect(dialog).toContainText('Reset, no reading since'); await expect(dialog).not.toContainText('62%');
   });
 
   test('agent queue: two requests at once show "1 of 2" and are answered one by one (#286)', async ({ page }) => {

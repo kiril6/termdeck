@@ -37,6 +37,9 @@ async function wrapper() {
     const want = await sh(cmd, {});
     for (const [at, env] of Object.entries(where)) assert.deepStrictEqual(await sh(wrapLine(cmd), env), want, `${what}, ${at}`);
   }
+  const hung = net.createServer((s) => { s.on('error', () => {}); }).listen(0, '127.0.0.1'); await new Promise((ok) => hung.on('listening', ok));
+  const t0 = Date.now(); await sh(wrapLine('cat'), { ...inside, TD_URL: `http://127.0.0.1:${hung.address().port}` });
+  assert.ok(Date.now() - t0 < 3000, 'a server that never answers does not hold up the status line'); hung.close();
   const big = JSON.stringify({ x: 'é'.repeat(300000) });   // more than a pipe holds, with characters cut across chunks
   assert.strictEqual((await sh(wrapLine('cat'), inside, big)).out, big);
   for (const env of Object.values(where)) assert.deepStrictEqual(await sh(wrapLine(NO_LINE), env), { code: 0, out: '', err: '' }, 'no status line of your own: nothing is shown');

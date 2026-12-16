@@ -21,5 +21,5 @@ process.stdin.on('end', () => {
   // Limits belong to the login, and each config folder holds one. The folder is enough to tell them apart: no name or e-mail.
   const dir = path.resolve(CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude')), home = os.homedir() + path.sep;
   // seq: grows with every answer from the API. Claude Code also re-runs the status line without one, with old numbers.
-  postEvent({ id: TD_ID, type: 'limits', agent: 'claude', account: dir.startsWith(home) ? '~/' + dir.slice(home.length) : dir, seq: j.cost?.total_api_duration_ms, windows }, 500, () => {});
+  postEvent({ id: TD_ID, type: 'limits', agent: 'claude', account: dir.startsWith(home) ? '~/' + dir.slice(home.length) : dir, seq: j.cost?.total_api_duration_ms, windows }, 150, () => {});   // short: Claude Code shows your line only once this ends. A lost reading comes again
 });
