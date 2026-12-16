@@ -353,6 +353,16 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   **Review closely:** changed files that run code, carry secrets or pin what gets installed — lockfiles, package/dependency
   manifests, CI config, git hooks, `.env*` / keys / `.npmrc`, Dockerfile / Makefile — are listed in a block above the
   file summary. Path patterns only (no content scan, no blocking): a hint of where to look, not a verdict.
+  **Review comments (#354):** select one or more lines of a file in the diff and click the floating *Comment…* button
+  (Enter saves, Shift+Enter starts a new line). Each comment shows under its last line and in a list above the diff, in
+  diff order, with *Edit* and *Remove*; its location jumps to the line. **Send N comments to agent…** types all of them
+  as **one** message through the *Send to agent* picker below, with the same safety: numbered, each with
+  `path:from-to`, the lines in a `diff` fence and `Comment: …`. The message says the quoted lines are data and the
+  comments are the reviewer's. Sent comments stay, marked *sent*, and are not sent again unless you edit them (the text
+  is only typed, so it can still be lost before Enter); *Remove sent* clears them. A comment whose lines changed or
+  moved since is marked *outdated* and keeps the lines it was about: it is never re-anchored by guess, and if you send
+  it the message says so. Kept per worktree in this browser (`td.reviewcomments.v1`) until removed, or until *Finish
+  agent task* removes the worktree. Lines of untracked files aren't in the diff, so they can't be commented on.
 - 🖥️ **Send to agent (#27)** — turn a selection into a prompt for another terminal, no copy-paste. **Three
   sources, one target picker:** a selection in the **file viewer** (a floating *Send to agent…* button appears
   next to it), a selection in the **Review agent changes** diff, or **any terminal's output** (right-click →
@@ -637,6 +647,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   back to where it was — unless the action that closed it focused something itself (a new terminal keeps focus). Their
   close buttons are real buttons; saved-layout rows take Enter / Space. In confirm and prompt dialogs, Enter on a focused
   button does that button (Enter on *Cancel* cancels); elsewhere in the dialog Enter still confirms.
+  Escape closes only that dialog, not the review or overview it was opened from.
   **Keyboard move / resize** — palette → *Move or resize window* puts the focused window in a mode (dashed outline,
   a toast lists the keys): arrows move it, Shift+arrows move its right / bottom edge, 10 px a step (1 px with Alt/⌥);
   Enter keeps it, Esc puts it back, a click elsewhere keeps it. Same bounds as dragging; a glued partner moves along
@@ -798,7 +809,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
 - 🖥️ **Export / import settings** — palette → *Export settings…* downloads `termdeck-settings.json`
   (`{termdeck:"settings", version:1, settings:{…}}`) with this browser's theme, terminal font, scrollback, snippets, SSH
   hosts, AI CLI presets, pets and the tree / overview toggles — not the window layout (*Save layout as…*) and nothing
-  per-tab (lock, caches, usage, the tour, the notification offer). *Import settings…* takes only those known keys with string values, asks first
+  per-tab (lock, caches, usage, the tour, the notification offer, review comments). *Import settings…* takes only those known keys with string values, asks first
   (it warns that snippets and AI presets run commands), writes them over the same keys here, and reloads; terminals
   reconnect. A file from a newer format, invalid JSON or a non-settings file is refused with a toast.
   Saved snippets, SSH hosts and AI CLI presets load only entries with the text fields they need (a name and a

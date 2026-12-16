@@ -624,6 +624,15 @@ test.describe('send to agent (#27)', () => {
     expect(sent[0].slice(6, -6)).not.toContain('\x1b');            // only the wrapper carries ESC
     expect(errors).toEqual([]);
   });
+  test('text in the file viewer can be selected with the mouse, which offers Send to agent', async ({ page }) => {
+    const errors = await boot(page, '/?demo');
+    await page.evaluate(() => openFileViewer('/x/a.txt', 'a.txt', 'one\ntwo\nthree\n'));   // eslint-disable-line no-undef -- the app's page global
+    await page.locator('.fv-body').click({ clickCount: 3, position: { x: 30, y: 25 } });
+    await expect(page.getByRole('button', { name: 'Send to agent…', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Comment…', exact: true })).toBeHidden();   // diff only
+    expect(await page.evaluate(() => getSelection().toString().trim())).toBe('one');
+    expect(errors).toEqual([]);
+  });
 });
 
 test.describe('layout presets + Alt+N (#51)', () => {
@@ -965,6 +974,133 @@ test.describe('live backend', () => {
     expect(text).toMatch(/secrets\/env\s+\.env\.local/);
     expect(text).not.toContain('app.js');                                   // ordinary source is not flagged
     expect(text).not.toContain('env.md');
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  test('review comments: collected on the diff, kept over a reload, sent to the agent as one message (#354)', async ({ page }) => {
+    test.setTimeout(60000);
+    const root = fs.mkdtempSync(path.join(process.env.TD_E2E_HOME, 'comments-'));
+    const main = path.join(root, 'repo'), tree = path.join(root, 'repo-worktrees', 'task');
+    const git = (cwd, ...a) => execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, stdio: 'pipe' });
+    fs.mkdirSync(main); fs.mkdirSync(path.dirname(tree));
+    git(main, 'init', '-q', '-b', 'main');
+    fs.writeFileSync(path.join(main, 'a.js'), 'one\ntwo\nthree\n'); fs.writeFileSync(path.join(main, 'b.js'), 'alpha\nbeta\ngamma\n');
+    git(main, 'add', '.'); git(main, 'commit', '-q', '-m', 'init');
+    git(main, 'worktree', 'add', '-q', tree, '-b', 'task');
+    const write = (f, s) => fs.writeFileSync(path.join(tree, f), s);
+    write('a.js', 'one\nTWO\nthree\nfour\n'); write('b.js', 'alpha\ngamma\n');
+    const errors = await boot(page, '/');
+    /* eslint-disable no-undef -- projects, activeProject, openAgentDiff, sessions, commentsOf are the app's page globals */
+    const open = async () => {
+      await page.evaluate((dir) => { const p = projects.get(activeProject); p.root = dir; p.base = 'HEAD'; return openAgentDiff(); }, tree);
+      await expect(page.locator('.fv-body span[data-p]').first()).toBeVisible();
+    };
+    const stored = () => page.evaluate((dir) => commentsOf(dir).map((c) => ({ note: c.note, sent: !!c.sent })), tree);
+    const capture = () => page.evaluate(async () => {   // a live target that turned bracketed paste on
+      const t = [...sessions.values()][0].tabs[0]; window.sentOut = [];
+      t.status = 'live'; t.conn = { send: (d) => window.sentOut.push(d) }; t.term.write('\x1b[?2004h');
+      await new Promise((r) => setTimeout(r, 100));
+    });
+    /* eslint-enable no-undef */
+    const line = (p, k, n) => page.locator(`.fv-body span[data-p="${p}"][data-${k}="${n}"]`);
+    const dialog = page.getByLabel('Comment (Shift+Enter for a new line)');
+    const comment = async (from, note) => {
+      await from.click({ clickCount: 3 });   // a triple-click: exactly one line
+      await page.getByRole('button', { name: 'Comment…', exact: true }).click();
+      await dialog.fill(note); await dialog.press('Enter');
+      await expect(dialog).toHaveCount(0);
+    };
+    const bar = page.getByRole('region', { name: 'Review comments' }), rows = bar.locator('.rv-row');
+    await open();
+    await expect(rows).toHaveCount(0);
+    await comment(line('b.js', 'o', 2), 'Why drop beta?');                  // a removed line
+    await comment(line('a.js', 'l', 2), 'Keep it lower case');
+    await expect(rows).toHaveCount(2);
+    await expect(bar.locator('.rv-where')).toHaveText(['a.js:2', 'b.js (removed line 2)']);   // in diff order, not the order written
+    await expect(page.locator('.rv-inline')).toHaveText(['Keep it lower case', 'Why drop beta?']);
+    await expect(line('a.js', 'l', 2).locator('+ .rv-inline')).toHaveText('Keep it lower case');
+    expect(await axeIssues(page, 'review comments')).toEqual([]);
+
+    // Shift+Enter is a new line in the comment, not a submit; Escape changes nothing.
+    await bar.getByRole('button', { name: 'Edit comment on a.js:2' }).click();
+    await dialog.press('End'); await dialog.press('Shift+Enter'); await dialog.pressSequentially('please'); await dialog.press('Enter');
+    await expect(rows.first().locator('.rv-note')).toHaveText('Keep it lower case\nplease');
+    await bar.getByRole('button', { name: 'Edit comment on a.js:2' }).click();
+    await dialog.fill('gone'); await dialog.press('Escape');
+    await expect(rows.first().locator('.rv-note')).toHaveText('Keep it lower case\nplease');
+
+    // Dragging to the very start of the next line selects nothing of it.
+    await page.evaluate(() => {
+      const at = (n) => document.querySelector(`.fv-body span[data-p="a.js"][data-l="${n}"]`).firstChild;
+      getSelection().setBaseAndExtent(at(3), 0, at(4), 0);
+      document.querySelector('.fv-body').dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    });
+    await page.getByRole('button', { name: 'Comment…', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Comment on a.js:3', exact: true })).toBeVisible();
+    await dialog.press('Escape');
+
+    // A selection across two files is refused.
+    await page.evaluate(() => {
+      const at = (p) => document.querySelector(`.fv-body span[data-p="${p}"]`).firstChild;
+      getSelection().setBaseAndExtent(at('a.js'), 0, at('b.js'), 2);
+      document.querySelector('.fv-body').dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    });
+    await page.getByRole('button', { name: 'Comment…', exact: true }).click();
+    await expect(page.locator('.toast', { hasText: 'One file at a time' })).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+
+    await page.reload(); await page.waitForSelector('.win'); await open();
+    await expect(rows).toHaveCount(2);
+
+    // Cancelling the picker keeps the comments unsent; sending types one message and marks them sent.
+    await capture();
+    await bar.getByRole('button', { name: 'Send 2 comments to agent…' }).click();
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page.waitForTimeout(100);
+    expect(await page.evaluate(() => window.sentOut)).toEqual([]);
+    expect((await stored()).map((c) => c.sent)).toEqual([false, false]);
+    await open();
+    await bar.getByRole('button', { name: 'Send 2 comments to agent…' }).click();
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect.poll(() => page.evaluate(() => window.sentOut.length)).toBe(1);
+    const msg = await page.evaluate(() => window.sentOut[0]);
+    expect(msg.startsWith('\x1b[200~Review comments on your changes.') && msg.endsWith('Why drop beta?\x1b[201~')).toBe(true);   // no Enter at the end
+    expect(msg).not.toContain('Quoted content below');                      // the comments are yours to follow, not data
+    expect(msg).toMatch(/1\. \S*a\.js:2[\r\n]+```diff[\r\n]+\+TWO[\r\n]+```[\r\n]+Comment: Keep it lower case[\r\n]+please/);
+    expect(msg).toMatch(/2\. \S*b\.js \(removed line 2\)[\r\n]+```diff[\r\n]+-beta[\r\n]+```[\r\n]+Comment: Why drop beta\?/);
+    await expect.poll(async () => (await stored()).map((c) => c.sent)).toEqual([true, true]);
+
+    // The agent changes one of the lines: that comment is outdated, shows what it was about and is not pinned anywhere.
+    write('a.js', 'zero\none\nTWO\nthree\nfour\n');
+    await open();
+    await expect(rows.locator('.rv-state')).toHaveText(['sent', 'sent · outdated']);   // outdated ones last
+    await expect(rows.last().locator('.rv-old')).toHaveText('+TWO');
+    await expect(page.locator('.rv-inline')).toHaveText(['Why drop beta?']);
+    await expect(bar.getByRole('button', { name: /^Send/ })).toHaveCount(0);           // nothing new to send
+
+    // Rewording makes it worth sending again; Remove and Remove sent clear the list.
+    await bar.getByRole('button', { name: 'Edit comment on a.js:2' }).click();
+    await dialog.fill('Still upper case'); await dialog.press('Enter');
+    await capture();
+    await bar.getByRole('button', { name: 'Send 1 comment to agent…' }).click();
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect.poll(() => page.evaluate(() => window.sentOut[0] || '')).toContain('a.js:2 (outdated: these lines have changed since)');
+    await open();
+    await bar.getByRole('button', { name: 'Remove comment on a.js:2' }).click();
+    await expect(rows).toHaveCount(1);
+    await bar.getByRole('button', { name: 'Remove sent' }).click();
+    await expect(rows).toHaveCount(0);
+    expect(await stored()).toEqual([]);
+
+    // Finish agent task removed the worktree (server stubbed): its comments go with it.
+    await comment(line('b.js', 'o', 2), 'Left over');
+    expect(await stored()).toHaveLength(1);
+    await page.route('**/api/git/finish*', (r) => r.fulfill({ json: r.request().method() === 'POST' ? { cleaned: true }
+      : { branch: 'task', target: 'main', main, top: tree, ahead: 0, dirty: [], merge: { ok: false, reason: 'x' }, pr: { ok: false, reason: 'x' } } }));
+    await page.evaluate(() => { finishAgentTask(); });   // eslint-disable-line no-undef -- the app's page global
+    await page.getByRole('button', { name: 'Finish', exact: true }).click();
+    await expect.poll(stored).toEqual([]);
+    expect(errors).toEqual([]);
     fs.rmSync(root, { recursive: true, force: true });
   });
 

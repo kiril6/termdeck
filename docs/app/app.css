@@ -406,7 +406,7 @@ html.is-mac .sc-about b.kbd-inline{letter-spacing:.22em;}
 .fv-path{padding:8px 20px;font-size:10.5px;color:var(--muted);font-family:var(--mono);
   border-bottom:1px solid var(--line);word-break:break-all;}
 .fv-body{margin:0;padding:16px 20px;font-family:var(--mono);font-size:12px;line-height:1.5;
-  color:var(--text);white-space:pre;overflow:auto;max-height:70vh;tab-size:4;}
+  color:var(--text);white-space:pre;overflow:auto;max-height:70vh;tab-size:4;user-select:text;}   /* body turns selection off; Send to agent and Comment need it here */
 .fv-hl{display:block;background:color-mix(in srgb,var(--accent) 22%,transparent);}
 .fv-body.msg{white-space:pre-wrap;color:var(--muted);}
 .fv-body.media{white-space:normal;display:flex;justify-content:center;align-items:flex-start;padding:12px;}
@@ -431,6 +431,19 @@ html.is-mac .sc-about b.kbd-inline{letter-spacing:.22em;}
 .lay-del svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;}
 .fv-send{position:fixed;z-index:9997;display:none;font:inherit;font-size:12px;padding:5px 11px;border-radius:6px;border:1px solid var(--accent);background:var(--panel);color:var(--accent-text);cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.4);}
 .fv-send:hover{filter:brightness(1.2);}
+/* Review comments (#354): the list above the diff, and each comment under its last line */
+.rv-bar{white-space:normal;font:12px/1.5 system-ui,-apple-system,sans-serif;max-width:860px;}
+.rv-bar:not(:empty){margin:6px 0 14px;border:1px solid var(--line);border-radius:8px;}
+.rv-head,.rv-row{display:flex;align-items:flex-start;gap:8px;padding:8px 12px;}
+.rv-head{align-items:center;flex-wrap:wrap;} .rv-head b{margin-right:auto;}
+.rv-row{border-top:1px solid var(--line);}
+.rv-text{flex:1;min-width:0;overflow-wrap:anywhere;}
+.rv-where{font:11.5px var(--mono);color:var(--accent-text);background:none;border:0;padding:0;text-align:left;}
+button.rv-where{cursor:pointer;} button.rv-where:hover{text-decoration:underline;}
+.rv-state{margin-left:8px;color:var(--muted);}
+.rv-note{white-space:pre-wrap;}
+.rv-old{white-space:pre-wrap;font:11.5px/1.5 var(--mono);color:var(--muted);max-height:6em;overflow:auto;}
+.rv-inline{display:block;width:fit-content;max-width:80ch;margin:4px 0 8px 2ch;padding:5px 10px;border:1px solid var(--line);border-radius:6px;background:var(--btn-bg);white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 system-ui,-apple-system,sans-serif;}
 .fv-body .d-add{color:#46d17f;} .fv-body .d-del{color:#e0655f;}
 .fv-body .d-hunk{color:var(--accent-text);} .fv-body .d-meta{color:var(--muted);}
 .fv-body .d-file{color:var(--text);font-weight:600;}

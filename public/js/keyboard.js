@@ -69,6 +69,8 @@ document.addEventListener("keydown",(e)=>{
     return;
   }
   if(e.key==="Escape"){
+    const top=[...modalOpen].filter(shown).pop();
+    if(top&&!top.id) return;   // a prompt or confirm (no id, built on demand) closes itself; what it was opened from stays
     if(fileOverlay.classList.contains("open")){closeFileViewer();return;}
     if(findBar&&findBar.classList.contains("open")){closeFind();return;}
     if(themePop.classList.contains("open")){themePop.classList.remove("open");return;}

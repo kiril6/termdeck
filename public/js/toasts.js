@@ -176,7 +176,7 @@ function confirmModal(msg, okLabel="Confirm", danger=false){
   });
 }
 // Small in-app text-input modal. fields:[{key,label,placeholder,value,suggest}] → resolves values obj, or null on cancel.
-// suggest: strings offered as a dropdown under a text field (still free to type). check(values): async, returns an error
+// type "textarea": Enter still submits, Shift+Enter starts a new line. suggest: strings offered as a dropdown under a text field (still free to type). check(values): async, returns an error
 // message to show in the dialog (which stays open with what was typed) or nothing to close and resolve.
 function inputModal(title, fields, okLabel="Save", check=null){
   return new Promise((resolve)=>{
@@ -188,12 +188,12 @@ function inputModal(title, fields, okLabel="Save", check=null){
     fields.forEach((f)=>{
       if(f.type==="note"){const n=el("div"); n.textContent=f.label; n.style.cssText="color:var(--muted);font-size:12px;margin:8px 0 2px;white-space:pre-wrap"; card.append(n); return;}
       const lab=el("label"); lab.textContent=f.label; lab.style.cssText="display:block;color:var(--muted);font-size:12px;margin:10px 0 4px";
-      const inp=f.type==="select"?el("select"):el("input");
+      const inp=el(f.type==="select"||f.type==="textarea"?f.type:"input");
       if(f.type==="select"){(f.options||[]).forEach((o)=>{const op=el("option");op.value=o.value;op.textContent=o.label;inp.append(op);}); if(f.value) inp.value=f.value;}
-      else{inp.type="text"; inp.spellcheck=false; inp.placeholder=f.placeholder||""; inp.value=f.value||"";
+      else{if(f.type==="textarea") inp.rows=4; else inp.type="text"; inp.spellcheck=false; inp.placeholder=f.placeholder||""; inp.value=f.value||"";
         if(f.suggest?.length){const dl=el("datalist"); dl.id=newId("dl"); f.suggest.forEach((v)=>{const op=el("option");op.value=v;dl.append(op);}); inp.setAttribute("list",dl.id); card.append(dl);}}
       inp.style.cssText="width:100%;background:var(--bg);border:1px solid var(--line);border-radius:6px;color:var(--text);font:13px ui-monospace,monospace;padding:8px 10px;outline:none";
-      inputs[f.key]=inp; card.append(lab,inp);
+      lab.htmlFor=inp.id=newId("in"); inputs[f.key]=inp; card.append(lab,inp);
     });
     const row=el("div"); row.style.cssText="display:flex;gap:10px;justify-content:flex-end;margin-top:18px";
     const cancel=el("button","cm-btn cm-cancel"); cancel.textContent="Cancel";
@@ -212,7 +212,7 @@ function inputModal(title, fields, okLabel="Save", check=null){
       }
       close(out);
     };
-    const onKey=(e)=>{if(e.key==="Escape")close(null);if(e.key==="Enter"&&!(e.target.tagName==="BUTTON"&&card.contains(e.target)))submit();};   // Enter on a focused button = that button
+    const onKey=(e)=>{if(e.key==="Escape")close(null);if(e.key==="Enter"&&!e.isComposing&&!(e.target.tagName==="BUTTON"&&card.contains(e.target))&&!(e.shiftKey&&e.target.tagName==="TEXTAREA"))submit();};   // Enter on a focused button = that button
     cancel.addEventListener("click",()=>close(null));
     ok.addEventListener("click",submit);
     o.addEventListener("mousedown",(e)=>{if(e.target===o)close(null);});

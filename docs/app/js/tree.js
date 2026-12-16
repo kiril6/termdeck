@@ -133,7 +133,8 @@ fileOverlay.addEventListener("mouseup",()=>setTimeout(positionSendBtn,0));
 fileOverlay.addEventListener("keyup",(e)=>{if(e.shiftKey||e.key==="a")setTimeout(positionSendBtn,0);});
 fileOverlay.addEventListener("mousedown",hideSendBtn);
 fileOverlay.addEventListener("scroll",hideSendBtn,true);
-sendBtn.addEventListener("mousedown",(e)=>e.preventDefault());   // keep the selection while clicking
+[sendBtn,commentBtn].forEach((b)=>b.addEventListener("mousedown",(e)=>e.preventDefault()));   // keep the selection while clicking
+commentBtn.addEventListener("click",()=>commentSelection());
 sendBtn.addEventListener("click",()=>{
   const vs=sendSel; if(!vs)return;
   sendToAgent({text:vs.text,build:vs.build,prefProject:fvProject});
