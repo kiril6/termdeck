@@ -516,7 +516,8 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   *How:* Claude Code gives these numbers only to its status line command, so `scripts/td-limits.js` is put in front of yours and passes the
   input on unchanged; details and limits in [agent hooks](docs/agent-hooks.md#plan-limits). A reading is its own event: it never changes an
   agent's state and never releases a waiting approval. `scripts/limits.test.js` pins both.
-  **Not checked yet** against `/usage` with a signed-in account: the fields come from Claude Code's documentation.
+  Checked against `/usage` on a signed-in account (Claude Code 2.1.348): same reset times, same 5-hour %; the weekly % was one point lower,
+  as Claude Code itself gives it to the status line.
 - 🖥️🔌 **Opt-in allow-rules + hard deny-list (#44, phase 2)** — **off by default, none shipped.** A hook-backed
   approval row for a shell command also offers **Always allow…**: a confirm dialog names the scope (the **git
   repo / worktree** containing the agent's working directory, so a `cd` into a subfolder still matches) and

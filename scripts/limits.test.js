@@ -16,7 +16,8 @@ const free = () => new Promise((ok) => { const s = net.createServer().listen(0, 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (fn, ms = 5000) => { for (let t = 0; t < ms; t += 50) { const v = fn(); if (v) return v; await sleep(50); } return null; };
 const soon = Math.floor(Date.now() / 1000) + 3600;
-// What Claude Code documents for its status line. Shape from the docs, not captured from a session.
+// What Claude Code documents for its status line. CAPTURED has the shape of a real reading (2.1.348), numbers changed: whole numbers, no spend_limit.
+const CAPTURED = { five_hour: { used_percentage: 12, resets_at: 1800000000 }, seven_day: { used_percentage: 34, resets_at: 1800100000 } };
 const INPUT = JSON.stringify({ session_id: 's', cwd: '/secret/dir', model: { display_name: 'Opus' }, cost: { total_cost_usd: 1.5, total_api_duration_ms: 2300 },
   rate_limits: { five_hour: { used_percentage: 23.5, resets_at: soon }, seven_day: { used_percentage: 41.2, resets_at: soon + 86400 }, spend_limit: { used_percentage: 3 } } }) + '\n';
 const sh = (command, env, input = INPUT) => new Promise((ok) => {
@@ -48,6 +49,8 @@ async function wrapper() {
   const sent = { id: 'w1-t1', type: 'limits', agent: 'claude', account: '~/.claude', seq: 2300, windows: [{ minutes: 300, used: 23.5, resetsAt: soon }, { minutes: 10080, used: 41.2, resetsAt: soon + 86400 }] };
   for (const g of got) assert.deepStrictEqual(g.body, sent);
   got.length = 0;
+  await sh(wrapLine('cat'), inside, JSON.stringify({ cost: { total_api_duration_ms: 1700 }, rate_limits: CAPTURED }));
+  assert.deepStrictEqual(got.pop().body, { ...sent, seq: 1700, windows: [{ minutes: 300, used: 12, resetsAt: 1800000000 }, { minutes: 10080, used: 34, resetsAt: 1800100000 }] });
   await sh(wrapLine('cat'), { ...inside, CLAUDE_CONFIG_DIR: path.join(home, '.claude-work') }); assert.strictEqual(got.pop().body.account, '~/.claude-work');
   for (const bad of ['', 'not json', 'null', '{}', '{"rate_limits":null}', '{"rate_limits":{"five_hour":{"used_percentage":"5","resets_at":1}}}']) assert.strictEqual((await sh(wrapLine('cat'), inside, bad)).out, bad);
   assert.deepStrictEqual(got, [], 'no reading, nothing sent');
