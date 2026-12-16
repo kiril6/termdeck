@@ -75,7 +75,7 @@ termdeck uses tmux under the hood when it's installed, so you keep tmux's durabi
 
 **Your own scripts** can use the same queue: `termdeck ask "Deploy?"` waits for Approve / Deny, `termdeck notify "Tests failed"` alerts you, and `termdeck status --label PROJ-123` labels the window ([how](docs/agent-hooks.md#events-from-your-own-scripts)).
 
-**4. Review.** *Review agent changes…* shows a read-only diff of everything the agent changed since its branch was cut — committed and uncommitted work in one view. *Run check…* runs your test command in the worktree and shows pass or fail next to the diff (the last result is still there when you reopen it, and is marked out of date once the agent changes more), and files that run code or carry secrets (lockfiles, CI config, `.env`) are flagged for a closer look.
+**4. Review.** *Review agent changes…* shows a read-only diff of everything the agent changed since its branch was cut — committed and uncommitted work in one view. *Run check…* runs your test command in the worktree and shows pass or fail next to the diff (the last result is still there when you reopen it, and is marked out of date once the agent changes more), and files that run code or carry secrets (lockfiles, CI config, `.env`) are flagged for a closer look. Select lines to comment on them, then *Send N comments to agent…* types them all into the agent's terminal as one message, each with its file and lines; nothing runs until you press Enter.
 
 ![Read-only diff of an agent's worktree: a passing check above the files added and modified, then the unified diff](https://raw.githubusercontent.com/kiril6/termdeck/master/docs/screenshots/review-changes.png)
 
