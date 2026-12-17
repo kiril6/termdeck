@@ -369,7 +369,7 @@ html.td-shield .agent-q,.agent-row.shielded .agent-q{display:none;}   /* hidden 
 .ov-out{margin:0;padding:8px 10px;height:170px;overflow:hidden;font:11px/1.35 ui-monospace,Menlo,Consolas,monospace;color:var(--text);white-space:pre;opacity:.9;}
 .ov-empty{color:var(--muted);text-align:center;padding:48px;font-size:13px;}
 @media (prefers-reduced-motion:reduce){.ov-tile,.ov-x,.ov-go{transition:none;}.ov-tile:hover{transform:none;}}
-@media (max-width:700px){.ov-overlay{padding:0;}.ov-sheet{border-radius:0;border:0;}.ov-foot{display:none;}}
+@media (max-width:700px){.ov-overlay{padding:0;}.ov-head{flex-wrap:wrap;}.ov-sheet{border-radius:0;border:0;}.ov-foot{display:none;}}
 
 /* ── keyboard shortcuts overlay ── */
 .sc-overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:9992;
@@ -1017,3 +1017,23 @@ html.td-shield-titles :is(.wt-name,.cname,.badge.label,.ov-label,.badge.cwd,.bad
 .lim-note{color:var(--muted);font-size:12px;}
 .lim-foot{margin-top:12px;}
 .lim-cmd{display:block;margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font:12px var(--mono);overflow-wrap:anywhere;user-select:text;}
+
+/* Search all output (#228). The scrim, small text and group titles are those of Plan limits and the Live overview. */
+.os-card{display:flex;flex-direction:column;gap:10px;width:100%;max-width:900px;height:80vh;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;color:var(--text);font:13px/1.5 system-ui,sans-serif;box-shadow:0 18px 50px rgba(0,0,0,.5);}
+.os-head,.os-bar{display:flex;align-items:center;gap:8px;}
+.os-input{flex:1;min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--text);font:13px var(--mono);}
+.os-list,.os-around,.os-around .os-tab{flex:1;min-height:0;}
+.os-list{overflow-y:auto;}
+.os-around:not([hidden]),.os-around .os-tab{display:flex;flex-direction:column;gap:10px;}
+.os-list .os-tab{margin:0 2px 14px;}
+.os-name{margin-bottom:4px;font-weight:600;}
+.os-bar .ov-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.os-hit{display:block;width:100%;padding:5px 8px;border:0;border-left:2px solid var(--line);background:none;color:var(--text);font:12px/1.45 var(--mono);text-align:left;cursor:pointer;}
+.os-hit:hover,.os-hit:focus-visible{background:color-mix(in srgb,var(--text) 8%,transparent);border-left-color:var(--accent);}
+.os-hit:focus-visible{outline-offset:-2px;}   /* the scrolling list would cut the ring off */
+.os-line,.os-next{display:block;overflow:hidden;text-overflow:ellipsis;white-space:pre;}
+.os-next{color:var(--muted);}
+.os-pre{flex:1;min-height:0;margin:0;overflow:auto;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font:12px/1.45 var(--mono);user-select:text;}
+.os-card mark{background:var(--accent);color:var(--on-accent,#08120f);border-radius:2px;}
+.os-tab.shielded :is(.os-hit,.os-pre,.lim-note){visibility:hidden;}
+@media (max-width:700px){.os-head{flex-wrap:wrap;}.os-input{flex-basis:100%;order:-1;}.os-head .lay-del{margin-left:auto;}}

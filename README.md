@@ -127,6 +127,7 @@ See also [Known limits](#known-limits). Found a vulnerability? Report it private
 - **Terminal font and size** (palette → *Terminal font…*), applied live to every terminal; use any installed font, including a Nerd Font for starship / powerlevel10k glyphs.
 - **Layouts:** click *Tile* to auto-tile, or its **▾** for a fixed grid (1×1, 2×1, 1×2, 2×2, 3×2), *Restore minimized* and Fullscreen (also in the palette's *Layout* tab) — extra windows are minimized, not closed. `⌥1`–`9` jumps to the Nth window.
 - **Live overview:** the toolbar *Sessions* button → *Grid* (or palette → *Live overview*) shows a read-only tile per session across all projects with its latest output and state, most urgent first (needs approval, waiting, working, idle); an *All | Active* filter hides idle sessions; click a tile to jump to it.
+- **Search all output** (palette, or *Search output* in the Live overview): find text in the history of every open terminal, across all projects, and jump to the line.
 - **Projects** group windows; each remembers its folder. A **file tree** (`⌘B`, drag its edge to resize) with a *Find files…* box (`/`) that searches names across the whole project root, and a built-in file viewer (text, Markdown, CSV tables, images, PDF, audio and video); its ⋯ menu has **Follow focused terminal**, which reveals the focused window's live folder in the tree.
 - **Live working directory, git branch (with a `*` for uncommitted changes), last command and dev-server port** in every window's footer (a globe icon opens the port when running locally; right-click for Copy URL / Stop server), clickable links (plain URLs and OSC 8 hyperlinks, which open in a new tab) and `file:line` paths, search the terminal's history, GPU-accelerated rendering. The folder needs no setup; an [optional shell snippet](docs/shell-integration.md) makes it update at once.
 - **Version, What's new and update check:** the version shows in the footer and Help; Help → *What's new* lists the changelog offline, a one-time toast appears after an upgrade, and *Check for updates* asks npm only when you click.
@@ -308,7 +309,7 @@ On Windows/Linux, `⌘` = `Ctrl` and `⌥` = `Alt`. Press `?` in the app for the
 | Find in terminal | `⌘F` |
 | Font size up / down / reset | `⌘+` / `⌘-` / `⌘0` |
 
-`⌘F` searches the focused terminal; with no terminal focused it filters sessions.
+`⌘F` searches the focused terminal; with no terminal focused it filters sessions. To search every terminal at once: palette → *Search all output…*.
 
 </details>
 

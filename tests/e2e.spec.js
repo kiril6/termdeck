@@ -689,6 +689,64 @@ async function axeIssues(page, where) {
   return violations.map((v) => `${where}: ${v.id} — ${v.nodes.slice(0, 5).map((n) => `${n.target.join(' ')} (${(n.failureSummary || '').split('\n')[1]?.trim() || ''})`).join(', ')}`);
 }
 
+test.describe('search all output (#228)', () => {
+  const dialogOf = (page) => page.getByRole('dialog', { name: 'Search all output' });
+  const print = (page, i, text) => page.evaluate(([n, t]) => new Promise((ok) => window.eval('activeTab([...sessions.values()][' + n + '])').term.write(t, ok)), [i, '\r\n' + text]);   // below the demo prompt
+  const lines = (n, f) => Array.from({ length: n }, (_, i) => f(i) + '\r\n').join('');
+
+  test('finds lines in a hidden project and a minimized window, and lands on them', async ({ page }) => {
+    await boot(page, '/?demo');
+    await page.evaluate('createSession({}); minimize([...sessions.values()][1]); switchProject(addProject()||projectOrder[1]); createSession({})');
+    await expect.poll(() => page.evaluate('sessions.size')).toBeGreaterThanOrEqual(3);
+    // Wide characters before the match, and a line that wraps: the selection must still be exactly the match.
+    await print(page, 0, lines(80, (i) => 'old ' + i) + '日本 👍 ' + 'x'.repeat(150) + ' needle-one!\r\n' + lines(300, (i) => 'new ' + i));
+    await print(page, 1, lines(200, (i) => 'a' + i) + 'needle-two\r\n' + lines(200, (i) => 'b' + i));
+    const dialog = dialogOf(page);
+    for (const [word, n] of [['needle-one', 0], ['needle-two', 1]]) {
+      await page.evaluate('switchProject(projectOrder[1]); minimize([...sessions.values()][1]); openOutputSearch()');
+      await dialog.getByRole('textbox').fill(word);
+      await expect(dialog.locator('.os-hit')).toHaveCount(1);
+      await dialog.locator('.os-hit').click(); await expect(dialog).toHaveCount(0);
+      await expect.poll(() => page.evaluate('activeTab([...sessions.values()][' + n + ']).term.getSelection().replace(/\\n/g,"")')).toBe(word);
+      expect(await page.evaluate(`(()=>{const s=[...sessions.values()][${n}],t=activeTab(s).term,y=t.getSelectionPosition().start.y,top=t.buffer.active.viewportY; return s.project===activeProject&&!s.minimized&&focusedId===s.id&&y>=top&&y<top+t.rows;})()`)).toBe(true);
+    }
+  });
+
+  test('match case, regex, and a pattern that never ends', async ({ page, browserName }) => {
+    await boot(page, '/?demo');
+    await print(page, 0, 'Error 42\r\nerror 7\r\na.b literal\r\naxb other\r\n' + 'a'.repeat(60) + '\r\n<img src=x onerror="window.pwned=1">\r\n' + lines(30, (i) => 'many ' + i));
+    await page.evaluate('openOutputSearch()');
+    const dialog = dialogOf(page), input = dialog.getByRole('textbox'), note = dialog.getByRole('status'), hits = dialog.locator('.os-hit .os-line');
+    const caseBtn = dialog.getByRole('button', { name: 'Match case' }), regexBtn = dialog.getByRole('button', { name: 'Regex' });
+    await input.fill('error '); await expect(hits).toHaveText(['error 7', 'Error 42']);
+    await caseBtn.click(); await expect(hits).toHaveText(['error 7']); await caseBtn.click();
+    await input.fill('a.b'); await expect(hits).toHaveText(['a.b literal']);              // a dot is a dot
+    await regexBtn.click(); await expect(hits).toHaveText(['axb other', 'a.b literal']);
+    await input.fill('error \\d{2}'); await expect(hits).toHaveText(['Error 42']);
+    await input.fill('(('); await expect(note).toHaveText('This is not a valid regular expression.'); await expect(hits).toHaveCount(0);
+    await page.evaluate('window.beats=0; window.beat=setInterval(()=>{window.beats++;},50)');
+    await input.fill('(a+)+$!'); await expect(note).toContainText(browserName === 'webkit' ? /takes too long|No match/ : 'takes too long', { timeout: 10000 });   // Safari's engine gives up by itself
+    if (browserName !== 'webkit') expect(await page.evaluate('window.beats')).toBeGreaterThan(15);   // the page kept running meanwhile
+    await regexBtn.click(); await input.fill('onerror='); await expect(hits).toHaveText(['<img src=x onerror="window.pwned=1">']);   // output is text, never markup
+    expect(await page.evaluate('window.pwned')).toBeUndefined();
+    await input.fill('many '); await expect(hits).toHaveCount(20); await expect(dialog).toContainText('10 older not shown');
+    await input.fill('m'); await expect(note).toHaveText('Type at least 2 characters.'); await expect(hits).toHaveCount(0);
+  });
+
+  test('the privacy shield: a covered tab is not searched, and covering one hides its results', async ({ page }) => {
+    await boot(page, '/?demo');
+    await page.evaluate('createSession({}); [...sessions.values()][1].tabs[0].shield=true; mxShieldSync()');
+    await print(page, 0, 'secret-word open\r\n'); await print(page, 1, 'secret-word covered\r\n');
+    await page.evaluate('openOutputSearch()');
+    const dialog = dialogOf(page), hits = dialog.locator('.os-hit');
+    await dialog.getByRole('textbox').fill('secret-word');
+    await expect(hits).toHaveCount(1); await expect(hits).toContainText('open');
+    await expect(dialog.getByRole('status')).toContainText('hidden by the privacy shield: 1');
+    await page.evaluate('setShield(true)'); await expect(hits).toBeHidden();
+    await page.evaluate('setShield(false)'); await expect(hits).toBeVisible();
+  });
+});
+
 test.describe('accessibility', () => {
   for (const theme of ['console', 'solarizedLight']) {
     test(`no axe findings on the main surfaces (${theme})`, async ({ page }) => {
@@ -748,6 +806,30 @@ test.describe('accessibility', () => {
       // The alert is in the history, names its account and opens the dialog.
       await page.evaluate('openAgentPop(true)');
       await page.locator('.notice-row', { hasText: '~/.claude-work' }).click(); await expect(dialog).toBeVisible();
+    });
+  }
+
+  for (const theme of ['console', 'paper']) {
+    test(`search all output: keyboard use, no axe findings (${theme})`, async ({ page }) => {
+      await page.addInitScript((t) => localStorage.setItem('td.theme.v2', t), theme);
+      await boot(page, '/?demo');
+      await page.evaluate("new Promise((ok)=>activeTab([...sessions.values()][0]).term.write('\\r\\nbuild failed: first\\r\\n  at a.js:1\\r\\nbuild failed: second\\r\\n',ok))");
+      await openPalette(page); await page.keyboard.type('search all output'); await page.keyboard.press('Enter');
+      const dialog = page.getByRole('dialog', { name: 'Search all output' }), hits = dialog.locator('.os-hit');
+      await expect(dialog.getByRole('textbox')).toBeFocused();
+      await page.keyboard.type('BUILD failed'); await expect(hits).toHaveCount(2);
+      await expect(dialog.getByRole('status')).toHaveText('2 matching lines in 1 terminal');
+      await expect(hits.nth(0)).toContainText('build failed: second');                  // newest first
+      await expect(hits.nth(1).locator('.os-next')).toHaveText('  at a.js:1');
+      const found = await axeIssues(page, 'search results');
+      await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowDown'); await expect(hits.nth(1)).toBeFocused();
+      await page.evaluate("activeTab([...sessions.values()][0]).term.reset()");         // the line is gone from the terminal: shown here instead
+      await page.keyboard.press('Enter');
+      await expect(dialog.locator('.os-at')).toHaveText('build failed: first'); await expect(dialog.locator('.os-pre')).toContainText('build failed: second');
+      found.push(...await axeIssues(page, 'lines around a match'));
+      expect(found).toEqual([]);
+      await page.keyboard.press('Escape'); await expect(hits.nth(1)).toBeFocused();     // one step back, then out
+      await page.keyboard.press('Escape'); await expect(dialog).toHaveCount(0);
     });
   }
 
@@ -1260,6 +1342,28 @@ test.describe('live backend', () => {
     await expect(card).toBeFocused();                          // the keyboard carries on into the next question
     await page.keyboard.press('1'); await page.keyboard.press('Enter');
     expect(await (await held).json()).toEqual({ decision: 'allow', answers: { 'Pick a color': 'Blue', 'Sure?': 'Yes' } });
+  });
+
+  test('search all output: history the browser does not hold comes from the server (#228)', async ({ page }) => {
+    let answer = { status: 200, contentType: 'text/plain', body: 'older needle\nits next line\nlast' };   // what tmux would hold; scripts/tmux.test.js reads a real one
+    const asked = [];
+    await page.route('**/api/history?*', (route) => { asked.push(new URL(route.request().url()).searchParams.get('id')); return route.fulfill(answer); });
+    await boot(page, '/');
+    const ids = await page.evaluate('[...sessions.values()].flatMap((s)=>s.tabs.map((t)=>s.id+"-"+t.id))');
+    expect(asked).toEqual([]);                                                              // only when you search
+    await page.evaluate('openOverview()'); await page.getByRole('button', { name: 'Search output' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Search all output' });
+    await dialog.getByRole('textbox').fill('needle'); await dialog.locator('.os-hit').click();
+    expect(asked).toEqual(ids);
+    await expect(dialog.locator('.os-pre')).toHaveText('older needle\nits next line\nlast');
+    await dialog.getByRole('button', { name: 'Go to terminal' }).click(); await expect(dialog).toHaveCount(0);
+    answer = { status: 503 };                                                               // said, never shown as "no match" alone
+    await page.evaluate('openOutputSearch()'); await dialog.getByRole('textbox').fill('needle');
+    await expect(dialog.getByRole('status')).toHaveText('No match · could not be read: 1');
+    await page.keyboard.press('Escape'); await page.unroute('**/api/history?*');
+    await page.evaluate("new Promise((ok)=>activeTab([...sessions.values()][0]).term.write('from the browser\\r\\n',ok))");   // no tmux here: 204, so its own copy
+    await page.evaluate('openOutputSearch()'); await dialog.getByRole('textbox').fill('from the browser');
+    await expect(dialog.locator('.os-hit')).toHaveCount(1);
   });
 
   test('plan limits: a reading from the CLI reaches the gauge and outlives a reload (#282)', async ({ page }) => {

@@ -75,6 +75,7 @@ document.getElementById("ov-close").addEventListener("click",closeOverview);
 ovOverlay.addEventListener("click",(e)=>{if(e.target===ovOverlay) closeOverview();});   // a click on the scrim, outside the sheet
 // One Sessions home: the toolbar button opens the queue; Queue | Grid flips between it and this overview.
 document.getElementById("agent-to-grid").addEventListener("click",openOverview);
+document.getElementById("ov-search").addEventListener("click",()=>openOutputSearch());
 document.getElementById("ov-to-queue").addEventListener("click",()=>openAgentPop());
 document.getElementById("ov-to-history").addEventListener("click",()=>openAgentPop(true));
 
@@ -93,6 +94,7 @@ const PAL_CMDS=[
   {icon:ICON.sidebar,label:"Toggle directory tree",sub:"Show/hide sidebar",kbd:"\u2318B",run:toggleSidebar},
   {icon:ICON.move,label:"Move or resize window",sub:"With the keyboard \u2014 arrows move, Shift+arrows resize, Enter done, Esc cancel",run:()=>{const s=focusedId&&sessions.get(focusedId); closePalette(); if(s) keyboardMoveWindow(s); else toast(ICON.warn,"No window focused","Click a window or press \u2325+1\u20139 first",2800);}},
   {icon:ICON.search,label:"Search sessions",sub:"Filter by name or path",kbd:"\u2318F",run:()=>{closePalette();openSessSearch();}},
+  {icon:ICON.search,label:"Search all output\u2026",sub:"Find text in the history of every open terminal, in all projects",run:()=>{closePalette();openOutputSearch();}},
   {icon:ICON.theme,label:"Change theme",sub:"Open theme picker",kbd:"\u2318\u21e7P",run:()=>{closePalette();openThemePop(null,themeBtn);}},
   {icon:ICON.grid,label:"Save layout as\u2026",sub:"Name the current projects, windows and folders so you can bring them back later",run:()=>{closePalette();saveLayoutAs();}},
   {icon:ICON.copy,label:"Export settings\u2026",sub:"Save theme, font, snippets, SSH hosts, AI CLI presets and toggles to a file \u2014 for another browser or a backup",run:()=>{closePalette();exportSettings();}},
@@ -129,7 +131,7 @@ const PAL_CAT_OF={"New terminal":"Terminals","New log panel":"Terminals","Add SS
   "Open file\u2026":"Terminals","Open directory\u2026":"Terminals","New project":"Terminals",
   "New agent task\u2026":"Agents","Finish agent task\u2026":"Agents","Review agent changes\u2026":"Agents","Add AI CLI preset\u2026":"Agents",
   "Plan limits\u2026":"Agents","Reset usage":"Agents","Reset agent order":"Agents",
-  "Live overview":"Sessions","Kill orphaned tmux sessions\u2026":"Sessions","Search sessions":"Sessions",
+  "Live overview":"Sessions","Kill orphaned tmux sessions\u2026":"Sessions","Search sessions":"Sessions","Search all output\u2026":"Sessions",
   "Toggle directory tree":"Layout","Move or resize window":"Layout","Save layout as\u2026":"Layout","Restore layout\u2026":"Layout",
   "Keyboard shortcuts":"Help","Take the tour":"Help",
   "Play game":"Fun","Toggle pixel pets":"Fun"};
