@@ -638,9 +638,21 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   notification only. Trailing escape codes after the prompt (zsh's erase-line, bash/zsh bracketed-paste
   switch) are ignored, so zsh and bash 5.1+ prompts are recognised — before, the prompt was often missed,
   so no *Done* toast came and the long-run nudge fired for commands that had already finished.
+- 🖥️ **Failed commands (#48)** — when a command fails in a terminal you are not looking at, its tab and dock chip get a red square
+  (no pulse, unlike *needs approval*) and one *Failed* toast replaces *Done*, at most one per terminal every 30 s. Opening the tab, or the next
+  command there, clears the mark. A failure you watched happen is never flagged, nor is a buffer replayed after a reconnect. Also in the
+  notification history and the snooze count. Two sources:
+  - **Exit code**, with the opt-in snippet from [docs/shell-integration.md](docs/shell-integration.md) (zsh, bash, fish; also through tmux 3.3 or newer):
+    the shell sends `OSC 133;D;<code>` after each command and the toast names the code. `0`, `Ctrl-C` (130), `Ctrl-Z` (146, 148) and a
+    closed pipe (141) are not failures. A shell that already sends it needs no snippet outside tmux.
+  - **Messages**, without it: only the last lines before the prompt are compared, each from its start: `command not found` (bash, zsh, dash, fish,
+    PowerShell, cmd), `<program>: …: No such file or directory` / `Permission denied`, a Python `Traceback` (not `KeyboardInterrupt`), `panic:` /
+    `fatal error:` / `fatal:`, Rust's `panicked at`, Node's `Uncaught` and its closing `Node.js v…` line. The word "error" in a sentence never
+    counts. Anything else that fails (`npm test`, `grep` without a match) needs the exit code.
+  Agent tabs are left out: agents run into failing commands all the time and handle them. Display only, nothing is stored or sent.
 - 🖥️ Attention indicators on tabs/dock chips for background output.
 - 🖥️ **Snooze notifications (#284)** — palette: *Snooze notifications 30 min / 1 h / until I turn them on*, *Resume
-  notifications*. While snoozed there are no *Done*, *Waiting on you*, *Needs approval* or *Still working* toasts, no native
+  notifications*. While snoozed there are no *Done*, *Failed*, *Waiting on you*, *Needs approval* or *Still working* toasts, no native
   notifications, and no phone webhook posts (#84: the browser tells the server the end time; if it can't, the webhook just
   notifies as before). The agent queue, attention dots and LEDs keep working, and an approval is still held and listed. A struck
   bell with the time left shows in the header — click it to resume. The end time is kept in `localStorage`, so a reload keeps
@@ -648,7 +660,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   approval"*; the count is lost on a reload). Not part of exported settings. The webhook follows the browser's snooze (no
   separate switch); a server restart forgets it until the page next loads.
 - 🖥️ **Notification history (#352)** — **Sessions → History** (beside *Queue* and *Grid*, also in the Live overview header;
-  palette → *Notification history*) lists the last 100 *Done*, *Waiting on you*, *Needs approval* and *Still working*
+  palette → *Notification history*) lists the last 100 *Done*, *Failed*, *Waiting on you*, *Needs approval* and *Still working*
   notifications (alerts from scripts, #224, too), newest first, with project, window, tab and time, including those held back by a snooze. The button counts the
   unread ones. Looking at a tab (or closing it) marks its entries read, *Mark all read* clears the rest, and an event on the tab you are already
   watching is never unread. Clicking an entry opens its tab; an entry whose tab was closed stays listed (*closed*) but leads

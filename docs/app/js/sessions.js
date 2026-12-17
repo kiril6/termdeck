@@ -432,7 +432,7 @@ function addTab(s, opts){
       // Broadcast: mirror this tab's input to every other live shell in the SAME project.
       // Scoped to activeProject so a cast can't hit shells in a project you can't see.
       if(broadcastOn) sessions.forEach((os)=>{ if(os.project!==activeProject) return; os.tabs.forEach((ot)=>{
-        if(ot!==tab && !os.isLog && castable(ot) && ot.conn?.send) ot.conn.send(d);
+        if(ot!==tab && !os.isLog && castable(ot) && ot.conn?.send){ if(d.includes("\r")) commandStarted(os,ot); ot.conn.send(d); }
       });});
     });
   }
@@ -505,6 +505,7 @@ function clearTabAttn(s,tab){
   if(!tab)return;
   tabNoticesRead(s,tab);
   if(tab.waiting&&!scriptAsking(tab)) setWaiting(s,tab,false);   // viewing the tab clears its "waiting" queue mark
+  setFailed(s,tab,false);
   if(!tab.attn)return;
   tab.attn=false; tab.wt.classList.remove("attn");
   if(!s.tabs.some((t)=>t.attn)) s.chip.classList.remove("attn");
@@ -547,6 +548,7 @@ function closeTab(s,tid){
   if(s.activeTabId===tid){const nxt=s.tabs[Math.min(idx,s.tabs.length-1)]; if(nxt) switchTab(s,nxt.id);}
   s.chip.classList.toggle("waiting",s.tabs.some((t)=>t.waiting));
   s.chip.classList.toggle("approval",s.tabs.some((t)=>t.approval));
+  s.chip.classList.toggle("failed",s.tabs.some((t)=>t.failed));
   updateConn(); // recompute LED/conn + Cast gate after losing a shell
   updateProjectAttention(s.project);
   updateAgentOverview();

@@ -345,6 +345,7 @@ function openTabWS(s,tab){
       // On reattach the server replays the whole ring buffer in one chunk. Scanning all of it
       // would re-match an approval prompt you ALREADY answered and fire a false red. The tail is
       // the current screen, so that's the only part that reflects live state.
+      if(!tab.replay) noteCommandOutput(s,tab,m.data);
       const scan=tab.replay?m.data.slice(-REPLAY_SCAN):m.data; tab.replay=false;
       if(!tab.agent) noteShellOutput(s,tab);
       { const plain=scan.replace(ANSI_RE,""); tab.outTail=plain.slice(-120);        // port: latest localhost:PORT in the current screen
@@ -369,7 +370,8 @@ function openTabWS(s,tab){
           markAttn(s,tab);
           // Only announce completion of a command we actually saw start (Enter \u2192 markRunning).
           // A bare prompt redraw \u2014 e.g. every shell reflowing when you tile \u2014 is not a "done".
-          if(dur!=null) notifyToast("done",ICON.check,"Done","\""+s.name+"\" finished in "+fmtDur(dur),3000,()=>revealTab(s,tab),{s,tab,note:"finished in "+fmtDur(dur)});
+          // A failed command says so instead (#48): the check needs the prompt on screen first.
+          if(dur!=null) setTimeout(()=>{if(!tab.closedByUser&&!checkFailed(s,tab)) notifyToast("done",ICON.check,"Done","\""+s.name+"\" finished in "+fmtDur(dur),3000,()=>revealTab(s,tab),{s,tab,note:"finished in "+fmtDur(dur)});},tab.agent?0:FAIL_QUIET_MS);
         }
       }else if(!watching){
         markAttn(s,tab);

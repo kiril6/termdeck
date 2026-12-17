@@ -775,6 +775,8 @@ body.win-dragging,body.win-dragging *{cursor:grabbing!important;}
 @keyframes wtwait{0%,100%{background:color-mix(in srgb,#e6a23c 30%,transparent);}50%{background:color-mix(in srgb,#e6a23c 8%,transparent);}}
 .wtab.waiting:not(.active){color:var(--text);animation:wtwait 1.4s ease-in-out infinite;}
 .wtab.waiting:not(.active) .wt-dot{background:#e6a23c;box-shadow:0 0 6px #e6a23c;}
+/* a command failed while you looked elsewhere (#48): a red square that doesn't pulse, so it isn't taken for an approval */
+.wtab.failed:not(.active):not(.waiting) .wt-dot,.chip.failed:not(.waiting):not(.approval) .cled{background:#e5484d;box-shadow:none;border-radius:1px;animation:none;}
 /* blocked on a tool-approval prompt — red, faster pulse: louder than a plain "waiting" because it halts ALL progress */
 @keyframes wtappr{0%,100%{background:color-mix(in srgb,#e5484d 42%,transparent);}50%{background:color-mix(in srgb,#e5484d 10%,transparent);}}
 .wtab.waiting.approval:not(.active){animation:wtappr 0.9s ease-in-out infinite;}

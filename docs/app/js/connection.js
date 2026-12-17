@@ -14,6 +14,7 @@ const TRAIL_ESC_RE=/(?:\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)
 const NUDGE_MS=20000;                 // how long a command runs before we offer a game
 const running=new Map();              // s.id+tab.id -> {start, timer, nudged}
 function markRunning(s,tab){
+  commandStarted(s,tab);
   const k=s.id+tab.id, cur=running.get(k); if(cur)clearTimeout(cur.timer);
   running.set(k,{start:Date.now(),timer:setTimeout(()=>maybeNudge(s,tab),NUDGE_MS),nudged:false});
 }

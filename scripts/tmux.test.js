@@ -87,6 +87,11 @@ setTimeout(() => { console.error('tmux.test: timed out'); cleanup(1); }, 60000).
       assert.ok(await until(() => c.msgs.slice(n).some((m) => m.type === 'cwd' && m.cwd === fs.realpathSync(d))), 'folder reported');
     }
     assert.ok(Date.now() - t0 < 5000, `six folder changes were followed at once, took ${Date.now() - t0} ms`);
+    for (const [cmd, code] of [['false', 1], ['true', 0], ['(exit 7)', 7]]) {   // #48: and the exit code of each command
+      const n = c.msgs.length;
+      c.ws.send(JSON.stringify({ type: 'input', data: cmd + '\r' }));
+      assert.ok(await until(() => c.msgs.slice(n).some((m) => m.type === 'output' && m.data.includes(`\x1b]133;D;${code}\x07`))), `the snippet reports exit code ${code} through tmux`);
+    }
 
     // #351: tmux drops escape sequences it doesn't know, so the documented shield command is wrapped for tmux and termdeck
     // lets wrapped ones through. In its own windows only: another session on the same tmux server keeps the default.
