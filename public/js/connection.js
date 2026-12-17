@@ -210,7 +210,7 @@ function agentWaiting(s,tab){
   cur.notified=true;
   const watching=watchingTab(s,tab);
   setWaiting(s,tab,true,tab.approval);   // dock/tab pulse marks the queue even while you watch; preserve a red approval flag, never downgrade it
-  if(watching)return;              // looking right at it → the pulse is enough, skip the toast
+  if(watching||Date.now()-(tab.noteAt||0)<AGENT_IDLE_MS*2)return;   // looking right at it → the pulse is enough, skip the toast; or its own notification (#353) just said so
   notifyToast("waiting",ICON.bot,"Waiting on you","\""+s.name+"\" is waiting for input",6000,()=>revealTab(s,tab),{s,tab});
 }
 // #3 approval-prompt routing: a tool-approval prompt blocks ALL progress, so it fires a

@@ -486,6 +486,7 @@ function addTab(s, opts){
   // OSC 7: the shell changed folder (#34). Only a hint to ask the server to look now instead of at its next poll; ten a second at most.
   let cwdAsk=0;
   term.parser.registerOscHandler(7,()=>{ cwdAsk||=setTimeout(()=>{cwdAsk=0; tab.conn?.cwd?.();},100); return true; });
+  wireOscNotify(s,tab);
   if(!LIVE){tab.conn=demoShell(tab,term,s.isLog); setTabStatus(s,tab,"demo"); s.badgeShell.textContent="demo";}
   else openTabWS(s,tab);
 

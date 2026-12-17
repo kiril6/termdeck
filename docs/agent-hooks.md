@@ -239,6 +239,30 @@ curl -s -X POST "$TD_URL/api/agent-events" -H 'Content-Type: application/json' \
   -d "{\"id\":\"$TD_ID\",\"agent\":\"mycli\",\"type\":\"stop\"}"
 ```
 
+## Notifications without hooks
+
+Hooks tell termdeck the most, so use them where you can. A program without them can still reach you: termdeck shows the standard
+terminal notifications (`OSC 9`, `OSC 99`, `OSC 777;notify`) as a toast. Agent CLIs don't send them inside termdeck until you
+turn them on:
+
+| CLI | Setting | Checked with |
+|---|---|---|
+| Claude Code | `"preferredNotifChannel": "iterm2"` in `~/.claude/settings.json` (`kitty` and `ghostty` work too) | 2.1.348 |
+| Codex | `notification_method = "osc9"` and `notification_condition = "always"` under `[tui]` in `~/.codex/config.toml` | 0.178.0 |
+| Gemini CLI | `"general": { "enableNotifications": true }` in `~/.gemini/settings.json` | 0.72.0 |
+
+All three were checked through tmux. Codex needs `always`, because tmux doesn't tell it that you are looking elsewhere.
+
+From a script, `termdeck notify` (below) is simpler. To send the sequence itself, wrap it for tmux; this form works with and without tmux:
+
+```bash
+sleep 3; printf '\033Ptmux;\033\033]9;Build finished\a\033\134'   # look at another terminal meanwhile
+```
+
+- No toast for the terminal you are looking at; *Sessions → History* lists it anyway.
+- In a terminal whose agent reports through hooks these are ignored, or you would be told twice.
+- One per terminal every 5 seconds. They don't go to the phone webhook.
+
 ## Events from your own scripts
 
 A script running in a termdeck terminal can label that terminal, notify you, or ask you for a yes or no. No agent CLI and

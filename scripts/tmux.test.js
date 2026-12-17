@@ -93,6 +93,12 @@ setTimeout(() => { console.error('tmux.test: timed out'); cleanup(1); }, 60000).
       assert.ok(await until(() => c.msgs.slice(n).some((m) => m.type === 'output' && m.data.includes(`\x1b]133;D;${code}\x07`))), `the snippet reports exit code ${code} through tmux`);
     }
 
+    for (const seq of ['9;Build finished', '99;i=1:p=body;hello', '777;notify;Title;Body']) {   // #353: notifications, in the documented form
+      const n = c.msgs.length;
+      c.ws.send(JSON.stringify({ type: 'input', data: `printf '\\033Ptmux;\\033\\033]${seq}\\a\\033\\134'\r` }));
+      assert.ok(await until(() => c.msgs.slice(n).some((m) => m.type === 'output' && m.data.includes(`\x1b]${seq}\x07`))), `OSC ${seq} arrives through tmux`);
+    }
+
     // #351: tmux drops escape sequences it doesn't know, so the documented shield command is wrapped for tmux and termdeck
     // lets wrapped ones through. In its own windows only: another session on the same tmux server keeps the default.
     c.ws.send(JSON.stringify({ type: 'input', data: "printf '\\ePtmux;\\e\\e]7777;shield\\a\\e\\\\'\r" }));

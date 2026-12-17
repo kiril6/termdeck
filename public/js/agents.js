@@ -356,7 +356,7 @@ function openTabWS(s,tab){
       // a bell, or the prompt returning \u2014 trailing $ # % > covers bash/zsh/fish/PowerShell. zsh and bash 5.1+
       // end the prompt with escape codes (erase-line \x1b[K, bracketed paste \x1b[?2004h), so strip those first.
       const key=s.id+tab.id;
-      const promptBack=m.data.includes("\x1b]133;D")||m.data.includes("\x07")||PROMPT_END_RE.test(m.data.replace(TRAIL_ESC_RE,""));
+      const promptBack=m.data.includes("\x1b]133;D")||m.data.replace(OSC_NOTE_RE,"").includes("\x07")||PROMPT_END_RE.test(m.data.replace(TRAIL_ESC_RE,""));
       // The prompt coming back always ends the long-run timer; the 3s cooldown only throttles the notifications.
       // (Gating clearRunning on it left a command run within 3s of the last prompt "running" until the 20s nudge.)
       if(promptBack&&tab.port){tab.port=null; if(s.activeTabId===tab.id)updateCmdBadges(s);}   // command ended → its server is gone
