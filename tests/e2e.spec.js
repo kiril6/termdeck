@@ -1366,6 +1366,33 @@ test.describe('live backend', () => {
     await expect(dialog.locator('.os-hit')).toHaveCount(1);
   });
 
+  test('under tmux, ⌘F and Save output use the history tmux keeps', async ({ page }) => {
+    let answer = { status: 200, contentType: 'text/plain', body: 'older needle\nAPI_KEY=abcdef1234567890\nlast\n' };
+    await page.route('**/api/history?*', (route) => route.fulfill(answer));
+    await boot(page, '/');
+    await page.evaluate('createSession({})'); await expect(page.locator('.win')).toHaveCount(2);
+    const ctx = (js) => page.evaluate(`(()=>{const s=[...sessions.values()][0], tab=activeTab(s); ${js}})()`);
+    const find = page.getByRole('dialog', { name: 'Find in this terminal' });
+    await ctx('openFind(s,tab)'); await expect(page.locator('.findbar.open')).toBeVisible();       // no tmux: the find bar, as before
+    await ctx('closeFind(); tab.tmuxAlt=false; tab.term.focus()');
+    await page.keyboard.press('ControlOrMeta+f');
+    await find.getByRole('textbox').fill('needle');
+    await expect(find.locator('.os-hit')).toHaveCount(1);                                          // two terminals are open, one is searched
+    await expect(page.locator('.findbar.open')).toHaveCount(0);
+    await page.keyboard.press('Escape'); await expect(find).toHaveCount(0);
+    await expect.poll(() => ctx('return tab.term.textarea===document.activeElement')).toBe(true);   // back where you typed
+    await ctx('tab.shield=true; mxShieldSync(); openFind(s,tab)'); await expect(find).toHaveCount(0);
+    await ctx('tab.shield=false; mxShieldSync()');
+
+    const save = async (js) => { const [d] = await Promise.all([page.waitForEvent('download'), ctx(js)]); return fs.readFileSync(await d.path(), 'utf8'); };
+    expect(await save('saveTabOutput(s,tab)')).toBe('older needle\nAPI_KEY=[REDACTED]\nlast\n');
+    expect(await save('saveTabOutput(s,tab,true)')).toContain('abcdef1234567890');
+    answer = { status: 503 };
+    await page.evaluate("new Promise((ok)=>activeTab([...sessions.values()][0]).term.write('on the screen',ok))");
+    expect(await save('saveTabOutput(s,tab)')).toContain('on the screen');
+    await expect(page.locator('.toast', { hasText: 'Saved only what is on screen' })).toBeVisible();
+  });
+
   test('plan limits: a reading from the CLI reaches the gauge and outlives a reload (#282)', async ({ page }) => {
     const ids = [];
     page.on('websocket', (ws) => { const m = /[?&]id=([^&]+)/.exec(ws.url()); if (m) ids.push(decodeURIComponent(m[1])); });
@@ -2213,11 +2240,34 @@ test.describe('last command and nudge under tmux (#22, #309)', () => {
     // tmux's queries get answered by the terminal: not typing
     expect(await type('ls\r', "t.tmuxAlt=false; trackInput(t,'\\x1b[I'); trackInput(t,'\\x1b[?1;2c')")).toBe('ls');
     await expect(page.locator('.badge.cmd').first()).toHaveText('$ ls');
-    expect(await run('window.polls')).toBe(1);        // one fresh look per line, not per key
+    expect(await run('window.polls')).toBe(2);        // one fresh look as the line starts and one at Enter, not per key
     expect(await type('vim a\r')).toBe('vim a');      // the command that opens a full-screen program counts
-    // the answer to that look arrives mid-line: vim has just opened, or has just closed
+    // the answer to that look arrives mid-line: vim has just opened
     expect(await type(':q\r', 't.conn.cwd=()=>{t.tmuxAlt=true}')).toBe('vim a');
-    expect(await type('pwd\r', 't.conn.cwd=()=>{t.tmuxAlt=false}')).toBe('pwd');
+    expect(await type('pwd\r', 't.tmuxAlt=false')).toBe('pwd');
+    // keys for the program are not part of the next command
+    expect(await type('jjq', 't.tmuxAlt=true; t.conn.cwd=()=>{t.tmuxAlt=false}')).toBe('pwd');
+    expect(await run("for(const c of 'date\\r')trackInput(t,c); t.lastCmd")).toBe('date');
+    await type('q', 't.tmuxAlt=true'); await run("trackInput(t,'d'); t.tmuxAlt=false; for(const c of 'f -h\\r')trackInput(t,c); 0");
+    expect(await run('t.lastCmd')).toBe('date');      // typed before we heard that it closed: nothing rather than "f -h"
+    const screen = (text) => run(`new Promise((ok)=>t.term.write('\\x1b[2J\\x1b[H'+${JSON.stringify(text)},()=>ok(0)))`);   // `git log`: a pager on the normal screen
+    for (const wait of [':', '(END)']) {
+      await run("t.lastCmd='git log'; 0"); await screen(wait); await type('jq'); await screen('$ ');
+      expect(await run("for(const c of 'ls\\r')trackInput(t,c); t.lastCmd")).toBe('ls');
+    }
+    for (const [redrawn, last] of [['/fix', 'git log'], [':', 'ls']]) {   // a search in the pager, then "q" before or after it shows ":" again
+      await run("t.lastCmd='git log'; 0"); await screen(':'); await type('/'); await screen('/fix'); await run("for(const c of 'fix\\r')trackInput(t,c); 0");
+      await screen(redrawn); await run("trackInput(t,'q'); 0"); await screen('$ ');
+      expect(await run("for(const c of 'ls\\r')trackInput(t,c); t.lastCmd")).toBe(last);
+      expect(await run("for(const c of 'id\\r')trackInput(t,c); t.lastCmd")).toBe('id');   // one line at most is missed
+    }
+    for (const keys of ['/fix\r', '/fi']) {           // typed faster than the pager redraws
+      await run("t.lastCmd='git log'; 0"); await screen(':'); await type(keys); await screen('/fix'); await run(`for(const c of ${JSON.stringify(keys === '/fi' ? 'x\rq' : 'q')})trackInput(t,c); 0`); await screen('$ ');
+      expect(await run("for(const c of 'ls\\r')trackInput(t,c); t.lastCmd")).toBe('git log');
+    }
+    await screen('$ scp a host:');                    // a command that looks like it halfway
+    expect(await run("t.line='scp a host:'; for(const c of 'b\\r')trackInput(t,c); t.lastCmd")).toBe('scp a host:b');
+    await screen(''); await run("t.lastCmd='pwd'; 0");
     // an agent tab and a secret prompt record nothing
     expect(await type('hello\r', 't.agent=true')).toBe('pwd');
     expect(await type('hunter2\r', "t.outTail='Password: '")).toBe('pwd');

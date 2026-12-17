@@ -309,7 +309,7 @@ On Windows/Linux, `⌘` = `Ctrl` and `⌥` = `Alt`. Press `?` in the app for the
 | Find in terminal | `⌘F` |
 | Font size up / down / reset | `⌘+` / `⌘-` / `⌘0` |
 
-`⌘F` searches the focused terminal; with no terminal focused it filters sessions. To search every terminal at once: palette → *Search all output…*.
+`⌘F` searches the focused terminal; with no terminal focused it filters sessions. In tmux-backed terminals it searches the history tmux keeps. To search every terminal at once: palette → *Search all output…*.
 
 </details>
 

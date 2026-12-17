@@ -61,6 +61,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   hints as the palette, nothing destructive, no submenus; snippets, SSH hosts and AI CLI presets stay in the palette.
 - 🖥️ **Find in terminal** (`⌘F` when focused) — scrollback search with match highlighting and a
   result counter (xterm search addon). The current match is selected, so it shows in the theme's selection colour. `⌘F` with no terminal focused filters sessions instead.
+  In a tmux-backed terminal the browser holds only the rows on screen, so `⌘F` opens the *Search all output…* window for that one terminal and searches what tmux keeps (its last 2,000 lines by default).
 - 🖥️🔌 **Search all output (#228)** — palette → *Search all output…*, or *Search output* in the Live overview: finds text in the history of
   **every open terminal**, in all projects, minimized windows and log panels included. Results are grouped by project and tab, newest first, each with
   the line after it (20 per tab, with a count of the older ones). *Match case* and *Regex* are optional. `↑` `↓` move through the results.
@@ -75,7 +76,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
 - 🖥️ **Clickable links** — URLs in output open in a new tab (xterm web-links addon). **OSC 8 hyperlinks**
   (`ls --hyperlink`, `gcc`, `rg`, `delta`…) work too: the real URL shows on hover, only `http(s)` and `mailto` open (other schemes are ignored).
 - 🖥️ **Save output** — right-click → *Save output…* downloads the scrollback as a `.log`
-  (xterm serialize addon). Known secret shapes are replaced with `[REDACTED]` (#226, `public/js/redact.js`: API keys, GitHub/AWS/Slack/npm tokens,
+  (xterm serialize addon; in a tmux-backed terminal the history tmux keeps, as plain text without colours, and the toast says so if only the screen could be read). Known secret shapes are replaced with `[REDACTED]` (#226, `public/js/redact.js`: API keys, GitHub/AWS/Slack/npm tokens,
   JWTs, private keys, `Authorization:` headers, `user:pass@` URLs, `NAME_TOKEN=value` assignments) and the toast says so; *Save output (unredacted)…* keeps the raw text.
 - 🖥️ **GPU rendering** — WebGL renderer for every terminal on screen (up to 12 at once; browsers allow ~16 per page). Hidden terminals (other projects, minimized windows, background tabs) give theirs up when a shown one needs it, the one shown longest ago first. If the GPU drops a context (sleep/wake, driver reset), that terminal draws with the DOM renderer and gets WebGL back when shown again or a few seconds later. A failed attach is retried; only three failures in a row keep the page on the DOM renderer.
 - 🔌 **Live working directory** — each window's cwd badge follows the shell as it `cd`s. The backend
@@ -967,8 +968,8 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   heuristics kept deliberately conservative: the command is what you *typed* at Enter, recorded only when the line was plain
   typing (backspace OK; history recall, tab-complete or cursor keys make it unreliable, so nothing is recorded), not in a
   full-screen app or agent tab (under tmux, which draws on the alternate screen itself, the server tells the browser per poll whether a program
-  inside the pane — vim, less — is open, `{type:'alt'}` from the 1.5 s tmux poll; the first key of a line asks for a fresh one, ~60 ms, so only a line pasted together with its Enter
-  can meet an old answer; the same flag decides the *Still working…* offer), and not answering a `password:`/`passphrase:`/`token:`-style prompt. Known secret shapes typed as arguments (`export API_KEY=…`) show as `[REDACTED]` (pattern based, best effort). The port is the latest
+  inside the pane — vim, less — is open, `{type:'alt'}` from the 1.5 s tmux poll; the first key of a line and Enter ask for a fresh one, ~60 ms, so only a line pasted together with its Enter
+  can meet an old answer; keys typed into such a program, or into a pager waiting at `:` or `(END)` as in `git log`, never count as part of the next command (keys typed while that program is just closing or redrawing make the line unreliable, so nothing is recorded); the same flag decides the *Still working…* offer), and not answering a `password:`/`passphrase:`/`token:`-style prompt. Known secret shapes typed as arguments (`export API_KEY=…`) show as `[REDACTED]` (pattern based, best effort). The port is the latest
   `localhost` / `127.0.0.1` / `0.0.0.0` / `[::1]` `:PORT` in the current output (ANSI stripped; on reattach only the screen
   tail is scanned) and clears when the prompt returns. Browser-only, per tab, never sent to the server or saved.
 - 🔌 **`termdeck uninstall`** — removes what termdeck set up, after one confirmation listing every step (`--dry-run`
