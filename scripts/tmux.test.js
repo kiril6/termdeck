@@ -108,11 +108,20 @@ setTimeout(() => { console.error('tmux.test: timed out'); cleanup(1); }, 60000).
     assert.strictEqual(h.status, 200); assert.match(h.type, /^text\/plain/); assert.strictEqual(h.cache, 'no-store');
     assert.deepStrictEqual(h.lines.filter((l) => /^row-\d+$/.test(l)), Array.from({ length: 300 }, (_, i) => 'row-' + (i + 1)), 'every line is there once, in order');
     assert.ok(h.lines.includes('long-' + '7'.padStart(200, '0') + '-end'), 'a line wider than the window is one line');
-    c.ws.send(JSON.stringify({ type: 'input', data: "printf '\\033[?1049h\\033[Hfull-screen-program'; read -r _; printf '\\033[?1049l'\r" }));
-    assert.ok(await until(() => tmux('display-message', '-p', '-t', '=td_' + id + ':', '#{alternate_on}').trim() === '1'), 'a full-screen program is open');
-    h = await history(id);
-    for (const want of ['full-screen-program', 'all-printed-2', 'row-1']) assert.ok(h.lines.some((l) => l.startsWith(want)), want + ' is found behind a full-screen program');
-    c.ws.send(JSON.stringify({ type: 'input', data: '\r' }));
+    // Behind a full-screen program the shell's screen is kept apart from the history: still everything once, oldest first.
+    const fullScreen = async (k, kid) => {
+      k.ws.send(JSON.stringify({ type: 'input', data: "printf '\\033[?1049h\\033[Hfull-screen-program'; read -r _; printf '\\033[?1049l'\r" }));
+      assert.ok(await until(() => tmux('display-message', '-p', '-t', '=td_' + kid + ':', '#{alternate_on}').trim() === '1' && out(k).includes('full-screen-program')), 'a full-screen program is open');
+      const got = (await history(kid)).lines; k.ws.send(JSON.stringify({ type: 'input', data: '\r' }));
+      return got.filter((l) => /^(row-\d+|all-printed-2|full-screen-program)$/.test(l));
+    };
+    assert.deepStrictEqual(await fullScreen(c, id), [...Array.from({ length: 300 }, (_, i) => 'row-' + (i + 1)), 'all-printed-2', 'full-screen-program']);
+    const fresh = id + 'fresh', kf = await connect(fresh);              // nothing has scrolled away yet
+    assert.ok(await until(() => tmux('list-sessions', '-F', '#{session_name}').split('\n').includes('td_' + fresh)), 'tmux session started');
+    await sleep(500); kf.ws.send(JSON.stringify({ type: 'input', data: 'echo row-$((0+1))\r' })); await until(() => out(kf).includes('row-1'));
+    assert.strictEqual(tmux('display-message', '-p', '-t', '=td_' + fresh + ':', '#{history_size}').trim(), '0');
+    assert.deepStrictEqual(await fullScreen(kf, fresh), ['row-1', 'full-screen-program'], 'without a history nothing is doubled');
+    kf.ws.send(JSON.stringify({ type: 'kill' }));
     // Only terminals this server has open, by their id: never another tmux session, and never without the sign-in cookie.
     tmux('new-session', '-d', '-s', 'td_private');
     for (const bad of ['private', 'td_private', '=td_private', '../x', '', id + 'x']) assert.strictEqual((await history(bad)).status, 204, `"${bad}" is not an open terminal`);

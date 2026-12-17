@@ -445,10 +445,16 @@ function createSessions({ pty, live, approvals, secret, home, logDir, safeDir })
   function history(id, cb) {
     const name = VALID_ID.test(id) && live.get(id)?.tmuxName;
     if (!name) return cb(null, null);
-    const pane = ['-p', '-J', '-t', tmuxTarget(name, true)];            // -J: a line wrapped over several rows comes back as one
-    // First the shell's screen behind a full-screen program (vim, less), which the history leaves out; blank without one.
-    execFile('tmux', ['capture-pane', '-a', '-q', ...pane, ';', 'capture-pane', '-S', '-' + HISTORY_LINES, ...pane],
-      { timeout: 5000, maxBuffer: 64 * 1024 * 1024 }, (e, out) => cb(e, out));
+    const t = tmuxTarget(name, true), opts = { timeout: 5000, maxBuffer: 64 * 1024 * 1024 };
+    const capture = (...a) => ['capture-pane', '-p', '-J', '-t', t, ...a];   // -J: a line wrapped over several rows comes back as one
+    const from = ['-S', '-' + HISTORY_LINES];
+    execFile('tmux', ['display-message', '-p', '-t', t, '#{alternate_on} #{history_size}'], opts, (err, state) => {
+      if (err) return cb(err);
+      const [full, past] = String(state).trim().split(' ').map(Number);
+      // Behind a full-screen program (vim, less) the shell's own screen is kept apart: it goes between the history and the program.
+      execFile('tmux', !full ? capture(...from) : [...(past ? [...capture(...from, '-E', '-1'), ';'] : []), ...capture('-a', '-q'), ';', ...capture()],
+        opts, (e, out) => cb(e, out));
+    });
   }
   // td_* tmux sessions nothing is attached to and no live terminal owns: what is left after a window closed with no
   // server to hear it. (Right after a server restart this also lists shells the browser is about to reattach, so the

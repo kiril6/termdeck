@@ -69,8 +69,9 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   The history is read once, when the dialog opens. *How:* with tmux the browser holds only the rows on screen, so the server asks tmux
   (`GET /api/history?id=`, same guard as every route; only terminals open in termdeck, at most the last 20,000 lines each, nothing is stored).
   tmux itself keeps 2000 lines per shell unless you set `history-limit` in `~/.tmux.conf`. Without tmux the browser's own scrollback is searched.
-  Matching always runs in the browser; a regex runs in a worker (`public/js/scan.js`) and is stopped after 2 seconds.
-  Measured: 12 terminals with 10,000 lines each, read and searched in about 0.3 s after you stop typing. Not searched: closed terminals, log files, agent transcripts. A regex needs the server, not a page opened from a file.
+  Matching always runs in the browser; a regex runs in a worker (`public/js/scan.js`) and is stopped after 2 seconds
+  (Safari gives up on such a pattern by itself and reports no match).
+  Measured: 12 terminals with 10,000 lines each, read and searched in about 0.3 s after you stop typing, on one Mac. Not searched: closed terminals, log files, agent transcripts. A regex needs the server, not a page opened from a file.
 - 🖥️ **Clickable links** — URLs in output open in a new tab (xterm web-links addon). **OSC 8 hyperlinks**
   (`ls --hyperlink`, `gcc`, `rg`, `delta`…) work too: the real URL shows on hover, only `http(s)` and `mailto` open (other schemes are ignored).
 - 🖥️ **Save output** — right-click → *Save output…* downloads the scrollback as a `.log`
