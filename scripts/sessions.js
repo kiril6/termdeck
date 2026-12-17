@@ -489,11 +489,14 @@ function createSessions({ pty, live, approvals, secret, home, logDir, safeDir })
     const byName = new Map();
     for (const s of live.values()) if (s.tmuxName) byName.set(s.tmuxName, s);
     if (!byName.size) gitWatch.tick();
-    else execFile('tmux', ['list-panes', '-a', '-F', '#{window_active}#{pane_active} #{session_name} #{pane_current_path}'],
+    else execFile('tmux', ['list-panes', '-a', '-F', '#{window_active}#{pane_active} #{session_name} #{alternate_on} #{pane_current_path}'],
       { timeout: CWD_POLL_MS }, (e, out) => {
         for (const line of e ? [] : out.split('\n')) {
-          const m = /^11 (\S+) (.+)$/.exec(line);                 // tmux may print a tab as "_": split on spaces (names have none)
-          if (m) pushCwd(byName.get(m[1]), m[2]);
+          const m = /^11 (\S+) ([01]) (.+)$/.exec(line);          // tmux may print a tab as "_": split on spaces (names have none)
+          if (!m) continue;
+          const s = byName.get(m[1]); pushCwd(s, m[3]);
+          // tmux itself draws on the alternate screen, so the browser can't tell vim from the shell: say it here, every poll (#22, #309)
+          if (s?.ws?.readyState === 1) send(s.ws, { type: 'alt', on: m[2] === '1' });
         }
         gitWatch.tick();
       });

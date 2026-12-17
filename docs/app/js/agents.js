@@ -321,6 +321,7 @@ function openTabWS(s,tab){
   ws.onmessage=(ev)=>{
     let m; try{m=JSON.parse(ev.data);}catch{return;}
     if(m.type==="attach"){
+      tab.tmuxAlt=undefined;   // a restarted server may run without tmux; with it, the next poll says
       if(scriptAsking(tab)) setWaiting(s,tab,false);
       tab.asks=[]; setLabels(s,tab,null); syncAsk(tab);   // the server replays the requests still held (#286); ones that ended while we were away must not linger
       if(m.resumed){tab.term.reset(); tab.replay=true; tab.replayAt=Date.now();}   // replayAt: the OSC shield ignores re-sent sequences   // next output chunk is the replayed ring buffer, not live output
@@ -375,6 +376,8 @@ function openTabWS(s,tab){
       }
     }else if(m.type==="cwd"){          // live cwd: shell cd'd — backend polled the new dir
       if(m.cwd){tab.cwd=m.cwd; if(s.activeTabId===tab.id) setCwdBadge(s,m.cwd); if(followTerm&&sidebarOpen&&focusedId===s.id) followTree();}
+    }else if(m.type==="alt"){          // tmux only: a full-screen program (vim, less) runs inside the shell, polled by the server
+      tab.tmuxAlt=!!m.on;
     }else if(m.type==="git"){
       tab.git=m.git; if(s.activeTabId===tab.id) fillGit(s.badgeGit,m.git);
     }else if(m.type==="error"&&m.code==="panel_cap_reached"){
