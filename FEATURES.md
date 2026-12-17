@@ -685,7 +685,8 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   back to where it was — unless the action that closed it focused something itself (a new terminal keeps focus). Their
   close buttons are real buttons; saved-layout rows take Enter / Space. In confirm and prompt dialogs, Enter on a focused
   button does that button (Enter on *Cancel* cancels); elsewhere in the dialog Enter still confirms.
-  Escape closes only that dialog, not the review or overview it was opened from.
+  Escape closes only that dialog, not the review or overview it was opened from, and focus goes back into that one, never
+  to a terminal behind it.
   **Keyboard move / resize** — palette → *Move or resize window* puts the focused window in a mode (dashed outline,
   a toast lists the keys): arrows move it, Shift+arrows move its right / bottom edge, 10 px a step (1 px with Alt/⌥);
   Enter keeps it, Esc puts it back, a click elsewhere keeps it. Same bounds as dragging; a glued partner moves along

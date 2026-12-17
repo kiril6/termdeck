@@ -13,13 +13,17 @@ const shown=(n)=>!!n&&n.isConnected&&n.getClientRects().length>0;
 const focusables=(m)=>[...m.querySelectorAll(FOCUSABLE)].filter(shown);
 const modalReturn=new Map();   // open dialog → where focus goes back to when it closes
 const modalOpen=new Set();     // dialogs open right now; modalReturn can outlive a close by two ticks, so it can't say
-// The last element focused outside every dialog. Tracked as it happens, because a dialog often focuses its own input
-// before the observer below runs (the palette does); it also makes dialog → dialog return to where the first came from.
+// The last element focused outside every dialog, and the last one inside each. Tracked as it happens, because a dialog often
+// focuses its own input before the observer below runs (the palette does); it also makes dialog → dialog return to where the
+// first came from.
 let focusOutside=null;
-document.addEventListener("focusin",(e)=>{if(!e.target.closest('[aria-modal="true"]')) focusOutside=e.target;},true);
+const focusInside=new WeakMap();
+document.addEventListener("focusin",(e)=>{const m=e.target.closest('[aria-modal="true"]'); if(m) focusInside.set(m,e.target); else focusOutside=e.target;},true);
+const topModal=(not)=>[...modalOpen].filter((m)=>m!==not&&shown(m)).pop();
 function asDialog(node,label){node.setAttribute("role","dialog");node.setAttribute("aria-modal","true");node.setAttribute("aria-label",label);return node;}
 function dialogOpened(m){
-  modalReturn.set(m,focusOutside);
+  const under=topModal(m);       // opened on top of another dialog (a comment on the diff): back into that one
+  modalReturn.set(m,under?focusInside.get(under):focusOutside);
   setTimeout(()=>{
     if(!shown(m)||m.contains(document.activeElement)) return;   // it focused something of its own
     const f=focusables(m)[0]; if(f) f.focus(); else{m.tabIndex=-1; m.focus();}
@@ -32,8 +36,12 @@ function dialogClosed(m){
   setTimeout(()=>setTimeout(()=>{
     if(modalReturn.get(m)!==back||shown(m)) return;   // reopened meanwhile
     modalReturn.delete(m);
-    const ae=document.activeElement;
-    if(shown(back)&&(!ae||ae===document.body||m.contains(ae))) back.focus();
+    const ae=document.activeElement, under=topModal(m);
+    if(ae&&ae!==document.body&&!m.contains(ae)) return;
+    // Never behind a dialog that is still open: the next keys would go to the terminal there.
+    if(shown(back)&&(!under||under.contains(back))) back.focus();
+    else if(under){under.tabIndex=-1; under.focus();}   // what had focus there is gone: the dialog itself, where Enter does nothing
+    else if(shown(focusOutside)) focusOutside.focus();
   },0),0);
 }
 const modalOf=(n)=>n.nodeType!==1?null:n.matches('[aria-modal="true"]')?n:n.querySelector('[aria-modal="true"]');
@@ -49,7 +57,7 @@ document.querySelectorAll('[aria-modal="true"]').forEach((m)=>modalObs.observe(m
 modalObs.observe(document.body,{childList:true});
 document.addEventListener("keydown",(e)=>{
   if(e.key!=="Tab"||e.defaultPrevented) return;   // the palette (categories) and the tour handle Tab themselves
-  const m=[...modalOpen].filter(shown).pop(); if(!m) return;
+  const m=topModal(); if(!m) return;
   // Always moved by hand: browsers differ on what Tab reaches (WebKit skips links), and focus must never leave the dialog.
   e.preventDefault();
   const f=focusables(m), i=f.indexOf(document.activeElement), n=f.length;

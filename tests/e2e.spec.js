@@ -1144,9 +1144,13 @@ test.describe('live backend', () => {
     await bar.getByRole('button', { name: 'Edit comment on a.js:2' }).click();
     await dialog.press('End'); await dialog.press('Shift+Enter'); await dialog.pressSequentially('please'); await dialog.press('Enter');
     await expect(rows.first().locator('.rv-note')).toHaveText('Keep it lower case\nplease');
-    await bar.getByRole('button', { name: 'Edit comment on a.js:2' }).click();
+    // Focus goes back into the viewer, not to the terminal behind it, where the next keys would be typed. Saving drew the list
+    // anew, so the button that opened the dialog is gone.
+    await expect(page.locator('#file-overlay')).toBeFocused();
+    await bar.getByRole('button', { name: 'Edit comment on a.js:2' }).press('Enter');   // by keyboard: Safari doesn't focus a clicked button
     await dialog.fill('gone'); await dialog.press('Escape');
     await expect(rows.first().locator('.rv-note')).toHaveText('Keep it lower case\nplease');
+    await expect(bar.getByRole('button', { name: 'Edit comment on a.js:2' })).toBeFocused();
 
     // Dragging to the very start of the next line selects nothing of it.
     await page.evaluate(() => {
