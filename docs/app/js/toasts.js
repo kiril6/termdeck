@@ -131,7 +131,7 @@ function snoozeTick(){
     if(end){   // it ran out (or was cancelled): clear it, say what was held back
       try{localStorage.removeItem(SNOOZE_KEY);}catch{}
       snoozeSync(0);
-      const parts=[["done","finished"],["waiting","waiting"],["approval","need approval"],["running","still running"],["limit","plan limit"]].filter(([k])=>snoozeTally[k]).map(([k,w])=>snoozeTally[k]+" "+w);
+      const parts=[["done","finished"],["failed","failed"],["waiting","waiting"],["approval","need approval"],["running","still running"],["limit","plan limit"]].filter(([k])=>snoozeTally[k]).map(([k,w])=>snoozeTally[k]+" "+w);
       snoozeTally={};
       toast(ICON.bell,"Notifications back on",parts.length?"While snoozed: "+parts.join(", "):"Snooze ended",5000);
     }

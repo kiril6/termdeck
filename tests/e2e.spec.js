@@ -1393,6 +1393,28 @@ test.describe('live backend', () => {
     await expect(page.locator('.toast', { hasText: 'Saved only what is on screen' })).toBeVisible();
   });
 
+  test('a command that fails while you look elsewhere is flagged once, also after a reload (#48)', async ({ page }) => {
+    await boot(page, '/');
+    await page.evaluate('createSession({})'); await expect(page.locator('.win')).toHaveCount(2);
+    const first = (js) => page.evaluate(`(()=>{const s=[...sessions.values()][0], t=activeTab(s); ${js}})()`);
+    await expect.poll(() => first('return t.status')).toBe('live'); await first('focusWindow(s); t.term.focus()');
+    await page.waitForTimeout(500); await page.evaluate('doneCooldown.clear()');                 // the first prompt doesn't hold back a Done toast
+    await page.keyboard.type('sleep 1; nosuchcmd\n');
+    await page.evaluate('focusWindow([...sessions.values()][1])');
+    await expect(page.locator('.chip.failed')).toHaveCount(1);
+    await page.waitForTimeout(500); await expect(page.locator('.toast', { hasText: 'Failed' })).toHaveCount(1);
+    await expect(page.locator('.toast', { hasText: 'Done' })).toHaveCount(0);
+    await page.reload(); await expect(page.locator('.win')).toHaveCount(2);
+    await expect.poll(() => first('return t.status==="live"&&/command not found|not found/.test(tabTail(t,9))')).toBe(true);
+    await page.waitForTimeout(600);
+    await expect(page.locator('.chip.failed')).toHaveCount(0); await expect(page.locator('.toast', { hasText: 'Failed' })).toHaveCount(0);   // the replay is old news
+    // Reconnecting while a command runs: the replayed buffer ends with an older command's exit code.
+    await first('focusWindow(s); t.term.focus()'); await page.keyboard.type("clear; printf '\\033]133;D;1\\007'; sleep 2\n"); await page.waitForTimeout(500);
+    await first('t.cmd.code=null; t.cmd.failed=false; t.conn.close()'); await page.evaluate('focusWindow([...sessions.values()][1])');
+    await expect.poll(() => first('return t.status')).toBe('live'); await page.waitForTimeout(2500);
+    expect(await first('return t.cmd.code')).toBe(null); await expect(page.locator('.chip.failed')).toHaveCount(0);
+  });
+
   test('plan limits: a reading from the CLI reaches the gauge and outlives a reload (#282)', async ({ page }) => {
     const ids = [];
     page.on('websocket', (ws) => { const m = /[?&]id=([^&]+)/.exec(ws.url()); if (m) ids.push(decodeURIComponent(m[1])); });
@@ -2104,6 +2126,64 @@ test.describe('events from scripts (#224)', () => {
     expect(await page.evaluate(`!!${T}.agent`)).toBe(false);
     await page.locator('#agent-btn').click();
     await expect(page.locator('#agent-pop .agent-empty')).toBeVisible();   // labels alone never list a shell
+  });
+});
+
+test.describe('failed commands (#48)', () => {
+  // Window "alpha" runs the commands, "beta" has the focus.
+  const setup = async (page) => {
+    await boot(page, '/?demo');
+    await page.evaluate("{ const a=[...sessions.values()][0]; a.name='alpha'; createSession({}); const b=[...sessions.values()][1]; b.name='beta'; focusWindow(b); }");
+    await expect(page.locator('.win')).toHaveCount(2);
+  };
+  // One command in alpha: prompt, typed line, output, prompt again. Resolves to whether it was flagged.
+  const command = (page, output, { cmd = 'run it', prompt = '$ ', after = prompt, seq = 'x', shown = '' } = {}) => page.evaluate(async ([cmd, output, prompt, after, seq, shown]) => {
+    const { s, t, started, note } = window.eval("(()=>{const s=[...sessions.values()][0]; return {s,t:activeTab(s),started:commandStarted,note:noteCommandOutput}; })()");
+    const write = (d) => new Promise((ok) => t.term.write(d, ok));
+    await write('\r\x1b[K' + prompt); t.line = cmd; started(s, t); t.line = '';
+    await write(cmd + (shown && '\r\x1b[K' + shown + cmd) + '\r\n' + output + after); note(s, t, seq);
+    await new Promise((ok) => setTimeout(ok, 350));
+    return !!t.failed;
+  }, [cmd, output, prompt, after, seq, shown]);
+  const exit = (code) => ({ seq: '\x1b]133;D;' + code + '\x07' });
+
+  test('messages: what counts as a failure, and what does not', async ({ page }) => {
+    test.setTimeout(60000);
+    await setup(page);
+    for (const out of ['ls: /nope: No such file or directory\r\n', "ls: cannot access '/nope': No such file or directory\r\n", 'bash: nosuchcmd: command not found\r\n', 'zsh: command not found: nosuchcmd\r\n', 'sh: 1: nosuchcmd: not found\r\n',
+      'Traceback (most recent call last):\r\n  File "a.py", line 1, in <module>\r\n    1/0\r\nZeroDivisionError: division by zero\r\n', 'panic: boom\r\n\r\ngoroutine 1 [running]:\r\nmain.main()\r\n\t/x.go:5 +0x39\r\n',
+      'Error: x\r\n    at a.js:1\r\n\r\nNode.js v24.1.0\r\n', 'x'.repeat(200) + ': ' + 'y'.repeat(100) + ': No such file or directory\r\n']) expect(await command(page, out), out).toBe(true);
+    for (const out of ['', 'all good\r\n', 'there was an error: none of the files failed\r\nerror rate 0\r\n', 'say panic: calmly\r\n', 'bash: nosuchcmd: command not found\r\nrecovered\r\nbuilt 1\r\nbuilt 2\r\n',
+      'Traceback (most recent call last):\r\n  File "a.py", line 1\r\nKeyboardInterrupt\r\n']) expect(await command(page, out), out).toBe(false);
+    // the earlier command's error is still on screen, one line up: not this one's
+    const two = { prompt: '~/app on main\r\n❯ ' };
+    expect(await command(page, 'zsh: command not found: x\r\n', two)).toBe(true);
+    expect(await command(page, '', two)).toBe(false);
+    const short = { prompt: '~/app ❯ ', shown: '❯ ' };                                             // a prompt that shortens itself after Enter
+    expect(await command(page, 'zsh: command not found: x\r\n', short)).toBe(true);
+    expect(await command(page, '', short)).toBe(false);
+    // long output scrolled the command away
+    expect(await command(page, Array.from({ length: 100 }, (_, i) => i + '\r\n').join('') + 'bash: x: command not found\r\n', two)).toBe(true);
+  });
+
+  test('the exit code decides; the mark, the toast and what clears them', async ({ page }) => {
+    await setup(page);
+    const toasts = page.locator('.toast', { hasText: 'Failed' }), chip = page.locator('.chip.failed');
+    for (const code of [0, 130, 141, 146, 148]) expect(await command(page, 'bash: x: command not found\r\n', exit(code)), String(code)).toBe(false);   // the code is the last word
+    expect(await command(page, '', exit(2))).toBe(true);
+    await expect(chip).toHaveCount(1); await expect(toasts).toHaveCount(1); await expect(toasts).toContainText('"alpha": the last command failed (exit code 2)');
+    expect(await page.evaluate("getComputedStyle(document.querySelector('.chip.failed .cled')).animationName")).toBe('none');
+    expect(await command(page, '', exit(3))).toBe(true); await expect(toasts).toHaveCount(1);      // marked again, but one toast in 30 s
+    expect(await command(page, '', exit(0))).toBe(false); await expect(chip).toHaveCount(0);       // the next command clears it
+    expect(await command(page, '', exit(1))).toBe(true);
+    await page.evaluate('revealTab([...sessions.values()][0],activeTab([...sessions.values()][0]))'); await expect(chip).toHaveCount(0);   // so does looking
+    expect(await command(page, '', exit(1))).toBe(false);                                          // seen as it happened
+    const redraw = () => page.evaluate("new Promise((ok)=>{ focusWindow([...sessions.values()][1]); const s=[...sessions.values()][0]; noteCommandOutput(s,activeTab(s),'redraw'); setTimeout(ok,400); })");
+    await redraw(); await expect(chip).toHaveCount(0);                                             // and a redraw later doesn't bring it up
+    await page.evaluate('focusWindow([...sessions.values()][0])');
+    expect(await command(page, 'bash: x: command not found\r\n')).toBe(false);
+    await redraw(); await expect(chip).toHaveCount(0);                                             // nor without exit codes
+    await page.evaluate('activeTab([...sessions.values()][0]).agent=true'); expect(await command(page, '', exit(1))).toBe(false);
   });
 });
 
