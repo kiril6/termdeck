@@ -1859,7 +1859,7 @@ test.describe('live backend', () => {
     await page.locator('#sb-btn').click();
     const sb = page.locator('#sidebar');
     await expect(sb).toHaveCSS('width', '240px');
-    await page.waitForTimeout(400);   // let the slide-in finish so the handle is where we measure it
+    await sb.evaluate((n) => Promise.all(n.getAnimations().map((a) => a.finished)));   // the slide-in is over: the handle is where we measure it, however slow the runner
     const h = await page.locator('#sb-resize').boundingBox();
     await page.mouse.move(h.x + 3, h.y + 100);
     await page.mouse.down();
