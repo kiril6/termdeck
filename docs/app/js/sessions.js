@@ -297,6 +297,7 @@ function buildFindBar(){
 }
 function openFind(s,tab){
   if(tabShielded(s,tab)){toast(ICON.shield,"Find is off","The privacy shield covers this tab — turn it off first",3000).classList.add("t-safe"); return;}   // matches would show through the cover
+  if(tab.tmuxAlt!==undefined){openOutputSearch({s,tab}); return;}   // under tmux this terminal holds only the rows on screen: search what tmux keeps
   if(!findBar) findBar=buildFindBar();
   if(findDisp){try{findDisp.dispose();}catch{} findDisp=null;}
   findTarget=tab;
@@ -317,12 +318,14 @@ function closeFind(){
   if(t){ try{t.search.clearDecorations();}catch{} try{t.term.focus();}catch{} }
 }
 // Serialize a terminal's scrollback to a downloaded .log (user-initiated, local only).
-function saveTabOutput(s,tab,raw){
-  let data=""; try{ data=tab.ser.serialize(); }catch{}
+async function saveTabOutput(s,tab,raw){
+  const tmux=tab.tmuxAlt!==undefined, full=tmux?await tmuxHistory(s,tab):null;   // under tmux the browser holds only the rows on screen
+  let data=full??""; if(full==null) try{ data=tab.ser.serialize(); }catch{}
   const name=(s.name||"terminal").replace(/[^\w.-]+/g,"_")+"-"+tab.id+".log";
   const clean=raw?data:redactSecrets(data);   // #226
   downloadFile(name,clean,"text/plain");
-  toast(ICON.check,"Saved",clean!==data?name+" — secrets redacted":name);
+  if(tmux&&full==null) toast(ICON.warn,"Saved only what is on screen",name+" — the rest could not be read");
+  else toast(ICON.check,"Saved",clean!==data?name+" — secrets redacted":name);
 }
 function downloadFile(name,data,type){
   const a=el("a"); a.href=URL.createObjectURL(new Blob([data],{type})); a.download=name;

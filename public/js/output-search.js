@@ -23,20 +23,20 @@ async function bufferLines(term,pause){
   }
   return out;
 }
-// Under tmux the browser holds only the rows on screen, so the server asks tmux. null = tmux didn't answer.
+// Under tmux the browser holds only the rows on screen, so the server asks tmux. undefined = no tmux there, null = no answer.
+async function tmuxHistory(s,tab){
+  try{
+    const r=await fetch("/api/history?id="+encodeURIComponent(s.id+"-"+tab.id),{cache:"no-store"});
+    return r.status===200?await r.text():r.status===204?undefined:null;
+  }catch{return null;}
+}
 async function tabLines(s,tab,pause){
-  if(LIVE){
-    try{
-      const r=await fetch("/api/history?id="+encodeURIComponent(s.id+"-"+tab.id),{cache:"no-store"});
-      if(r.status===200) return (await r.text()).split("\n");
-      if(r.status!==204) return null;
-    }catch{return null;}
-  }
-  return bufferLines(tab.term,pause);
+  const text=LIVE?await tmuxHistory(s,tab):undefined;
+  return text===undefined?bufferLines(tab.term,pause):text===null?null:text.split("\n");
 }
 // Everything is read once, when the dialog opens. A shielded tab is not read at all.
-async function readOutput(pause){
-  const all=projectOrder.flatMap((pid)=>order.map((id)=>sessions.get(id)).filter((s)=>s?.project===pid).flatMap((s)=>s.tabs.map((tab)=>({s,tab}))));
+async function readOutput(pause,only){
+  const all=only?[only]:projectOrder.flatMap((pid)=>order.map((id)=>sessions.get(id)).filter((s)=>s?.project===pid).flatMap((s)=>s.tabs.map((tab)=>({s,tab}))));
   const open=all.filter((t)=>!tabShielded(t.s,t.tab)), todo=[...open];
   await Promise.all([1,2,3,4].map(async()=>{for(let t;(t=todo.shift());) t.lines=await tabLines(t.s,t.tab,pause);}));   // four at a time: each may start a tmux process
   return {tabs:open.filter((t)=>t.lines),hidden:all.length-open.length,failed:open.filter((t)=>!t.lines).length};
@@ -81,7 +81,7 @@ function selectLine(term,lines,[i,start,len]){
   term.select(from%term.cols,y,to-from);
 }
 
-function openOutputSearch(){
+function openOutputSearch(only){   // only = {s,tab}: one terminal (⌘F under tmux)
   if(outSearch){outSearch.input.focus(); return;}
   closeModals("output");
   const pause=breather();
@@ -91,10 +91,11 @@ function openOutputSearch(){
   const toggle=(text)=>{const b=el("button","btn"); b.type="button"; b.textContent=text; b.setAttribute("aria-pressed","false");
     b.addEventListener("click",()=>{const on=b.getAttribute("aria-pressed")!=="true"; b.setAttribute("aria-pressed",on); b.classList.toggle("active",on); run();}); return b;};
   const cased=toggle("Match case"), regex=toggle("Regex"), isOn=(b)=>b.getAttribute("aria-pressed")==="true";
-  input.type="text"; input.placeholder="Search all output"; input.spellcheck=false; input.autocomplete="off"; input.setAttribute("aria-label","Search all output");
+  const label=only?"Find in this terminal":"Search all output";
+  input.type="text"; input.placeholder=label; input.spellcheck=false; input.autocomplete="off"; input.setAttribute("aria-label",label);
   x.type="button"; x.innerHTML=ICON.x; x.setAttribute("aria-label","Close");
   note.setAttribute("role","status"); around.hidden=true;
-  foot.textContent="Searches what the open terminals held when this window opened.";
+  foot.textContent="Searches what the open terminal"+(only?"":"s")+" held when this window opened.";
   const say=(t)=>{note.textContent=t;};
   const stop=()=>{worker?.terminate(); worker=null;};
   const close=()=>{seq++; stop(); clearTimeout(timer); o.remove(); outSearch=null; document.removeEventListener("keydown",onKey);};
@@ -168,7 +169,8 @@ function openOutputSearch(){
   input.addEventListener("input",()=>{clearTimeout(timer); timer=setTimeout(run,150);});
   input.addEventListener("keydown",(e)=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault(); run();}});
   x.addEventListener("click",close); o.addEventListener("mousedown",(e)=>{if(e.target===o)close();});
-  head.append(input,cased,regex,x); card.append(head,note,list,around,foot); o.append(card); asDialog(o,"Search all output"); document.body.append(o); document.addEventListener("keydown",onKey);
+  head.append(input,cased,regex,x); card.append(head,note,list,around,foot); o.append(card); asDialog(o,label); document.body.append(o); document.addEventListener("keydown",onKey);
   outSearch={input}; say("Type at least 2 characters."); input.focus();
-  read=readOutput(pause);
+  read=readOutput(pause,only);
+  const sel=only?.tab.term.getSelection(); if(sel&&sel.length<80&&!sel.includes("\n")){input.value=sel; input.select(); run();}   // as the find bar does
 }

@@ -55,19 +55,29 @@ const SECRET_PROMPT_RE=/(?:password|passphrase|token|secret|pin)[^\n]{0,40}:\s*$
 // tmux draws on the alternate screen itself, so the browser can't tell a full-screen program from the shell: under tmux the
 // server says so (`alt`, every poll, tab.tmuxAlt). Until its first word, treat a tmux tab as full-screen (quiet, never wrong).
 const fullScreen=(tab)=>tab.tmuxAlt===undefined?tab.term.buffer.active.type==="alternate":tab.tmuxAlt;
+// A pager that stays on the normal screen (`git log`) waits behind ":" or "(END)". Only asked while the typed line is empty: `scp host:` ends like that too.
+const pagerOpen=(tab)=>{const b=tab.term.buffer.active; return /(?::|\(END\))$/.test(b.getLine(b.baseY+b.cursorY)?.translateToString(false,0,b.cursorX)||"");};
 // What the terminal itself answers (TERM_REPLY_RE below, focus in/out) is not typing: tmux queries it at attach, and counting it
 // made the first command of a tmux tab "unreliable" and dropped.
 function trackInput(tab,d){
   if(TERM_REPLY_RE.test(d)||d==="\x1b[I"||d==="\x1b[O")return;
+  const ask=()=>{if(!tab.agent&&tab.tmuxAlt!==undefined)tab.conn?.cwd?.();};   // the server's word can be 1.5 s old: a poll now answers in ~60 ms, before a typed Enter
+  if(fullScreen(tab)||!tab.line&&pagerOpen(tab)){
+    // Keys for that program, not a command. Until we hear that it closed, a key may already be the shell's: then the line is incomplete, so it isn't recorded.
+    const closes=/[\r\n\x03\x04\x18\x1aqQZ]$/.test(d);
+    const asks=tab.pagerKey||!fullScreen(tab)&&/^[/?&:!-]/.test(d);   // the pager reads a line of its own ("/word") until Enter
+    tab.line=""; tab.lineBad=!closes||asks; tab.pagerKey=asks&&!/[\r\n\x03]$/.test(d); if(closes)ask();
+    return;
+  }
   if(d.includes("\x1b")||/[\x01-\x08\x0b-\x0c\x0e-\x1a]/.test(d)&&d!=="\x03"){tab.lineBad=true;return;}   // escape seq / other control key → line unreliable
-  if(!tab.line&&d>=" "&&!tab.agent&&tab.tmuxAlt!==undefined)tab.conn?.cwd?.();   // a line starts: the server's word can be 1.5 s old, so ask for a poll; it is here (~60 ms) before a typed Enter
+  if(!tab.line&&d>=" "||d==="\r")ask();   // a line starts (is it vim's?) or ends (did it open vim?)
   for(const ch of d){
     if(ch==="\r"||ch==="\n"){
       const cmd=tab.line.trim();
       if(cmd&&!tab.lineBad&&!tab.agent&&!fullScreen(tab)&&!SECRET_PROMPT_RE.test(tab.outTail||"")) tab.lastCmd=redactSecrets(cmd).slice(0,200);   // #313: `export API_KEY=…` must not sit in the footer
-      tab.line="";tab.lineBad=false;
+      tab.line="";tab.lineBad=!!tab.pagerKey;tab.pagerKey=false;   // Enter after "/word" in a pager: it may not show ":" again yet when "q" comes
     }else if(ch==="\x7f")tab.line=tab.line.slice(0,-1);
-    else if(ch==="\x03"){tab.line="";tab.lineBad=false;}
+    else if(ch==="\x03"){tab.line="";tab.lineBad=tab.pagerKey=false;}
     else if(ch>=" ")tab.line+=ch;
   }
 }
