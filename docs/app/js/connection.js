@@ -38,7 +38,7 @@ function noteShellOutput(s,tab){
 }
 function maybeNudge(s,tab){
   const r=running.get(s.id+tab.id); if(!r||r.nudged)return; r.nudged=true;
-  if(tab.agent||tab.term.buffer.active.type==="alternate")return;   // #309: an agent CLI / vim / less is meant to run; the offer is for plain shell commands
+  if(tab.agent||fullScreen(tab))return;   // #309: an agent CLI / vim / less is meant to run; the offer is for plain shell commands
   if(gameOv.classList.contains("open"))return;   // already playing — no offer needed
   // Note: fire even while you're watching the tab — waiting on a slow command IS the moment to offer a game.
   notifyToast("running",ICON.hourglass,"Still working…","\""+s.name+"\" running "+Math.round(NUDGE_MS/1000)+"s — play a game? "+kbd("⌘","⌥","G"),6000,
@@ -52,12 +52,19 @@ function fmtDur(ms){const s=Math.round(ms/1000);return s<60?s+"s":s<3600?Math.fl
 const ANSI_RE=/\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g;
 const PORT_RE=/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\]):(\d{2,5})\b/;
 const SECRET_PROMPT_RE=/(?:password|passphrase|token|secret|pin)[^\n]{0,40}:\s*$/i;
+// tmux draws on the alternate screen itself, so the browser can't tell a full-screen program from the shell: under tmux the
+// server says so (`alt`, every poll, tab.tmuxAlt). Until its first word, treat a tmux tab as full-screen (quiet, never wrong).
+const fullScreen=(tab)=>tab.tmuxAlt===undefined?tab.term.buffer.active.type==="alternate":tab.tmuxAlt;
+// What the terminal itself answers (TERM_REPLY_RE below, focus in/out) is not typing: tmux queries it at attach, and counting it
+// made the first command of a tmux tab "unreliable" and dropped.
 function trackInput(tab,d){
+  if(TERM_REPLY_RE.test(d)||d==="\x1b[I"||d==="\x1b[O")return;
   if(d.includes("\x1b")||/[\x01-\x08\x0b-\x0c\x0e-\x1a]/.test(d)&&d!=="\x03"){tab.lineBad=true;return;}   // escape seq / other control key → line unreliable
+  if(!tab.line&&d>=" "&&!tab.agent&&tab.tmuxAlt!==undefined)tab.conn?.cwd?.();   // a line starts: the server's word can be 1.5 s old, so ask for a poll; it is here (~60 ms) before a typed Enter
   for(const ch of d){
     if(ch==="\r"||ch==="\n"){
       const cmd=tab.line.trim();
-      if(cmd&&!tab.lineBad&&!tab.agent&&tab.term.buffer.active.type!=="alternate"&&!SECRET_PROMPT_RE.test(tab.outTail||"")) tab.lastCmd=redactSecrets(cmd).slice(0,200);   // #313: `export API_KEY=…` must not sit in the footer
+      if(cmd&&!tab.lineBad&&!tab.agent&&!fullScreen(tab)&&!SECRET_PROMPT_RE.test(tab.outTail||"")) tab.lastCmd=redactSecrets(cmd).slice(0,200);   // #313: `export API_KEY=…` must not sit in the footer
       tab.line="";tab.lineBad=false;
     }else if(ch==="\x7f")tab.line=tab.line.slice(0,-1);
     else if(ch==="\x03"){tab.line="";tab.lineBad=false;}

@@ -966,7 +966,9 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   (hover for the full text) and, for dev servers, a **globe icon** in the footer action group, left of the snippet icon (tooltip = the port; click opens `http://localhost:PORT` in a new tab when termdeck itself is open on localhost; over a tunnel/proxy such as Tailscale Serve that port isn't reachable from your device, so it's info only). **Right-click** the globe for *Open*, *Copy URL* and, last, *Stop server*: `POST /api/stop-port` takes only the terminal id + port, finds the listener with `lsof`, and SIGTERMs it only if it is the terminal's own shell tree (404 otherwise; macOS/Linux, not Windows). Both are
   heuristics kept deliberately conservative: the command is what you *typed* at Enter, recorded only when the line was plain
   typing (backspace OK; history recall, tab-complete or cursor keys make it unreliable, so nothing is recorded), not in a
-  full-screen app or agent tab, and not answering a `password:`/`passphrase:`/`token:`-style prompt. Known secret shapes typed as arguments (`export API_KEY=…`) show as `[REDACTED]` (pattern based, best effort). The port is the latest
+  full-screen app or agent tab (under tmux, which draws on the alternate screen itself, the server tells the browser per poll whether a program
+  inside the pane — vim, less — is open, `{type:'alt'}` from the 1.5 s tmux poll; the first key of a line asks for a fresh one, ~60 ms, so only a line pasted together with its Enter
+  can meet an old answer; the same flag decides the *Still working…* offer), and not answering a `password:`/`passphrase:`/`token:`-style prompt. Known secret shapes typed as arguments (`export API_KEY=…`) show as `[REDACTED]` (pattern based, best effort). The port is the latest
   `localhost` / `127.0.0.1` / `0.0.0.0` / `[::1]` `:PORT` in the current output (ANSI stripped; on reattach only the screen
   tail is scanned) and clears when the prompt returns. Browser-only, per tab, never sent to the server or saved.
 - 🔌 **`termdeck uninstall`** — removes what termdeck set up, after one confirmation listing every step (`--dry-run`

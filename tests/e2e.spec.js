@@ -1532,6 +1532,9 @@ test.describe('live backend', () => {
     await page.keyboard.type('echo hi'); await page.keyboard.press('Backspace');             // backspace edits are honoured
     await page.keyboard.type('ey\n');                                                     // (a real key: Firefox drops a typed \x7f)
     await expect(page.locator('.win .badge.cmd').first()).toHaveText('$ echo hey');
+    // a server that comes back without tmux: its earlier word about full-screen programs is dropped
+    await page.evaluate(() => { const t = [...sessions.values()][0].tabs[0]; t.tmuxAlt = false; t.conn.close(); });
+    await expect.poll(() => page.evaluate(() => [...sessions.values()][0].tabs[0].tmuxAlt)).toBeUndefined();
   });
 
   test('a reload replays old terminal queries without answering them again (no stray "1;2c0;276;0c" typed into the shell)', async ({ page }) => {
@@ -2194,6 +2197,36 @@ test.describe('still-working nudge (#309)', () => {
     expect(await nudges()).toBe(1);
     // closing the window clears the tracked command
     expect(await page.evaluate("const s=[...sessions.values()][0], t=activeTab(s); markRunning(s,t); const k=s.id+t.id, had=running.has(k); closeSession(s); [had, running.has(k)]")).toEqual([true, false]);
+  });
+});
+
+test.describe('last command and nudge under tmux (#22, #309)', () => {
+  // tmux draws on the alternate screen itself; the server's `alt` word (tab.tmuxAlt) says whether a program inside it does.
+  test('the footer and the nudge follow the server flag, not the xterm screen', async ({ page }) => {
+    await boot(page, '/?demo');
+    const run = (js) => page.evaluate(`const s=[...sessions.values()][0], t=activeTab(s); t.agent=false; ${js}`);
+    const type = (text, before = '') => run(`t.line=''; t.lineBad=false; window.polls=0; t.conn.cwd=()=>window.polls++; ${before}; for(const c of ${JSON.stringify(text)})trackInput(t,c); updateCmdBadges(s); t.lastCmd`);
+    const nudges = () => page.locator('.toast', { hasText: 'Still working' }).count();
+    await run("t.term.write('\\x1b[?1049h'); 0");   // tmux's own screen
+    await expect.poll(() => run("t.term.buffer.active.type")).toBe('alternate');
+    expect(await type('ls\r', 't.tmuxAlt=undefined; t.lastCmd=undefined')).toBeUndefined();   // before the server's first word: quiet
+    // tmux's queries get answered by the terminal: not typing
+    expect(await type('ls\r', "t.tmuxAlt=false; trackInput(t,'\\x1b[I'); trackInput(t,'\\x1b[?1;2c')")).toBe('ls');
+    await expect(page.locator('.badge.cmd').first()).toHaveText('$ ls');
+    expect(await run('window.polls')).toBe(1);        // one fresh look per line, not per key
+    expect(await type('vim a\r')).toBe('vim a');      // the command that opens a full-screen program counts
+    // the answer to that look arrives mid-line: vim has just opened, or has just closed
+    expect(await type(':q\r', 't.conn.cwd=()=>{t.tmuxAlt=true}')).toBe('vim a');
+    expect(await type('pwd\r', 't.conn.cwd=()=>{t.tmuxAlt=false}')).toBe('pwd');
+    // an agent tab and a secret prompt record nothing
+    expect(await type('hello\r', 't.agent=true')).toBe('pwd');
+    expect(await type('hunter2\r', "t.outTail='Password: '")).toBe('pwd');
+    // the nudge: quiet in vim, offered for a plain command
+    await run("t.outTail=''; t.tmuxAlt=true; markRunning(s,t); maybeNudge(s,t); 0");
+    await page.waitForTimeout(300);
+    expect(await nudges()).toBe(0);
+    await run("t.tmuxAlt=false; markRunning(s,t); maybeNudge(s,t); 0");
+    await expect.poll(nudges).toBe(1);
   });
 });
 

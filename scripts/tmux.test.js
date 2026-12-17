@@ -62,6 +62,14 @@ setTimeout(() => { console.error('tmux.test: timed out'); cleanup(1); }, 60000).
     c.ws.send(JSON.stringify({ type: 'input', data: `cd '${sub}'\r` }));
     assert.ok(await until(() => c.msgs.some((m) => m.type === 'cwd' && m.cwd === fs.realpathSync(sub))), 'cwd change reported');
 
+    // #22/#309: tmux itself is on the alternate screen, so the browser is told per poll whether a program INSIDE the pane is
+    // (vim, less): {type:'alt', on}. false at the prompt, true once something enters the alternate screen, false after it leaves.
+    const alt = () => c.msgs.filter((m) => m.type === 'alt').map((m) => m.on).pop();
+    assert.ok(await until(() => alt() === false), 'alt:false at the prompt');
+    c.ws.send(JSON.stringify({ type: 'input', data: "printf '\\033[?1049h'; sleep 4; printf '\\033[?1049l'\r" }));
+    assert.ok(await until(() => alt() === true), 'alt:true while a full-screen program is open');
+    assert.ok(await until(() => alt() === false, 12000), 'alt:false after it left');
+
     // #34: with the snippet from docs/shell-integration.md the folder is read right after each `cd`, not at the next 1.5 s
     // poll. Six in a row would take at least five polls (7.5 s) without it.
     const doc = fs.readFileSync(path.join(__dirname, '..', 'docs', 'shell-integration.md'), 'utf8');
