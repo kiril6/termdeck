@@ -650,6 +650,15 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
     `fatal error:` / `fatal:`, Rust's `panicked at`, Node's `Uncaught` and its closing `Node.js v…` line. The word "error" in a sentence never
     counts. Anything else that fails (`npm test`, `grep` without a match) needs the exit code.
   Agent tabs are left out: agents run into failing commands all the time and handle them. Display only, nothing is stored or sent.
+- 🖥️ **Notifications from any program (#353)** — a program that asks its terminal for a notification with an escape sequence (`OSC 9`, `OSC 777;notify`
+  or kitty's `OSC 99`) gets a *Notification* toast with its text, the native notification and an entry in the history. Lets an agent CLI
+  without termdeck's hooks tell you it is done; most need a setting for it, see
+  [docs/agent-hooks.md](docs/agent-hooks.md#notifications-without-hooks). Under tmux (3.3 or newer) only sequences wrapped for tmux arrive.
+  - The text is the program's: control and direction-changing characters are removed, 200 characters at most, never parsed, hidden by the
+    privacy shield. The toast's title is always *Notification*, so printed text can't pose as *Needs approval*, and it never changes a
+    tab's state. One per terminal every 5 s; more are dropped.
+  - No toast while you watch that tab (the history still lists it), for a replayed buffer, or in a tab whose agent reports through hooks.
+    `OSC 9;4` progress and other numbered `OSC 9` commands are ignored. Not sent to the phone webhook.
 - 🖥️ Attention indicators on tabs/dock chips for background output.
 - 🖥️ **Snooze notifications (#284)** — palette: *Snooze notifications 30 min / 1 h / until I turn them on*, *Resume
   notifications*. While snoozed there are no *Done*, *Failed*, *Waiting on you*, *Needs approval* or *Still working* toasts, no native
@@ -661,7 +670,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   separate switch); a server restart forgets it until the page next loads.
 - 🖥️ **Notification history (#352)** — **Sessions → History** (beside *Queue* and *Grid*, also in the Live overview header;
   palette → *Notification history*) lists the last 100 *Done*, *Failed*, *Waiting on you*, *Needs approval* and *Still working*
-  notifications (alerts from scripts, #224, too), newest first, with project, window, tab and time, including those held back by a snooze. The button counts the
+  notifications (alerts from scripts, #224, and programs, #353, too), newest first, with project, window, tab and time, including those held back by a snooze. The button counts the
   unread ones. Looking at a tab (or closing it) marks its entries read, *Mark all read* clears the rest, and an event on the tab you are already
   watching is never unread. Clicking an entry opens its tab; an entry whose tab was closed stays listed (*closed*) but leads
   nowhere. **Jump to latest unread** (`⌘⌥Y`, palette) opens the tab behind the newest unread entry, in any project; pressing it

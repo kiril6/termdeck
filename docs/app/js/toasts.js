@@ -70,7 +70,7 @@ const SNOOZE_KEY="td.snooze.v1", SNOOZE_FOREVER=Number.MAX_SAFE_INTEGER;   // va
 let snoozeTimer=0, snoozeTally={};
 function snoozeEnd(){try{return +localStorage.getItem(SNOOZE_KEY)||0;}catch{return 0;}}
 const snoozed=()=>snoozeEnd()>Date.now();
-// kind: "done" | "waiting" | "approval" | "running" | "limit" — counted for the summary shown on resume.
+// kind: "done" | "failed" | "waiting" | "approval" | "running" | "limit" | "note" — counted for the summary shown on resume.
 // src: {s,tab,note?} — the terminal it is about (a plan limit: just {path}), for the history (Sessions → History). Recorded while snoozed too.
 function notifyToast(kind,icon,title,msg,ms,onClick,src){
   recordNotice(kind,title,src);
@@ -131,7 +131,7 @@ function snoozeTick(){
     if(end){   // it ran out (or was cancelled): clear it, say what was held back
       try{localStorage.removeItem(SNOOZE_KEY);}catch{}
       snoozeSync(0);
-      const parts=[["done","finished"],["failed","failed"],["waiting","waiting"],["approval","need approval"],["running","still running"],["limit","plan limit"]].filter(([k])=>snoozeTally[k]).map(([k,w])=>snoozeTally[k]+" "+w);
+      const parts=[["done","finished"],["failed","failed"],["waiting","waiting"],["approval","need approval"],["running","still running"],["limit","plan limit"],["note","other"]].filter(([k])=>snoozeTally[k]).map(([k,w])=>snoozeTally[k]+" "+w);
       snoozeTally={};
       toast(ICON.bell,"Notifications back on",parts.length?"While snoozed: "+parts.join(", "):"Snooze ended",5000);
     }

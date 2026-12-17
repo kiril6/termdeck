@@ -1419,6 +1419,21 @@ test.describe('live backend', () => {
     expect(await first('return t.cmd.code')).toBe(null); await expect(page.locator('.chip.failed')).toHaveCount(0);
   });
 
+  test('a notification sequence from a running command: no early Done, and not again after a reload (#353)', async ({ page }) => {
+    await boot(page, '/');
+    await page.evaluate('createSession({})'); await expect(page.locator('.win')).toHaveCount(2);
+    const first = (js) => page.evaluate(`(()=>{const s=[...sessions.values()][0], t=activeTab(s); ${js}})()`);
+    await expect.poll(() => first('return t.status')).toBe('live'); await first('focusWindow(s); t.term.focus()');
+    await page.waitForTimeout(500); await page.evaluate('doneCooldown.clear()');
+    await page.keyboard.type("sleep 1; printf '\\033]9;halfway\\a'; sleep 3\n"); await page.evaluate('focusWindow([...sessions.values()][1])');
+    const note = page.locator('.toast', { hasText: 'halfway' }), done = page.locator('.toast', { hasText: 'Done' });
+    await expect(note).toHaveCount(1); await page.waitForTimeout(500); await expect(done).toHaveCount(0);   // its BEL is not "the command finished"
+    await expect(done).toHaveCount(1);
+    await page.reload(); await expect(page.locator('.win')).toHaveCount(2);
+    await expect.poll(() => first('return t.status==="live"&&/halfway/.test(tabTail(t,9))')).toBe(true);
+    await page.waitForTimeout(500); await expect(note).toHaveCount(0); expect(await page.evaluate('notices.length')).toBe(0);
+  });
+
   test('plan limits: a reading from the CLI reaches the gauge and outlives a reload (#282)', async ({ page }) => {
     const ids = [];
     page.on('websocket', (ws) => { const m = /[?&]id=([^&]+)/.exec(ws.url()); if (m) ids.push(decodeURIComponent(m[1])); });
@@ -2188,6 +2203,51 @@ test.describe('failed commands (#48)', () => {
     expect(await command(page, 'bash: x: command not found\r\n')).toBe(false);
     await redraw(); await expect(chip).toHaveCount(0);                                             // nor without exit codes
     await page.evaluate('activeTab([...sessions.values()][0]).agent=true'); expect(await command(page, '', exit(1))).toBe(false);
+  });
+});
+
+test.describe('notifications from escape sequences (#353)', () => {
+  // Window "alpha" prints, "beta" has the focus. Every call starts outside the rate limit.
+  const setup = async (page) => {
+    await boot(page, '/?demo');
+    await page.evaluate("{ const a=[...sessions.values()][0]; a.name='alpha'; createSession({}); const b=[...sessions.values()][1]; b.name='beta'; focusWindow(b); }");
+    await expect(page.locator('.win')).toHaveCount(2);
+  };
+  const notes = (page, ...chunks) => page.evaluate(async (chunks) => {
+    const { t, list } = window.eval("(()=>({t:[...sessions.values()][0].tabs[0],list:()=>notices.filter((e)=>e.kind==='note')}))()");
+    const before = list().length; t.noteAt = 0;
+    for (const c of chunks) await new Promise((ok) => t.term.write(c, ok));
+    return list().slice(0, list().length - before).map((e) => e.note);
+  }, chunks);
+  const toasts = (page) => page.locator('.toast', { has: page.locator('.t-title', { hasText: /^Notification$/ }) });   // not the offer of desktop notifications
+
+  test('what real programs send: one notification each, also in parts; other commands are not notifications', async ({ page }) => {
+    await setup(page);
+    expect(await notes(page, '\x1b]9;Claude is waiting for your input\x07')).toEqual(['Claude is waiting for your input']);
+    await expect(toasts(page)).toContainText('"alpha": Claude is waiting for your input');
+    expect(await notes(page, '\x1b]777;notify;Claude Code;a; b\x07')).toEqual(['Claude Code: a; b']);
+    expect(await notes(page, '\x1b]99;i=3969:d=0:p=title;Claude Code\x1b\\', '\x1b]99;i=3969:p=body;Claude is waiting for your input\x1b\\', '\x1b]99;i=3969:d=1:a=focus;\x1b\\')).toEqual(['Claude Code: Claude is waiting for your input']);
+    expect(await notes(page, '\x1b]99;;Hello\x1b\\')).toEqual(['Hello']);
+    expect(await notes(page, '\x1b]99;e=1;Z3LDvMOfZQ==\x1b\\')).toEqual(['grüße']);
+    expect(await notes(page, '\x1b]9;Split ', 'in two\x07')).toEqual(['Split in two']);
+    expect(await notes(page, '\x1b]9;4;1;50\x07', '\x1b]9;4;0\x07', '\x1b]9;9;C:\\x\x07', '\x1b]9;\x07', '\x1b]777;other;x\x07', '\x1b]777\x07', '\x1b]99;p=?;\x1b\\', '\x1b]99;i=1:p=close;\x1b\\', '\x1b]99;e=1;%%%\x1b\\', '\x1b]99\x1b\\')).toEqual([]);
+  });
+
+  test('the text is not trusted, and who is told', async ({ page }) => {
+    await setup(page);
+    expect(await notes(page, '\x1b]777;notify;Needs approval;<img src=x onerror=alert(1)>\u202e\u0007')).toEqual(['Needs approval: <img src=x onerror=alert(1)>']);
+    await expect(toasts(page).locator('.t-title')).toHaveText('Notification');                      // its title is ours
+    await expect(toasts(page).locator('.t-msg')).toContainText('<img src=x'); await expect(page.locator('.toast img')).toHaveCount(0);
+    expect((await notes(page, '\x1b]9;' + 'x'.repeat(5000) + '\x07'))[0]).toHaveLength(200);
+    expect(await notes(page, '\x1b]9;one\x07\x1b]9;two\x07')).toEqual(['one']);                     // one in 5 s
+    expect(await page.evaluate('(({waiting,approval,agent})=>[!!waiting,!!approval,!!agent])([...sessions.values()][0].tabs[0])')).toEqual([false, false, false]);
+    const tab = (js) => page.evaluate(`{ const s=[...sessions.values()][0], t=s.tabs[0]; ${js} }`);
+    await tab('t.evt={type:"stop"}'); expect(await notes(page, '\x1b]9;hooks tell more\x07')).toEqual([]);
+    await tab('t.evt=null; t.muteReplies=true'); expect(await notes(page, '\x1b]9;replayed\x07')).toEqual([]);
+    await tab('t.muteReplies=false; t.shield=true'); await notes(page, '\x1b]9;secret\x07');
+    await expect(toasts(page).last()).toBeVisible(); await expect(page.locator('.toast', { hasText: 'secret' })).toHaveCount(0);
+    await tab('t.shield=false; focusWindow(s)'); expect(await notes(page, '\x1b]9;watched\x07')).toEqual(['watched']);
+    await expect(page.locator('.toast', { hasText: 'watched' })).toHaveCount(0); expect(await page.evaluate('notices[0].read')).toBe(true);
   });
 });
 
