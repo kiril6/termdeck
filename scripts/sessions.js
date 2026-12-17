@@ -175,6 +175,7 @@ const MAX_COLS = 1000, MAX_ROWS = 500;                   // far beyond any scree
 function clampInt(v, d, max) { const n = parseInt(v, 10); return Number.isFinite(n) && n > 0 ? Math.min(n, max) : d; }
 function baseName(p)    { return String(p).split(/[\\/]/).pop(); }
 const VALID_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const HISTORY_LINES = 20000;   // most lines of one terminal that /api/history returns (tmux itself keeps 2000 unless told otherwise)
 function genId()        { return 's' + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
 
 // ── live cwd tracking ──
@@ -439,6 +440,22 @@ function createSessions({ pty, live, approvals, secret, home, logDir, safeDir })
     execFile('tmux', ['kill-session', '-t', tmuxTarget(name)], () => {});
     return true;
   }
+  // What tmux keeps of an open terminal, as text (#228). The browser can't search it: tmux draws on the alternate screen,
+  // so the browser holds only the rows it shows. Only ids in `live`, by the server's own name for them. cb(err, text), text null = no tmux here.
+  function history(id, cb) {
+    const name = VALID_ID.test(id) && live.get(id)?.tmuxName;
+    if (!name) return cb(null, null);
+    const t = tmuxTarget(name, true), opts = { timeout: 5000, maxBuffer: 64 * 1024 * 1024 };
+    const capture = (...a) => ['capture-pane', '-p', '-J', '-t', t, ...a];   // -J: a line wrapped over several rows comes back as one
+    const from = ['-S', '-' + HISTORY_LINES];
+    execFile('tmux', ['display-message', '-p', '-t', t, '#{alternate_on} #{history_size}'], opts, (err, state) => {
+      if (err) return cb(err);
+      const [full, past] = String(state).trim().split(' ').map(Number);
+      // Behind a full-screen program (vim, less) the shell's own screen is kept apart: it goes between the history and the program.
+      execFile('tmux', !full ? capture(...from) : [...(past ? [...capture(...from, '-E', '-1'), ';'] : []), ...capture('-a', '-q'), ';', ...capture()],
+        opts, (e, out) => cb(e, out));
+    });
+  }
   // td_* tmux sessions nothing is attached to and no live terminal owns: what is left after a window closed with no
   // server to hear it. (Right after a server restart this also lists shells the browser is about to reattach, so the
   // client drops the ones its own windows use.)
@@ -487,7 +504,7 @@ function createSessions({ pty, live, approvals, secret, home, logDir, safeDir })
     handleConnection,
     setAgentUrl: (u) => { AGENT_URL = u; },   // fixed at listen(); shells started after it carry it as TD_URL
     tmuxOk: () => TMUX_OK,
-    killById, listOrphans, killOrphans,
+    killById, listOrphans, killOrphans, history,
   };
 }
 
