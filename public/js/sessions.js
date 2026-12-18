@@ -416,9 +416,9 @@ function addTab(s, opts){
   // Double-click the tab name to rename (in-session; tab names aren't persisted across reloads). Same pattern as project tabs.
   wtName.title="Double-click to rename";
   wtName.addEventListener("dblclick",(e)=>{e.stopPropagation(); wtName.contentEditable="true"; wtName.focus(); document.getSelection().selectAllChildren(wtName);});
-  const commitTabName=()=>{wtName.contentEditable="false"; tab.name=wtName.textContent.trim()||tab.name; wtName.textContent=tab.name; if(tab.agent) updateAgentOverview(); scheduleSave();};
+  const commitTabName=()=>{wtName.contentEditable="false"; const n=wtName.textContent.trim(); if(n&&n!==tabName(tab)) tab.name=n; showTabName(s,tab); scheduleSave();};
   wtName.addEventListener("blur",commitTabName);
-  wtName.addEventListener("keydown",(e)=>{if(e.key==="Enter"){e.preventDefault();wtName.blur();} if(e.key==="Escape"){wtName.textContent=tab.name;wtName.blur();} e.stopPropagation();});
+  wtName.addEventListener("keydown",(e)=>{if(e.key==="Enter"){e.preventDefault();wtName.blur();} if(e.key==="Escape"){wtName.textContent=tabName(tab);wtName.blur();} e.stopPropagation();});
 
   if(!s.isLog){
     term.onData((d)=>{
@@ -487,6 +487,7 @@ function addTab(s, opts){
   let cwdAsk=0;
   term.parser.registerOscHandler(7,()=>{ cwdAsk||=setTimeout(()=>{cwdAsk=0; tab.conn?.cwd?.();},100); return true; });
   wireOscNotify(s,tab);
+  term.onTitleChange((t)=>{if(tab.tmuxAlt===undefined) agentTitle(s,tab,t);});   // in tmux the server reports the title
   if(!LIVE){tab.conn=demoShell(tab,term,s.isLog); setTabStatus(s,tab,"demo"); s.badgeShell.textContent="demo";}
   else openTabWS(s,tab);
 
@@ -526,7 +527,7 @@ function switchTab(s,tid){
     t.wt.classList.toggle("active",on);
     if(on){t.wt.scrollIntoView({inline:"nearest",block:"nearest"}); focusTermSoon(t);}   // (also spares a tab name being renamed: dblclick fires after this)
   });
-  updTabEdges(s.wtabsTrack); mxShieldBtn(s);
+  updTabEdges(s.wtabsTrack); mxShieldBtn(s); showChipName(s);
   const tab=s.tabs.find((t)=>t.id===tid);
   if(tab){
     clearTabAttn(s,tab);

@@ -50,7 +50,7 @@ function buildOverview(){
       // (label in name), since the output preview shows text the label can't carry. A click anywhere still jumps.
       const tile=el("div","ov-tile "+st);
       const hd=el("button","ov-tile-h"), dot=el("span","ov-dot"), nm=el("span","ov-name"), sl=el("span","ov-state");
-      nm.textContent=(s.name||"session")+" \u00b7 "+(tab.name||"tab");
+      nm.textContent=(s.name||"session")+" \u00b7 "+tabName(tab);
       sl.textContent=st==="approval"?"needs approval":st==="run"?"running":st;
       const go=el("span","ov-go"); go.textContent="Open \u21b5"; go.setAttribute("aria-hidden","true");
       hd.type="button"; hd.append(dot,nm); const lab=tabLabel(tab); if(lab){const l=el("span","ov-label"); l.textContent=l.title=lab; hd.append(l);} hd.append(go,sl);

@@ -371,7 +371,7 @@ function mxVeilRestyleOne(s,t){
   const pill=m.el.querySelector(".mx-pill");
   if(cover&&!pill){   // name + elapsed only: no command or file text on top of a cover
     const p=el("div","mx-pill"), nm=el("span","mx-pill-name"), tm=el("span","mx-pill-time"), off=el("button","mx-pill-off");
-    nm.textContent=(s.name||"session")+" \u00b7 "+(t.name||"tab");
+    nm.textContent=(s.name||"session")+" \u00b7 "+tabName(t);
     off.type="button"; off.innerHTML=ICON.eyeOff; off.title="Turn off the working effect for this tab"; off.setAttribute("aria-label",off.title);
     off.addEventListener("click",(e)=>{e.stopPropagation(); t.noVeil=true; scheduleSave(); m.manual=false; mxVeilHide(t);});
     p.append(nm,tm,off); m.el.append(p); m.time=tm;

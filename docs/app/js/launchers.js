@@ -330,7 +330,7 @@ async function pickTarget(note,prefProject,exclude,hint){
   if(!c.length){toast(ICON.warn,"No live terminal","Open an agent (palette \u2192 AI CLI) or a shell first",4500);return null;}
   const rank=(x)=>(x.t.agent?0:2)+(x.s.project===prefProject?0:1);
   c.sort((a,b)=>rank(a)-rank(b)||(tabSeen.get(b.t)||0)-(tabSeen.get(a.t)||0));
-  const label=(x)=>(x.t.agent?"Agent":"Shell")+" \u2014 "+(projects.get(x.s.project)?.name||"project")+" \u00b7 "+(x.s.name||"window")+" \u00b7 "+(x.t.name||"tab");
+  const label=(x)=>(x.t.agent?"Agent":"Shell")+" \u2014 "+(projects.get(x.s.project)?.name||"project")+" \u00b7 "+(x.s.name||"window")+" \u00b7 "+tabName(x.t);
   const v=await inputModal("Send to which terminal?",[
     {type:"note",label:note+"\n\nIt is typed into the terminal\u2019s input but NOT run \u2014 "+hint+"."+(c.some((x)=>x.t.agent)?"":"\n\nNo agent tab is open; showing live shells.")},
     {key:"i",label:"Target",type:"select",options:c.map((x,i)=>({value:String(i),label:label(x)}))},
@@ -354,7 +354,7 @@ async function sendToAgent({text,build,prefProject,exclude,intro="Quoted content
   t.conn.send(bp?"\x1b[200~"+msg+"\x1b[201~":msg);
   closeFileViewer(); hideSendBtn();
   revealWindow(s); switchTab(s,t.id);
-  toast(ICON.bot,"Sent to \u201c"+(t.name||s.name)+"\u201d",n+" line"+(n===1?"":"s")+" typed \u2014 "+hint,5000);
+  toast(ICON.bot,"Sent to \u201c"+tabName(t)+"\u201d",n+" line"+(n===1?"":"s")+" typed \u2014 "+hint,5000);
   return true;
 }
 let fvMode="file", fvRoot="", fvProject=null;

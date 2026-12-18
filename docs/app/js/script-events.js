@@ -1,5 +1,5 @@
 // TermDeck frontend: what a script inside a terminal sends with `termdeck status | notify | ask` (#224), and the
-// notifications any program asks its terminal for with an escape sequence (#353).
+// notifications any program asks its terminal for with an escape sequence (#353), and the session name an agent puts in the title (#285).
 // One of the classic scripts in public/js/, loaded in order by index.html and sharing one global scope.
 "use strict";
 
@@ -34,6 +34,29 @@ function oscNotify(s,tab,title,body){
   const src={s,tab,note:text};
   if(watchingTab(s,tab)) recordNotice("note","Notification",src);   // in the history, already read
   else notifyToast("note",ICON.bell,"Notification","\""+s.name+"\""+(tabShielded(s,tab)?"":": "+text),6000,()=>revealTab(s,tab),src);
+}
+// ── An agent's session name on its tab (#285) ───────────────────────────────
+// Claude Code's terminal title is "✳ <session name>" (a braille spinner may stand in for the star while it works) and is
+// emptied when it exits. Other CLIs put a status or the folder there, so only this form counts. A name you gave the tab wins.
+const tabName=(tab)=>tab.title&&/^tab \d+$/.test(tab.name)?tab.title:tab.name||"tab";
+function agentTitle(s,tab,title){
+  if(/^[\u2800-\u28ff] /.test(title)) return;
+  const name=/^\u2733\ufe0f? (.+)$/su.exec(title)?.[1].replace(/[\p{Cc}\p{Cf}\s]+/gu," ").trim()||"";
+  setTabTitle(s,tab,name==="Claude Code"?"":[...name].slice(0,60).join(""));   // the title before the session has a name
+}
+function setTabTitle(s,tab,name){
+  if(name===(tab.title||"")) return;
+  tab.title=name; showTabName(s,tab);
+}
+function showTabName(s,tab){
+  const n=tabName(tab);
+  if(!tab.wtName.isContentEditable) tab.wtName.textContent=n;
+  tab.wtName.title=n===tab.name?"Double-click to rename":n+" \u00b7 named by the agent \u00b7 double-click to rename";
+  updTabEdges(s.wtabsTrack); showChipName(s); updateAgentOverview();
+}
+function showChipName(s){
+  const t=activeTab(s), auto=!!t?.title&&tabName(t)===t.title;
+  s.cname.textContent=s.name+(auto?" \u00b7 "+t.title:""); s.cname.title=auto?s.cname.textContent:"";
 }
 function wireOscNotify(s,tab){
   const on=(code,fn)=>tab.term.parser.registerOscHandler(code,(d)=>{fn(d); return true;});

@@ -70,6 +70,16 @@ setTimeout(() => { console.error('tmux.test: timed out'); cleanup(1); }, 60000).
     assert.ok(await until(() => alt() === true), 'alt:true while a full-screen program is open');
     assert.ok(await until(() => alt() === false, 12000), 'alt:false after it left');
 
+    // #285: tmux keeps the terminal title for itself, so the same poll reports it, whole: accents, double spaces and "//" too.
+    // A title can't pass for the folder.
+    const title = () => c.msgs.filter((m) => m.type === 'alt').map((m) => m.title).pop();
+    const cwds = c.msgs.filter((m) => m.type === 'cwd').length;
+    fs.writeFileSync(path.join(home, 'title.sh'), "printf '\\033]0;✳ café — 日本  a//etc\\007'; sleep 3; printf '\\033]0;\\007'\n");   // a file: bash without a UTF-8 locale mangles typed accents
+    c.ws.send(JSON.stringify({ type: 'input', data: `sh '${home}/title.sh'\r` }));
+    assert.ok(await until(() => title() === '✳ café — 日本  a//etc'), 'the title is reported: ' + title());
+    assert.ok(await until(() => title() === '', 12000), 'and that it was cleared');
+    assert.strictEqual(c.msgs.filter((m) => m.type === 'cwd').length, cwds, 'the folder did not change');
+
     // #34: with the snippet from docs/shell-integration.md the folder is read right after each `cd`, not at the next 1.5 s
     // poll. Six in a row would take at least five polls (7.5 s) without it.
     const doc = fs.readFileSync(path.join(__dirname, '..', 'docs', 'shell-integration.md'), 'utf8');
