@@ -22,7 +22,7 @@ function getAgentQueue(){
     if(a.rank!==b.rank) return a.rank-b.rank;
     const pa=a.pName.localeCompare(b.pName); if(pa!==0) return pa;
     const sa=(a.s.name||"").localeCompare(b.s.name||""); if(sa!==0) return sa;
-    return (a.tab.name||"").localeCompare(b.tab.name||"");
+    return tabName(a.tab).localeCompare(tabName(b.tab));
   });
   return list;
 }
@@ -123,7 +123,7 @@ function renderAgentList(queue){
     const dot=el("span","agent-row-dot");
     const info=el("div","agent-row-info");
     const path=el("div","agent-row-path");
-    path.textContent=pName+" · "+(s.name||"session")+" · "+(tab.name||"tab");
+    path.textContent=pName+" · "+(s.name||"session")+" · "+tabName(tab);
     path.title=path.textContent;
     const st=el("div","agent-row-state");
     st.textContent=state==="approval"?"needs approval":state;
@@ -379,7 +379,7 @@ function openTabWS(s,tab){
     }else if(m.type==="cwd"){          // live cwd: shell cd'd — backend polled the new dir
       if(m.cwd){tab.cwd=m.cwd; if(s.activeTabId===tab.id) setCwdBadge(s,m.cwd); if(followTerm&&sidebarOpen&&focusedId===s.id) followTree();}
     }else if(m.type==="alt"){          // tmux only: a full-screen program (vim, less) runs inside the shell, polled by the server
-      tab.tmuxAlt=!!m.on;
+      tab.tmuxAlt=!!m.on; if(typeof m.title==="string") agentTitle(s,tab,m.title);
     }else if(m.type==="git"){
       tab.git=m.git; if(s.activeTabId===tab.id) fillGit(s.badgeGit,m.git);
     }else if(m.type==="error"&&m.code==="panel_cap_reached"){
@@ -395,7 +395,7 @@ function openTabWS(s,tab){
       tab.exited=true; setTabStatus(s,tab,"dead");
       tab.term.write("\r\n\x1b[33m[opened on another device — click ⟳ to use it here]\x1b[0m\r\n");
     }else if(m.type==="exit"){
-      tab.exited=true; setTabStatus(s,tab,"dead");
+      tab.exited=true; setTabStatus(s,tab,"dead"); setTabTitle(s,tab,"");
       if(tab.agent) updateAgentOverview();
       tab.term.write("\r\n\x1b[2m[process exited \u2014 click \u27f3 to restart]\x1b[0m\r\n");
       announceExit(s,tab);   // coalesced: a burst (e.g. mass reattach after long away) becomes ONE toast

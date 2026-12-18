@@ -903,7 +903,7 @@ body.win-dragging,body.win-dragging *{cursor:grabbing!important;}
 .chip .cled.dead{background:var(--dead);}
 .chip.drag-over{border-color:var(--accent);}
 .chip.dragging{opacity:.3;cursor:grabbing;}
-.chip .cname{max-width:120px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.chip .cname{max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .chip .cmove{width:24px;height:24px;border:0;border-radius:4px;background:transparent;
   color:var(--muted);cursor:pointer;font-size:11px;display:grid;place-items:center;}
 .chip .cmove:hover{background:var(--line);color:var(--accent-text);}

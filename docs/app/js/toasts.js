@@ -84,7 +84,7 @@ function notifyToast(kind,icon,title,msg,ms,onClick,src){
    ════════════════════════════════════════════════ */
 const NOTICE_MAX=100;
 let notices=[], noticeSeq=0;
-const noticePath=(s,tab)=>(projects.get(s.project)?.name||"project")+" · "+(s.name||"session")+" · "+(tab.name||"tab");
+const noticePath=(s,tab)=>(projects.get(s.project)?.name||"project")+" · "+(s.name||"session")+" · "+tabName(tab);
 const watchingTab=(s,tab)=>focusedId===s.id&&s.activeTabId===tab.id&&!s.minimized&&s.project===activeProject&&document.hasFocus();
 function recordNotice(kind,title,src){
   const {s,tab,note}=src||{};

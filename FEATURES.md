@@ -21,6 +21,13 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   appears for 4s when a drag/resize ends against another window, or when you tap on a shared edge; it is
   larger on coarse pointers.
 - 🖥️ Multiple tabs (shells) per window with a scrollable tab strip. **Double-click a tab name to rename it**; the tab count and custom names persist across reloads (`localStorage`).
+- 🖥️🔌 **Agent session names on tabs (#285)** — a tab you have not renamed shows Claude Code's own session name: the one you set with
+  `/rename`, else the one it gives itself. Also in the dock chip (after the window's name), the agent queue, the Live overview, the
+  notification history and the filter. **A name you gave the tab always wins**; when Claude Code exits the tab is *tab N* again.
+  No hooks needed: the name is read from the terminal title (`✳ <name>`), so `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` turns it off. In tmux shells
+  the server reads the title with its 1.5 s folder poll. Cut to 60 characters, shown as text, blurred by the privacy shield like any
+  tab name. **Other CLIs are not supported**: the titles of Codex (folder), Gemini CLI (status and folder), Copilot CLI (what it is doing) and
+  Antigravity (none) are not session names (checked on Codex 0.178.0, Gemini 0.74.0, Copilot 1.0.124, Antigravity 1.5.20).
 - 🖥️ Read-only **log panels** (`⌘⌥L`) — mirror output with input disabled.
 - 🖥️ Per-terminal **font zoom** — `⌘+` / `⌘-` / `⌘0`; PTY re-fits to the new size.
 - 🖥️ **Option/Alt+←/→ jumps a word** in the shell line — sends `ESC b` / `ESC f` on macOS and `Ctrl+←/→` (`ESC[1;5D/C`) elsewhere,

@@ -108,7 +108,7 @@ function openOutputSearch(only){   // only = {s,tab}: one terminal (⌘F under t
     e.preventDefault(); (rows[at+(e.key==="ArrowDown"?1:-1)]||(at<=0?input:rows[at])).focus();
   };
   const group=(cls,t)=>{const n=el("div",cls+(tabShielded(t.s,t.tab)?" shielded":"")); n.dataset.term=t.s.id+"-"+t.tab.id; return n;};   // mxShieldSync() keeps the class current
-  const title=(t)=>{const n=el("span","ov-name"); n.textContent=(t.s.name||"session")+" · "+(t.tab.name||"tab"); return n;};
+  const title=(t)=>{const n=el("span","ov-name"); n.textContent=(t.s.name||"session")+" · "+tabName(t.tab); return n;};
   const isOpen=(t)=>sessions.get(t.s.id)===t.s&&t.s.tabs.includes(t.tab);
   const goTo=(t,hit)=>{
     close(); if(!isOpen(t)) return;

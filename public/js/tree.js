@@ -193,7 +193,7 @@ function filterSess(q){
   sessions.forEach((s)=>{
     if(s.project!==activeProject)return;
     const match=!q||s.name.toLowerCase().includes(q)||(s.cwd||"").toLowerCase().includes(q)
-      ||s.tabs.some((t)=>(t.name||"").toLowerCase().includes(q)||(t.cwd||"").toLowerCase().includes(q));
+      ||s.tabs.some((t)=>tabName(t).toLowerCase().includes(q)||(t.cwd||"").toLowerCase().includes(q));
     s.chip.classList.toggle("ss-hidden",!match);
     if(!s.minimized) s.win.classList.toggle("ss-dim",!match);
     if(match) shown++;

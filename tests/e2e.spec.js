@@ -2206,6 +2206,35 @@ test.describe('failed commands (#48)', () => {
   });
 });
 
+test.describe('agent session names on tabs (#285)', () => {
+  const STAR = '\u2733 ';
+  test('Claude Code\'s title names the tab, the dock chip and the overview; a name you gave wins', async ({ page }) => {
+    await boot(page, '/?demo');
+    const names = page.locator('.win .wt-name'), chip = page.locator('.chip .cname');
+    const title = (t) => page.evaluate(async (t) => { const term = window.eval('[...sessions.values()][0].tabs[0].term'); await new Promise((ok) => term.write('\x1b]0;' + t + '\x07', ok)); }, t);
+    const base = await chip.textContent();
+    await expect(names).toHaveText('tab 1');
+    for (const other of [STAR + 'Claude Code', '\u25c7  Ready (my-folder)', 'my-folder', 'GitHub Copilot', '\u280b my-folder', '\u2733']) { await title(other); await expect(names).toHaveText('tab 1'); }
+    await title(STAR + 'Fix <b>login</b>\u202e');
+    await expect(names).toHaveText('Fix <b>login</b>'); await expect(names.locator('b')).toHaveCount(0);
+    await expect(chip).toHaveText(base + ' \u00b7 Fix <b>login</b>');
+    await title('\u2802 Fix <b>login</b>'); await expect(names).toHaveText('Fix <b>login</b>');            // its spinner
+    await title(STAR + 'x'.repeat(200)); await expect(names).toHaveText('x'.repeat(60));
+    await title(STAR + 'blue-harbor');
+    expect(await page.evaluate('noticePath([...sessions.values()][0],[...sessions.values()][0].tabs[0])')).toMatch(/blue-harbor$/);
+
+    await names.dblclick(); await page.keyboard.press('Escape'); await expect(names).toHaveText('blue-harbor');
+    await names.dblclick(); await page.keyboard.press('Enter');                                             // unchanged: still the agent's
+    await title(STAR + 'renamed'); await expect(names).toHaveText('renamed');
+    await title(''); await expect(names).toHaveText('tab 1'); await expect(chip).toHaveText(base);          // it exited
+
+    await title(STAR + 'again'); await names.dblclick(); await page.keyboard.type('mine'); await page.keyboard.press('Enter');
+    await expect(names).toHaveText('mine'); await expect(chip).toHaveText(base);
+    await title(STAR + 'other'); await expect(names).toHaveText('mine');
+    await page.reload(); await expect(names).toHaveText('mine');
+  });
+});
+
 test.describe('notifications from escape sequences (#353)', () => {
   // Window "alpha" prints, "beta" has the focus. Every call starts outside the rate limit.
   const setup = async (page) => {
