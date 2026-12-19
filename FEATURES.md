@@ -207,6 +207,11 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   is closed, confirm first). Restart is **disabled while an agent is running in the tab** (`tab.agent`) since it would kill it.
 
 ## Sessions & reattach
+- 🔌 **UTF-8 locale for shells** — a server with none (`LANG`, `LC_ALL` and `LC_CTYPE` all unset, e.g. started at login by
+  `termdeck autostart`) gives new shells `LANG=C.UTF-8` (else `en_US.UTF-8`, whichever the host really has; neither → nothing
+  is set), so `ls` shows `é` instead of `??` and typed accents arrive. A locale that is set is never replaced, including
+  one in an already running tmux server's environment; your shell's startup files still win. Not on Windows. Shells already
+  running keep what they started with; with tmux older than 3.2 only a tmux server that termdeck starts gets it.
 - 🔌 **Durable sessions (tmux)** — when `tmux` is on the host, each shell is spawned inside
   `tmux new-session -A` (attach-or-create) instead of a raw PTY, so the shell **survives a server
   restart or crash**: after `npm start` comes back, reconnecting with the same `id` reattaches the
