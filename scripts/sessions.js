@@ -104,6 +104,20 @@ async function maybePromptTmux() {
   }
 }
 
+// ── Locale for the shells ────────────────────────────────────────────────────
+// A server started at login has none, and its shells would be ASCII-only (`ls` prints é as ??). Only when LANG, LC_ALL
+// and LC_CTYPE are all unset: LANG has the lowest priority, so anything the user's shell startup files set wins.
+const LOCALE_KEYS = ['LANG', 'LC_ALL', 'LC_CTYPE'];
+const fallbackLocale = (() => {
+  if (isWindows || LOCALE_KEYS.some((k) => process.env[k])) return {};
+  // Ask what each candidate gives instead of trusting a name: C.UTF-8 is missing on some systems.
+  const LANG = ['C.UTF-8', 'en_US.UTF-8'].find((l) => {
+    try { return execFileSync('locale', ['charmap'], { env: { ...process.env, LC_ALL: l }, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() === 'UTF-8'; }
+    catch { return false; }
+  });
+  return LANG ? { LANG } : {};
+})();
+
 function shellCandidates() {
   return [
     process.env.SHELL,
@@ -130,6 +144,17 @@ const tmuxEnvFlags = (() => {
   try { const [, a, b] = /(\d+)\.(\d+)/.exec(execFileSync('tmux', ['-V']).toString()) || []; return +a > 3 || (+a === 3 && +b >= 2); }
   catch { return false; }
 })();
+
+// A tmux server that is already running ignores the client's environment, so the locale goes by -e too, unless that
+// server has one of its own (the user's tmux, started from their terminal).
+function tmuxLocaleFlags() {
+  if (!fallbackLocale.LANG) return [];
+  try {
+    const own = execFileSync('tmux', ['show-environment', '-g'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+    if (own.split('\n').some((l) => LOCALE_KEYS.some((k) => l.startsWith(k + '=') && l.length > k.length + 1))) return [];
+  } catch {}   // no tmux server yet: the one we start needs it too
+  return ['-e', 'LANG=' + fallbackLocale.LANG];
+}
 
 // ── live output: batched, with backpressure ──
 // The ring buffer always gets every byte; this only decides what goes to the socket and when.
@@ -284,13 +309,15 @@ function createSessions({ pty, live, approvals, secret, home, logDir, safeDir })
     // Durable path: hand the PTY to tmux (attach-or-create) so it survives restarts.
     if (TMUX_OK) {
       const name = tmuxSessionName(id);
-      const env  = agentEnv(id, process.env); delete env.TMUX;   // avoid nested-session warning if server runs inside tmux
+      // shortcut: tmux < 3.2 has no -e, so there only a tmux server that termdeck starts gets the fallback locale.
+      const env  = agentEnv(id, tmuxEnvFlags ? process.env : { ...process.env, ...fallbackLocale }); delete env.TMUX;   // avoid nested-session warning if server runs inside tmux
       // `existed` decides if `cmd` should run: only on a fresh create, never on a reattach
       // (else the startup command re-fires every server restart).
       try {
         // -u: without a UTF-8 locale (a server started at login) tmux would draw every non-ASCII character as "_".
         term = pty.spawn('tmux', ['-u', 'new-session', '-A', '-D', '-s', name, '-c', cwd,
                                      ...(tmuxEnvFlags ? ['-e', 'TD_ID=' + id, '-e', 'TD_URL=' + AGENT_URL, '-e', 'TD_HOOK=' + AGENT_HOOK, '-e', 'TD_HOOK_AUTH=' + access.hookAuth(secret, id)] : []),
+                                     ...(tmuxEnvFlags && !existed ? tmuxLocaleFlags() : []),   // only a new session takes it: don't block every reattach
                                      ...(wantShell ? [wantShell] : []),    // trailing shell-command: only used when the session is created
                                      // Hide tmux's status bar: the window chrome already shows name/shell/time, and its default
                                      // black-on-green is unreadable on light themes. This session only — the user's own tmux keeps its bar.
@@ -313,7 +340,7 @@ function createSessions({ pty, live, approvals, secret, home, logDir, safeDir })
     if (!term) for (const sh of [...new Set([wantShell, ...shellCandidates()].filter(Boolean))]) {
       runCmd = !!cmd;
       try {
-        term = pty.spawn(sh, [], { name:'xterm-256color', cols, rows, cwd, env:agentEnv(id, process.env) });
+        term = pty.spawn(sh, [], { name:'xterm-256color', cols, rows, cwd, env:agentEnv(id, { ...process.env, ...fallbackLocale }) });
         usedShell = sh;
         break;
       } catch (e) {
