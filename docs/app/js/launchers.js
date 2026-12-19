@@ -73,6 +73,7 @@ const AICLI_BUILTIN=[
   {id:"qwen",     label:"Qwen Code",    cmd:"qwen",     pflag:"-i"},
   {id:"agy",      label:"Antigravity",  cmd:"agy",      pflag:"-i", resume:"command agy --continue"},   // Google's successor to Gemini CLI for personal accounts; -i / --continue from `agy --help` (1.2.16)
   {id:"aider",    label:"Aider",        cmd:"aider",    noPrompt:true},
+  {id:"rovo",     label:"Rovo CLI",     cmd:"rovo run", noPrompt:true},   // a positional instruction switches Rovo to non-interactive mode
 ];
 const AICLI_SLOTS=4;   // built-in agents shown before "More agents"; custom presets always show
 const AICLI_STORE="td.aicli.v1";
@@ -167,8 +168,8 @@ async function newAgentTask(){
   const v=await inputModal("New agent task",[
     {key:"repo",label:"Repository",placeholder:"~/code/my-app",value:repo,suggest:known},
     {key:"branch",label:"Branch name",placeholder:"agent/fix-login"},
-    {key:"cli",label:"Agent CLI",type:"select",options:presets.map((p)=>({value:p.cmd,label:p.label}))},
-    {key:"prompt",label:"Prompt (optional) — pre-filled into the agent (not supported by Aider)",placeholder:"Fix the login redirect bug"},
+    {key:"cli",label:"Agent CLI",type:"select",options:presets.map((p,i)=>({value:String(i),label:p.label}))},
+    {key:"prompt",label:"Prompt (optional) — no pre-fill for Aider or Rovo CLI",placeholder:"Fix the login redirect bug"},
   ],"Create",async(v)=>{
     if(!v.repo) return "Pick the repository to cut the worktree from";
     if(!v.branch) return "Name the branch for this task";
@@ -188,7 +189,7 @@ async function newAgentTask(){
   if(!p){scheduleSave(); toast(ICON.warn,"Worktree created, no project slot",j.path,6000);return;}
   p.root=j.path; p.repo=j.root; p.base=j.base; p.baseBranch=j.baseBranch||""; p.launchedAt=Date.now();   // base = commit the branch was cut from; the diff baseline; launchedAt → cycle time (#119)
   treeRoot=null; treeLastRoot=null; refreshTree();
-  const preset=presets.find((x)=>x.cmd===v.cli)||{cmd:v.cli};
+  const preset=presets[v.cli];   // a custom preset may share a command but handle prompts or resume differently
   if(preset.id) bumpAiUse(preset);
   createSession({cwd:j.path,...agentRun(preset,v.prompt),name:v.branch,agent:true});
   if(v.prompt&&preset.noPrompt) toast(ICON.warn,preset.label+" can’t take a starting prompt","Type it in the terminal: "+v.prompt.slice(0,80),8000);
