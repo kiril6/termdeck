@@ -311,7 +311,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   window. Targets accept full args (`-p 2222 user@host`). Stored per-browser in `localStorage`
   (`td.ssh.v1`), not synced across devices.
 - 🖥️ **AI CLI presets** — one-click launch of an AI coding CLI in a fresh terminal, from the palette's
-  **AI CLI** group. Built-ins: Claude Code, Codex, Gemini, Copilot, plus Cursor Agent, OpenCode, Qwen Code, Antigravity (`agy`) and Aider. Only the top 4 built-ins show; the rest sit behind a **More agents (N)** row (always expanded while you search). Agents are **ranked by use** (decayed launch count in `localStorage` `td.aicli.use.v1`, half-life 14 days; order only changes after 3 launches; palette → *Reset agent order* clears it) and your own presets always show. Each CLI gets its prompt the way it expects (`--prompt` for OpenCode, `-i` for Qwen Code and Antigravity, first argument for the rest; Aider can't pre-fill one, so *New agent task…* launches it bare and tells you). Add your own (palette → *Add AI CLI
+  **AI CLI** group. Built-ins: Claude Code, Codex, Gemini, Copilot, plus Cursor Agent, OpenCode, Qwen Code, Antigravity (`agy`), Aider and Rovo CLI (`rovo run`). Only the top 4 built-ins show; the rest sit behind a **More agents (N)** row (always expanded while you search). Agents are **ranked by use** (decayed launch count in `localStorage` `td.aicli.use.v1`, half-life 14 days; order only changes after 3 launches; palette → *Reset agent order* clears it) and your own presets always show. *New agent task…* passes the prompt via `--prompt` for OpenCode, `-i` for Qwen Code and Antigravity, or a positional argument for the other CLIs except Aider and Rovo CLI. For those two, enter the prompt in the terminal. Passing an instruction to `rovo run` would run it once and exit. Add your own (palette → *Add AI CLI
   preset…*) — label + command, stored per-browser in `localStorage` (`td.aicli.v1`), with per-row edit ✎
   / delete 🗑 (built-ins are fixed). Launches via the run-command-on-start path (same as SSH), spawning in
   the active project root; on agent exit you drop back to the local shell. Tabs launched this way are
@@ -341,7 +341,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   **branch name**, an **AI CLI preset**, and an optional **prompt**, and the backend cuts a worktree off that repo
   at its current HEAD (`POST /api/git/worktree`). The worktree opens as its **own project tab**, rooted at
   the new checkout — so the tree, the cwd and every shell in it are scoped to that branch — and the agent
-  CLI launches there with the prompt as its first argument (shell-quoted, so apostrophes and shell
+  CLI launches there with the prompt if supported (shell-quoted, so apostrophes and shell
   metacharacters are passed literally, never executed). Worktrees live in a sibling
   `<main-repo>-worktrees/<branch>` folder, keeping the repo itself clean — always cut from the **main**
   working tree, even when started from another agent's worktree tab (never nested). **Nothing is removed

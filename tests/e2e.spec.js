@@ -292,6 +292,18 @@ test.describe('demo mode (no backend)', () => {
     await expect(page.getByText('Agent worktrees need a backend')).toBeVisible();
   });
 
+  test('More agents launches Rovo CLI in an interactive agent tab', async ({ page }) => {
+    await boot(page, '/?demo');
+    await openPalette(page);
+    await page.locator('#pal-cats .pal-cat', { hasText: /^Agents$/ }).click();
+    await labels(page).filter({ hasText: /^More agents/ }).click();
+    await labels(page).filter({ hasText: /^Rovo CLI$/ }).click();
+    expect(await page.evaluate(() => {
+      const tab = [...sessions.values()].find((s) => s.name === 'Rovo CLI').tabs[0];
+      return [tab.agent, tab.cmd, tab.resume];
+    })).toEqual([true, 'rovo run', '']);
+  });
+
   test('WebGL budget: at most 12 live contexts; every shown terminal keeps the GPU renderer across a project switch', async ({ page, browserName }) => {
     await page.addInitScript(() => {                    // count every WebGL context the page creates
       const get = HTMLCanvasElement.prototype.getContext; window.__gl = [];
@@ -1759,6 +1771,28 @@ test.describe('live backend', () => {
     await page.keyboard.type('sleep 2\n');
     await page.locator('#new').click();                         // focus moves to a new window, so the first is unwatched
     await expect(page.locator('.toast', { hasText: 'Done' })).toContainText('finished in', { timeout: 8000 });   // zsh/bash wrap the prompt in escape codes
+  });
+
+  test('new agent task: Rovo CLI stays interactive even if a custom preset uses the same command', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('td.aicli.v1', JSON.stringify([{ id: 'mine', label: 'My Rovo', cmd: 'rovo run' }]));
+      localStorage.setItem('td.aicli.use.v1', JSON.stringify({ _n: 3, mine: { s: 3, t: Date.now() } }));
+    });
+    await boot(page, '/');
+    const root = process.env.TD_E2E_HOME;
+    await page.route('**/api/git/worktree', (route) => route.fulfill({ json: { root, path: root } }));
+    await page.evaluate(() => { window.createSession = (s) => { window.__launch = s; }; });   // no real CLI
+    await openPalette(page);
+    await page.locator('#pal-input').fill('New agent task');
+    await page.keyboard.press('Enter');
+    await page.getByPlaceholder('~/code/my-app').fill(root);
+    await page.getByPlaceholder('agent/fix-login').fill('agent/rovo');
+    await page.getByLabel('Agent CLI').selectOption({ label: 'Rovo CLI' });
+    await page.getByPlaceholder('Fix the login redirect bug').fill("Review 'login'");
+    await page.getByRole('button', { name: 'Create' }).click();
+    await expect(page.getByText('Worktree ready')).toBeVisible();
+    expect(await page.evaluate(() => window.__launch.cmd)).toBe('rovo run');
+    await expect(page.getByText('Rovo CLI can’t take a starting prompt')).toBeVisible();
   });
 
   test('new agent task: works from a non-repo folder, errors stay in the dialog, the project remembers the repo', async ({ page }) => {
