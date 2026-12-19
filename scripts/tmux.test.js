@@ -17,6 +17,7 @@ const home = fs.mkdtempSync(path.join(os.tmpdir(), 'td-tmux-'));
 const tmuxDir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-tmux-sock-'));
 const env = { ...process.env, HOME: home, TMUX_TMPDIR: tmuxDir, NO_OPEN: '1', SHELL: '/bin/bash' };
 delete env.NO_TMUX; delete env.TMUX;
+for (const k of Object.keys(env)) if (/^(LANG|LC_.*)$/.test(k)) delete env[k];   // no locale, like a server started at login
 const tmux = (...a) => { try { return execFileSync('tmux', a, { env, stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch { return ''; } };
 const free = () => new Promise((ok) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -56,6 +57,10 @@ setTimeout(() => { console.error('tmux.test: timed out'); cleanup(1); }, 60000).
     assert.ok(await until(() => /PID=\d+/.test(out(c))), 'shell answered');
     const pid = /PID=(\d+)/.exec(out(c))[1];
     assert.match(tmux('list-sessions', '-F', '#{session_name}'), /^td_tmuxtest/m, 'the shell runs in a td_* tmux session');
+
+    // Without a UTF-8 locale the tmux client would draw each of these as "_". Sent as octal: bash can't take them typed here.
+    c.ws.send(JSON.stringify({ type: 'input', data: "printf 'caf\\303\\251 \\342\\234\\263\\n'\r" }));
+    assert.ok(await until(() => out(c).includes('café ✳')), 'non-ASCII output arrives as it was printed');
 
     // `cd` is followed: the server polls tmux for the active pane's directory and pushes {type:'cwd'}.
     const sub = path.join(home, 'sub dir'); fs.mkdirSync(sub);
@@ -136,6 +141,7 @@ setTimeout(() => { console.error('tmux.test: timed out'); cleanup(1); }, 60000).
     let h = await history(id);
     assert.strictEqual(h.status, 200); assert.match(h.type, /^text\/plain/); assert.strictEqual(h.cache, 'no-store');
     assert.deepStrictEqual(h.lines.filter((l) => /^row-\d+$/.test(l)), Array.from({ length: 300 }, (_, i) => 'row-' + (i + 1)), 'every line is there once, in order');
+    assert.ok(h.lines.includes('café ✳'), 'non-ASCII text is kept in the history');
     assert.ok(h.lines.includes('long-' + '7'.padStart(200, '0') + '-end'), 'a line wider than the window is one line');
     // Behind a full-screen program the shell's screen is kept apart from the history: still everything once, oldest first.
     const fullScreen = async (k, kid) => {

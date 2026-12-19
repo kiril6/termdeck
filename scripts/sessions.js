@@ -288,7 +288,8 @@ function createSessions({ pty, live, approvals, secret, home, logDir, safeDir })
       // `existed` decides if `cmd` should run: only on a fresh create, never on a reattach
       // (else the startup command re-fires every server restart).
       try {
-        term = pty.spawn('tmux', ['new-session', '-A', '-D', '-s', name, '-c', cwd,
+        // -u: without a UTF-8 locale (a server started at login) tmux would draw every non-ASCII character as "_".
+        term = pty.spawn('tmux', ['-u', 'new-session', '-A', '-D', '-s', name, '-c', cwd,
                                      ...(tmuxEnvFlags ? ['-e', 'TD_ID=' + id, '-e', 'TD_URL=' + AGENT_URL, '-e', 'TD_HOOK=' + AGENT_HOOK, '-e', 'TD_HOOK_AUTH=' + access.hookAuth(secret, id)] : []),
                                      ...(wantShell ? [wantShell] : []),    // trailing shell-command: only used when the session is created
                                      // Hide tmux's status bar: the window chrome already shows name/shell/time, and its default

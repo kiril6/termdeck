@@ -225,6 +225,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   termdeck's own `td_*` sessions hide the tmux status bar (`status off`, set per session on create and reattach): the window
   chrome already shows name, shell and time, and tmux's black-on-green bar was unreadable on light themes. Other tmux sessions
   are untouched; `tmux set status on` brings it back in that terminal until the next reattach.
+  tmux always draws in UTF-8 (`-u`), so `é` or box art shows correctly even when the server has no UTF-8 locale (started at login).
   **Ceiling:** nothing survives a machine **reboot** (process memory is gone) — tmux only survives
   the server dying, not the OS. Across a restart, xterm's native scrollback replay is skipped (tmux
   repaints the current screen; history stays reachable via tmux copy-mode). Startup banner reports
