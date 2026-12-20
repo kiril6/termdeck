@@ -1980,7 +1980,7 @@ test.describe('live backend', () => {
     const dlg = page.locator('input[placeholder="JetBrains Mono"]');
     await dlg.fill('Courier New');
     await page.locator('input[placeholder="13"]').fill('17');
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     const font = () => page.evaluate(() => { const o = window.__terms[0].options; return { size: o.fontSize, family: o.fontFamily }; });
     await expect.poll(font).toEqual({ size: 17, family: expect.stringMatching(/Courier New/) });   // applied live
     await page.reload();

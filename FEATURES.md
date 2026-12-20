@@ -722,6 +722,8 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   by an axe-core check in the e2e suite (no findings of any impact across the main surfaces in a dark and a light
   theme) and a contrast check over all 24 themes.
 - 🖥️ Dock — bottom session bar with activity/attention indicators, overflow edge hints, and pointer-event drag-and-drop reordering (desktop: immediate; touch: long-press ~250ms to drag, so swiping over chips scrolls the dock).
+  Tab to a session name and press Enter or Space to focus its terminal or restore a minimized window. Move to project
+  is a separate button. The terminal footer’s local port, snippet and game buttons also work with Enter or Space.
 - 🖥️ **Layout split button** — the toolbar *Tile* button tiles in one click (`⌘⌥⇧T`); its **▾** opens a menu with Tile windows, the
   1×1 / 2×1 / 1×2 / 2×2 / 3×2 presets (each drawn as a small grid icon), *Restore minimized (N)* and Fullscreen (`F11` / `⌃⌘F`),
   so everything that arranges windows lives in one place.
