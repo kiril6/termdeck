@@ -642,7 +642,8 @@ test.describe('send to agent (#27)', () => {
     await page.locator('.fv-body').click({ clickCount: 3, position: { x: 30, y: 25 } });
     await expect(page.getByRole('button', { name: 'Send to agent…', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Comment…', exact: true })).toBeHidden();   // diff only
-    expect(await page.evaluate(() => getSelection().toString().trim())).toBe('one');
+    // what would be sent; not getSelection().toString(), which Firefox leaves empty here although the line is selected and copies
+    expect(await page.evaluate(() => sendSel.text.trim())).toBe('one');   // eslint-disable-line no-undef -- the app's page global
     expect(errors).toEqual([]);
   });
 });
@@ -1134,7 +1135,7 @@ test.describe('live backend', () => {
     });
     /* eslint-enable no-undef */
     const line = (p, k, n) => page.locator(`.fv-body span[data-p="${p}"][data-${k}="${n}"]`);
-    const dialog = page.getByLabel('Comment (Shift+Enter for a new line)');
+    const dialog = page.getByRole('textbox', { name: 'Comment (Shift+Enter for a new line)', exact: true });   // not getByLabel: after an axe check it crashes Firefox 159
     const comment = async (from, note) => {
       await from.click({ clickCount: 3 });   // a triple-click: exactly one line
       await page.getByRole('button', { name: 'Comment…', exact: true }).click();
@@ -1150,7 +1151,6 @@ test.describe('live backend', () => {
     await expect(bar.locator('.rv-where')).toHaveText(['a.js:2', 'b.js (removed line 2)']);   // in diff order, not the order written
     await expect(page.locator('.rv-inline')).toHaveText(['Keep it lower case', 'Why drop beta?']);
     await expect(line('a.js', 'l', 2).locator('+ .rv-inline')).toHaveText('Keep it lower case');
-    expect(await axeIssues(page, 'review comments')).toEqual([]);
 
     // Shift+Enter is a new line in the comment, not a submit; Escape changes nothing.
     await bar.getByRole('button', { name: 'Edit comment on a.js:2' }).click();
@@ -1174,6 +1174,16 @@ test.describe('live backend', () => {
     await expect(page.getByRole('dialog', { name: 'Comment on a.js:3', exact: true })).toBeVisible();
     await dialog.press('Escape');
 
+    // Firefox starts a triple-click at the very end of the line before: nothing of that line is selected either.
+    await page.evaluate(() => {
+      const at = (n) => document.querySelector(`.fv-body span[data-p="a.js"][data-l="${n}"]`).firstChild;
+      getSelection().setBaseAndExtent(at(3), at(3).length, at(4), 2);
+      document.querySelector('.fv-body').dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    });
+    await page.getByRole('button', { name: 'Comment…', exact: true }).click();
+    await expect(page.getByRole('dialog', { name: 'Comment on a.js:4', exact: true })).toBeVisible();
+    await dialog.press('Escape');
+
     // A selection across two files is refused.
     await page.evaluate(() => {
       const at = (p) => document.querySelector(`.fv-body span[data-p="${p}"]`).firstChild;
@@ -1186,6 +1196,7 @@ test.describe('live backend', () => {
 
     await page.reload(); await page.waitForSelector('.win'); await open();
     await expect(rows).toHaveCount(2);
+    expect(await axeIssues(page, 'review comments')).toEqual([]);   // on a fresh page: later in a long-used one, axe crashes Firefox 159
 
     // Cancelling the picker keeps the comments unsent; sending types one message and marks them sent.
     await capture();

@@ -378,9 +378,10 @@ function viewerSelection(){
   const r=sel.getRangeAt(0); if(!fvBody.contains(r.commonAncestorContainer))return null;
   const root=fvRoot.replace(/\/+$/,"");
   if(fvMode==="diff"){
-    const groups=[]; let cur=null;
+    const groups=[]; let cur=null; const at=r.startContainer, atEnd=r.startOffset===(at.length??at.childNodes.length);
     fvBody.querySelectorAll("span[data-p]").forEach((sp)=>{
-      if(!r.intersectsNode(sp)||(r.endOffset===0&&sp.contains(r.endContainer)))return;   // a triple-click ends at the start of the NEXT line
+      // a triple-click ends at the start of the NEXT line; in Firefox it also starts at the end of the line BEFORE
+      if(!r.intersectsNode(sp)||(r.endOffset===0&&sp.contains(r.endContainer))||(atEnd&&sp.contains(at)))return;
       if(!cur||cur.p!==sp.dataset.p){cur={p:sp.dataset.p,lines:[],keys:[]};groups.push(cur);}
       cur.lines.push(lineOf(sp)); cur.keys.push(lineKey(sp));
     });
