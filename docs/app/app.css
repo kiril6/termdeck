@@ -846,11 +846,15 @@ body.win-dragging,body.win-dragging *{cursor:grabbing!important;}
 .badge:empty{display:none;}
 .win-foot .uptime{color:var(--muted);flex:0 0 auto;}
 .win-foot .foot-actions{margin-left:auto;display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;}   /* interactive icons grouped, pinned right */
-.win-foot .foot-game,.win-foot .foot-snip,.win-foot .foot-port{flex:0 0 auto;display:inline-flex;align-items:center;cursor:pointer;color:var(--muted);transition:color .12s;}
+.win-foot .foot-game,.win-foot .foot-snip,.win-foot .foot-port{border:0;padding:0;background:transparent;flex:0 0 auto;display:inline-flex;align-items:center;cursor:pointer;color:var(--muted);transition:color .12s;}
 .win-foot .foot-game svg,.win-foot .foot-snip svg,.win-foot .foot-port svg{width:13px;height:13px;display:block;}
 .win-foot .foot-port{color:var(--accent-text);opacity:1;}
 .win-foot .foot-port[hidden]{display:none;}
 .win-foot .foot-game:hover,.win-foot .foot-snip:hover,.win-foot .foot-port:hover{color:var(--live,#4fd6be);}
+@media (max-width:600px), (pointer:coarse){
+  .win-foot{height:26px;flex-basis:26px;}
+  .win-foot .foot-actions button{min-width:24px;height:24px;justify-content:center;}
+}
 /* edge + corner resize handles on all four sides. z above the terminal canvas so
    they catch mousedown; .win-ctrls sits above them so title-bar buttons stay clickable. */
 .wgrip{position:absolute;z-index:6;touch-action:none;}
@@ -903,6 +907,7 @@ body.win-dragging,body.win-dragging *{cursor:grabbing!important;}
 .chip .cled.dead{background:var(--dead);}
 .chip.drag-over{border-color:var(--accent);}
 .chip.dragging{opacity:.3;cursor:grabbing;}
+.chip .copen{display:flex;align-items:center;min-width:24px;min-height:24px;gap:7px;padding:0;border:0;background:transparent;font:inherit;color:inherit;cursor:inherit;}
 .chip .cname{max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .chip .cmove{width:24px;height:24px;border:0;border-radius:4px;background:transparent;
   color:var(--muted);cursor:pointer;font-size:11px;display:grid;place-items:center;}

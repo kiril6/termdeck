@@ -191,11 +191,13 @@ function createSession(desc, isLog){
   if(LIVE&&!isLog){badgeShell.classList.add("pick"); badgeShell.title="Change shell"; badgeShell.onclick=(e)=>{e.stopPropagation(); const sx=sessions.get(id); if(sx) openShellMenu(sx,badgeShell);};}
   const badgeCwd=el("span","badge cwd"); badgeCwd.textContent=desc.cwd||"~";
   const badgeGit=el("span","badge git");
-  const badgeCmd=el("span","badge cmd"), badgePort=el("span","foot-port");   // last command + detected dev-server port of the active tab (#22); the port is a globe icon in the action group
+  const badgeCmd=el("span","badge cmd"), badgePort=el(LOCAL_PAGE?"button":"span","foot-port");   // last command + detected dev-server port of the active tab (#22); the port is a globe icon in the action group
   const badgeLabel=el("span","badge label");   // set by a script: termdeck status (#224)
   badgePort.hidden=true; badgePort.innerHTML=ICON.globe;
   const portOf=()=>activeTab(sessions.get(id))?.port;
   const openPort=(port)=>window.open("http://localhost:"+port,"_blank","noopener");
+  // A pointer click opens a new tab. Keep terminal focus for when the user returns, even if the port has gone away.
+  if(LOCAL_PAGE) badgePort.addEventListener("mousedown",(e)=>{if(e.button===0)e.preventDefault();});
   badgePort.onclick=(e)=>{e.stopPropagation(); const p=portOf(); if(p&&LOCAL_PAGE) openPort(p);};   // remote (tunnel/proxy): that port isn't reachable from here, so it's info only
   badgePort.oncontextmenu=(e)=>{
     e.preventDefault(); e.stopPropagation(); const port=portOf(); if(!port)return;
@@ -209,10 +211,10 @@ function createSession(desc, isLog){
   };
   if(isLog){const bl=el("span","badge log"); bl.textContent="read-only"; foot.append(bl);}
   const uptimeEl=el("span","uptime"); uptimeEl.textContent="00:00";
-  const footGame=el("span","foot-game"); footGame.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="11" x2="10" y2="11"/><line x1="8" y1="9" x2="8" y2="13"/><line x1="15" y1="12" x2="15.01" y2="12"/><line x1="18" y1="10" x2="18.01" y2="10"/><rect x="2" y="6" width="20" height="12" rx="2"/></svg>'; footGame.title="Play a game while this runs ("+kbd("⌘","⌥","G")+")";
+  const footGame=el("button","foot-game"); footGame.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="11" x2="10" y2="11"/><line x1="8" y1="9" x2="8" y2="13"/><line x1="15" y1="12" x2="15.01" y2="12"/><line x1="18" y1="10" x2="18.01" y2="10"/><rect x="2" y="6" width="20" height="12" rx="2"/></svg>'; footGame.title="Play a game while this runs ("+kbd("⌘","⌥","G")+")";
   footGame.onclick=(e)=>{e.stopPropagation(); const sx=sessions.get(id); if(sx)revealWindow(sx); openGame();};
   // Saved-snippet quick-insert: monochrome icon → anchored menu → inserts the command into THIS terminal (no newline).
-  const footSnip=el("span","foot-snip"); footSnip.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg>'; footSnip.title="Insert a saved snippet";
+  const footSnip=el("button","foot-snip"); footSnip.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4z"/></svg>'; footSnip.title="Insert a saved snippet";
   footSnip.onclick=(e)=>{e.stopPropagation(); const sx=sessions.get(id); if(sx){focusWindow(sx); openSnippetMenu(sx,footSnip);}};   // focus this tab so runSnippet targets it
   const footActions=el("span","foot-actions");   // right-aligned toolbar: passive status stays left, controls group right
   footActions.append(badgePort);   // globe sits left of the snippet icon
@@ -234,7 +236,8 @@ function createSession(desc, isLog){
   const cname=el("span","cname"); cname.textContent=name;
   chip.title="Double-click to hide";
   const cmove=el("button","cmove"); cmove.innerHTML=ICON.moveTo; cmove.title="Move to project\u2026";
-  chip.append(cled,cname,cmove);
+  const copen=el("button","copen"); copen.append(cled,cname);   // separate from Move; activation bubbles to wireChip
+  chip.append(copen,cmove);
   dockTrack.append(chip); updateDockEdges(); updateProjEdges();
 
   const startedAt=Date.now();   // uptime footer: tickUptimes()
