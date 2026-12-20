@@ -147,6 +147,9 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   Frequent actions get one (*Open file* `⌘⌥O`, *New agent task* `⌘⌥R`, *Review agent changes* `⌘⌥D`); one-off setup
   dialogs (*Add SSH host*, *Add AI CLI preset*, *Set scrollback*) deliberately stay palette-only. *Maximize / restore*
   moved to `⌘⌥⇧M` — `⌘⇧M` (New project) was shadowing it.
+- 🖥️ **Tree keyboard controls** (#310) — Tab to a file or folder name and press Enter or Space to open it. This also works in live search results.
+  On a live tree name, Shift+F10 or the Menu key opens its context menu. In menus, ↑/↓ cycle through enabled actions,
+  Home/End jump to the first/last, Enter or Space runs an action, and Esc returns to the opener.
 - 🖥️ **Right-click context menu** — right-click a tree row for the full action set: on a folder —
   *New terminal here · Open as new project · Set as project root · Copy path · Open in editor · Reveal in file manager*;
   on a file — *Open file · Copy path · Open in editor · Reveal*. *Open in editor* (`/api/open-editor`) spawns `TD_EDITOR` (default `code`) on the path with no shell; a missing editor shows a toast. The tree is the primary picker, no path-typing needed.

@@ -112,6 +112,7 @@ body{background:var(--bg);color:var(--text);font-family:var(--mono);overflow:hid
 .ctx-sep{height:1px;background:var(--line);margin:4px 6px;}
 .ctx-item.sticky{position:sticky;bottom:-5px;background:var(--panel);border-top:1px solid var(--line);margin-top:2px;font-weight:600;}
 .ctx-item.sticky:hover{background:var(--accent);}   /* keep accent bg on hover so the dark hover text stays readable */
+.ctx-lbl,.tn-name{min-width:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:inherit;white-space:inherit;}
 .ctx-lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .ctx-ico{display:inline-flex;vertical-align:-3px;margin-right:9px;}
 .ctx-ico svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;}
@@ -120,6 +121,8 @@ body{background:var(--bg);color:var(--text);font-family:var(--mono);overflow:hid
 .ctx-act svg{width:13px;height:13px;display:block;}
 .ctx-item:hover .ctx-act{opacity:.75;color:var(--on-accent,#08120f);}       /* row hover paints accent → dark icons for contrast */
 .ctx-act:hover{opacity:1;background:rgba(0,0,0,.16);}
+.ctx-item .ctx-act:focus-visible{opacity:1;}
+.ctx-item:hover button:focus-visible{outline-color:currentColor;}
 .findbar{position:fixed;top:56px;right:18px;z-index:9992;display:none;align-items:center;gap:6px;
   background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 6px 5px 10px;
   box-shadow:0 12px 34px rgba(0,0,0,.5);}
@@ -578,7 +581,8 @@ button.rv-where{cursor:pointer;} button.rv-where:hover{text-decoration:underline
 .tn:hover .tn-act{opacity:.75;}
 .tn .tn-act svg{pointer-events:none;}
 button[title]>svg,[role=button][title]>svg{pointer-events:none;}   /* general rule: an icon button is one hover target, so its title tooltip shows (it was lost on e.g. the + project button) */   /* button = one hover target, so its title tooltip isn't reset by the svg's child boundaries */
-.tn .tn-act:hover{opacity:1;color:var(--accent-text);}
+.tn .tn-act:hover,.tn .tn-act:focus-visible{opacity:1;color:var(--accent-text);}
+@media (max-width:600px){.tn button,.ctxmenu button{min-width:24px;min-height:24px;}}
 .tree-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;
   gap:7px;padding:36px 18px;height:100%;text-align:center;color:var(--muted);}
 .tree-empty .te-ic{opacity:.5;line-height:0;}

@@ -61,7 +61,7 @@ function openSnippetMenu(sx,anchor){
     ],
   })):[{label:"No snippets yet",disabled:true}];
   items.push({sep:true},{label:"＋ New snippet…",sticky:true,run:async()=>{await addSnippet(); openSnippetMenu(sx,anchor);}});
-  showCtxMenu(r.left,r.top,items);
+  showCtxMenu(r.left,r.top,items,anchor);   // a reopened menu still belongs to its opener after Edit or New
 }
 // Shell allowlist from the server (cached). Shared by the Dir popover and the footer shell badge.
 let shellList=null;
@@ -121,36 +121,39 @@ async function requestCloseTab(s,tid){
   if(tab&&tab.status==="live"&&running.has(s.id+tab.id) && !(await confirmModal("This tab has a running command. Close it?","Close tab",true))) return;
   closeTab(s,tid);
 }
-// Custom right-click menu, scoped to terminal panes (chrome/inputs keep the native menu).
+// Shared action menu for terminal panes, tree rows and toolbar controls.
 let ctxMenuEl=null;
 function closeCtxMenu(){
   if(!ctxMenuEl)return;
   ctxMenuEl.remove(); ctxMenuEl=null;
   document.removeEventListener("mousedown",onCtxAway,true);
-  document.removeEventListener("keydown",onCtxKey,true);
+  document.removeEventListener("focusin",onCtxAway,true);
   removeEventListener("blur",closeCtxMenu);
 }
 function onCtxAway(e){if(ctxMenuEl&&!ctxMenuEl.contains(e.target))closeCtxMenu();}
-function onCtxKey(e){if(e.key==="Escape")closeCtxMenu();}
-function showCtxMenu(x,y,items){
+function showCtxMenu(x,y,items,origin=document.activeElement){
   closeCtxMenu();
-  const m=el("div","ctxmenu");
+  const m=el("div","ctxmenu"); m.tabIndex=-1; m.setAttribute("role","menu"); m.setAttribute("aria-label","Actions");
+  const finish=()=>{closeCtxMenu(); origin?.focus({preventScroll:true});};   // before run: a dialog can take focus from there
+  const action=(cls,label)=>{
+    const a=el("button",cls); a.setAttribute("role","menuitem"); a.tabIndex=-1; a.setAttribute("aria-label",label); return a;
+  };
   items.forEach((it)=>{
     if(it.sep){m.append(el("div","ctx-sep"));return;}
     const b=el("div","ctx-item"+(it.disabled?" disabled":"")+(it.sticky?" sticky":""));
-    const lbl=el("span","ctx-lbl"); lbl.textContent=it.label; b.append(lbl);
+    const lbl=action("ctx-lbl",it.label); lbl.textContent=it.label; lbl.disabled=!!it.disabled; b.append(lbl);
     if(it.icon){const i=el("span","ctx-ico"); i.innerHTML=it.icon; lbl.prepend(i);}
     if(it.key){const k=el("span","ctx-key"); k.textContent=it.key; b.append(k);}
     if(it.actions&&it.actions.length){    // per-row icon buttons (edit/delete); click doesn't trigger the row's run
       const wrap=el("span","ctx-actions");
       it.actions.forEach((a)=>{
-        const ab=el("button","ctx-act"); ab.innerHTML=a.icon; ab.title=a.title||"";
-        ab.addEventListener("click",(e)=>{e.stopPropagation(); a.run();});
+        const ab=action("ctx-act",a.title+" "+it.label); ab.innerHTML=a.icon; ab.title=a.title||"";
+        ab.addEventListener("click",(e)=>{e.stopPropagation(); finish(); a.run();});
         wrap.append(ab);
       });
       b.append(wrap);
     }
-    if(!it.disabled&&it.run) b.addEventListener("click",()=>{closeCtxMenu(); it.run();});
+    if(!it.disabled&&it.run) b.addEventListener("click",()=>{finish(); it.run();});
     m.append(b);
   });
   document.body.append(m);
@@ -159,8 +162,19 @@ function showCtxMenu(x,y,items){
   m.style.top=Math.max(6,Math.min(y,innerHeight-r.height-6))+"px";
   ctxMenuEl=m;
   document.addEventListener("mousedown",onCtxAway,true);
-  document.addEventListener("keydown",onCtxKey,true);
+  document.addEventListener("focusin",onCtxAway,true);
   addEventListener("blur",closeCtxMenu);
+  const enabled=[...m.querySelectorAll("button:enabled")];
+  m.addEventListener("keydown",(e)=>{
+    if(e.key==="Tab"){finish(); return;}  // continue tabbing from the opener
+    if(e.key==="Escape"){e.preventDefault(); e.stopPropagation(); finish(); return;}
+    if(!enabled.length||e.ctrlKey||e.altKey||e.metaKey||!["ArrowDown","ArrowUp","Home","End"].includes(e.key))return;
+    e.preventDefault(); e.stopPropagation();
+    const i=enabled.indexOf(document.activeElement), n=enabled.length;
+    const next=e.key==="Home"?0:e.key==="End"?n-1:(i+(e.key==="ArrowDown"?1:-1)+n)%n;
+    enabled[next].focus();
+  });
+  (enabled[0]||m).focus();   // Escape still works if all items are disabled
 }
 // Bring a session into view (switch project / un-minimize / focus) and flash its frame.
 function revealWindow(s){
