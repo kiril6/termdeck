@@ -761,6 +761,35 @@ test.describe('search all output (#228)', () => {
 });
 
 test.describe('accessibility', () => {
+  test('keyboard toast dismissal never triggers the agent action (#310)', async ({ page }) => {
+    const errors = await boot(page, '/?demo');
+    const show = () => page.evaluate(() => {
+      window.__jumps = 0;
+      window.toast('<svg></svg>', 'Needs approval', 'Agent task', 0, () => { window.__jumps++; });
+    });
+    const notice = page.locator('.toast', { hasText: 'Needs approval' });
+    const action = page.getByRole('button', { name: /^Needs approval/ });
+    const dismiss = notice.getByRole('button', { name: 'Dismiss Needs approval' });
+    await show();
+    await action.focus();
+    await page.keyboard.press('Tab');
+    await expect(dismiss).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(notice).toHaveCount(0);
+    expect(await page.evaluate(() => window.__jumps)).toBe(0);
+
+    await show();
+    await action.press('Space');
+    await expect(notice).toHaveCount(0);
+    expect(await page.evaluate(() => window.__jumps)).toBe(1);
+
+    await page.evaluate(() => window.toast('<svg></svg>', 'Layout not saved', '', 0));
+    const sticky = page.locator('.toast', { hasText: 'Layout not saved' });
+    await sticky.getByRole('button', { name: 'Dismiss Layout not saved' }).press('Space');
+    await expect(sticky).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
   for (const theme of ['console', 'solarizedLight']) {
     test(`no axe findings on the main surfaces (${theme})`, async ({ page }) => {
       test.setTimeout(60000);

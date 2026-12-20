@@ -485,15 +485,15 @@ button.rv-where{cursor:pointer;} button.rv-where:hover{text-decoration:underline
 .toast .t-icon{font-size:16px;flex:0 0 auto;margin-top:1px;}
 .toast .t-icon svg{width:1em;height:1em;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
 .toast .t-appr{color:#e5484d;display:contents;}   /* same red as the header approval dot */
+.toast button{font:inherit;color:inherit;text-align:left;cursor:pointer;background:none;border:0;padding:0;}
 .toast .t-body{flex:1;min-width:0;}
-.toast .t-title{font-weight:600;font-size:12px;}
+.toast .t-title{display:block;font-weight:600;font-size:12px;}
 .toast .t-msg{color:var(--muted);font-size:11px;margin-top:2px;overflow-wrap:anywhere;
   overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;}
-.toast .t-close{color:var(--muted);cursor:pointer;font-size:15px;flex:0 0 auto;
+.toast .t-close{color:var(--muted);font-size:15px;flex:0 0 auto;
   padding:0 0 0 4px;line-height:1;}
 .toast .t-close:hover{color:var(--text);}
 .toast.clickable{cursor:pointer;}
-.toast.clickable:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
 .toast.clickable:hover{border-color:var(--line);}
 .toast.clickable:hover .t-title{text-decoration:underline;}
 @keyframes winblink{0%,100%{box-shadow:var(--shadow);}25%,75%{box-shadow:0 0 0 2px var(--live),0 0 20px var(--live);}}
