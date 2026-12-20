@@ -718,7 +718,8 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   in Restore layout).
   **Keyboard move / resize** — palette → *Move or resize window* puts the focused window in a mode (dashed outline,
   a toast lists the keys): arrows move it, Shift+arrows move its right / bottom edge, 10 px a step (1 px with Alt/⌥);
-  Enter keeps it, Esc puts it back, a click elsewhere keeps it. Same bounds as dragging; a glued partner moves along
+  Enter or a click elsewhere keeps the change. Esc restores the exact size and position, including the maximized state.
+  Movement has the same bounds as dragging. A glued partner moves along
   and a resize that breaks the shared edge unglues them. No key reaches the terminal while the mode is on. (A palette
   command rather than a chord: ⌘⌥/Ctrl+Alt+arrows belong to the browser / OS, and Ctrl+Alt is AltGr on many layouts.)
   **Landmarks** — header (banner, with the brand as the level-1 heading), project tabs and dock (navigation), session

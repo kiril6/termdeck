@@ -942,12 +942,24 @@ test.describe('accessibility', () => {
       await expect(win).toHaveClass(/kbd-move/);
     };
     const b0 = await box();
+    const original = await win.boundingBox();
     await enter();
     for (const k of ['ArrowRight', 'ArrowRight', 'ArrowDown', 'Alt+ArrowRight']) await page.keyboard.press(k);
     expect(await box()).toEqual({ x: b0.x + 21, y: b0.y + 10, w: b0.w });
     await page.keyboard.press('Escape');
     await expect(win).not.toHaveClass(/kbd-move/);
     expect(await box()).toEqual(b0);
+    expect(await win.boundingBox()).toEqual(original);  // cancel must not snap the height to whole rows
+
+    const expand = win.getByRole('button', { name: 'Expand' });
+    await expand.click();
+    await enter();
+    await page.keyboard.press('Shift+ArrowDown');
+    await page.keyboard.press('Escape');
+    await expect(win).toHaveClass(/\bmax\b/);
+    await expand.click();
+    expect(await win.boundingBox()).toEqual(original);  // the pre-maximize rectangle also survives
+
     await enter();
     await page.keyboard.press('Shift+ArrowLeft');                      // right edge in: 10 px narrower
     await page.keyboard.press('Enter');
