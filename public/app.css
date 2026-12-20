@@ -329,7 +329,9 @@ html.td-shield .agent-q,.agent-row.shielded .agent-q{display:none;}   /* hidden 
   background:var(--panel-2);border-radius:5px;padding:3px 0;min-width:24px;text-align:center;line-height:1.2;}
 .pal-item .pi-del{flex:0 0 auto;width:22px;height:22px;border:0;background:transparent;color:var(--muted);
   border-radius:5px;cursor:pointer;font-size:11px;line-height:1;opacity:0;transition:opacity .12s;}
-.pal-item:hover .pi-del{opacity:1;}
+.pal-item:is(:hover,.hi,:focus-within) .pi-del{opacity:1;}
+.pal-item .pi-actions{display:flex;align-items:center;gap:inherit;}
+.pal-item:not(.hi) .pi-actions kbd{display:none;}
 .pal-item .pi-del:hover{background:#3a1a1c;color:#ff9b93;}
 .pal-item .pi-del.pi-edit:hover{background:var(--btn-bg);color:var(--accent-text);}   /* edit = neutral, not the red delete tint */
 .pal-empty{padding:32px;text-align:center;color:var(--muted);font-size:12px;}
@@ -705,6 +707,7 @@ button[title]>svg,[role=button][title]>svg{pointer-events:none;}   /* general ru
 .tour-foot{display:flex;align-items:center;gap:8px;}
 .tour-foot .tour-skip{margin-right:auto;background:none;border:0;color:var(--muted);font:inherit;cursor:pointer;padding:4px 0;}
 .tour-foot .tour-skip:hover{color:var(--text);text-decoration:underline;}
+:where(button).hint-link{background:transparent;font-family:inherit;letter-spacing:inherit;border:0;padding:0;}
 .hint-link{color:var(--muted);cursor:pointer;font-size:11px;pointer-events:auto;
   border-bottom:1px dotted var(--line);padding-bottom:1px;}
 .hint-link:hover{opacity:1;color:var(--text);border-bottom-color:var(--muted);}
@@ -950,6 +953,10 @@ body.win-dragging,body.win-dragging *{cursor:grabbing!important;}
   .status #conn-text{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}   /* the LED stays; screen readers still hear the text */
   #new{font-size:0;gap:0;padding:6px 10px;}
   #new .plus{font-size:16px;line-height:1;}
+  .palette button,.palette input{min-height:24px;}
+  .palette .ph-clear,.palette .pi-del{min-width:24px;}
+  .palette .pi-del{opacity:1;}   /* no hover on a phone */
+  .hint .hint-link{display:inline-block;line-height:24px;}
   .win{left:0!important;top:0!important;width:100%!important;height:100%!important;border-radius:0;}
   .wgrip,.win-grip{display:none;}
 }

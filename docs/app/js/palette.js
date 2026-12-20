@@ -155,6 +155,30 @@ function renderPalCats(){
   }
 }
 let palHi=0, palMatches=[];
+// Tab cycles categories in the search field. At the end of the query, Right enters the selected row's actions.
+function palActions(item,type,onEdit,onDelete){
+  const actions=el("div","pi-actions"); actions.setAttribute("role","gridcell");
+  const key=el("kbd","pi-kbd"); key.textContent="→"; key.setAttribute("aria-hidden","true");
+  item.setAttribute("aria-description","Right arrow at the end of the search for Edit and Delete");
+  const edit=el("button","pi-del pi-edit"); edit.innerHTML=ICON_EDIT; edit.title="Edit "+type;
+  const del=el("button","pi-del"); del.innerHTML=ICON.x; del.title="Delete "+type;
+  const refresh=()=>{palMatches=buildPalette(palInput.value);palInput.focus();};
+  edit.addEventListener("click",async(e)=>{e.stopPropagation();await onEdit();refresh();});
+  del.addEventListener("click",(e)=>{e.stopPropagation();onDelete();refresh();});
+  // A click on the hint or between the buttons must never run the row.
+  actions.addEventListener("click",(e)=>{e.stopPropagation();edit.focus();});
+  actions.append(key,edit,del);item.append(actions);
+}
+palList.addEventListener("keydown",(e)=>{
+  if(!e.target.matches(".pi-del")) return;
+  if(e.key==="Escape"){e.preventDefault();e.stopPropagation();palInput.focus();}
+  else if(e.key==="Tab"||e.key==="ArrowRight"||e.key==="ArrowLeft"){
+    e.preventDefault();
+    const back=e.key==="ArrowLeft"||(e.key==="Tab"&&e.shiftKey);
+    const next=back?e.target.previousElementSibling:e.target.nextElementSibling;
+    (next?.matches(".pi-del")?next:palInput).focus();
+  }
+});
 function buildPalette(q){
   palList.innerHTML=""; palHi=0;
   q=(q||"").toLowerCase().trim();
@@ -202,11 +226,8 @@ function buildPalette(q){
       const lb=el("div","pi-label");lb.innerHTML=hlMatch(sn.label,q);
       const sb=el("div","pi-sub");sb.textContent=mx.shield?"Command hidden by the privacy shield":sn.cmd;
       body.append(lb,sb);
-      const edit=el("button","pi-del pi-edit");edit.innerHTML=ICON_EDIT;edit.title="Edit snippet";
-      edit.addEventListener("click",async(e)=>{e.stopPropagation();await editSnippet(sn);palMatches=buildPalette(palInput.value);palInput.focus();});
-      const del=el("button","pi-del");del.innerHTML=ICON.x;del.title="Delete snippet";
-      del.addEventListener("click",(e)=>{e.stopPropagation();deleteSnippet(sn.id);palMatches=buildPalette(palInput.value);});
-      item.append(ic,body,edit,del);
+      item.append(ic,body);
+      palActions(item,"snippet",()=>editSnippet(sn),()=>deleteSnippet(sn.id));
       item.addEventListener("click",()=>{closePalette();runSnippet(sn);});
       palList.append(item);all.push(item);
     });
@@ -222,11 +243,8 @@ function buildPalette(q){
       const lb=el("div","pi-label");lb.innerHTML=hlMatch(h.label,q);
       const sb=el("div","pi-sub");sb.textContent=mx.shield?"Host hidden by the privacy shield":"ssh "+h.target;
       body.append(lb,sb);
-      const edit=el("button","pi-del pi-edit");edit.innerHTML=ICON_EDIT;edit.title="Edit host";
-      edit.addEventListener("click",async(e)=>{e.stopPropagation();await editSshHost(h);palMatches=buildPalette(palInput.value);palInput.focus();});
-      const del=el("button","pi-del");del.innerHTML=ICON.x;del.title="Delete host";
-      del.addEventListener("click",(e)=>{e.stopPropagation();deleteSshHost(h.id);palMatches=buildPalette(palInput.value);});
-      item.append(ic,body,edit,del);
+      item.append(ic,body);
+      palActions(item,"host",()=>editSshHost(h),()=>deleteSshHost(h.id));
       item.addEventListener("click",()=>{closePalette();connectSsh(h);});
       palList.append(item);all.push(item);
     });
@@ -247,11 +265,7 @@ function buildPalette(q){
       const sb=el("div","pi-sub");sb.textContent=custom&&mx.shield?"Command hidden by the privacy shield":p.cmd;   // a preset command can hold keys
       body.append(lb,sb);item.append(ic,body);
       if(custom){   // only user presets are editable/removable; built-ins are fixed
-        const edit=el("button","pi-del pi-edit");edit.innerHTML=ICON_EDIT;edit.title="Edit preset";
-        edit.addEventListener("click",async(e)=>{e.stopPropagation();await editAiCli(p);palMatches=buildPalette(palInput.value);palInput.focus();});
-        const del=el("button","pi-del");del.innerHTML=ICON.x;del.title="Delete preset";
-        del.addEventListener("click",(e)=>{e.stopPropagation();deleteAiCli(p.id);palMatches=buildPalette(palInput.value);});
-        item.append(edit,del);
+        palActions(item,"preset",()=>editAiCli(p),()=>deleteAiCli(p.id));
       }
       item.addEventListener("click",()=>{closePalette();launchAiCli(p);});
       palList.append(item);all.push(item);
@@ -293,7 +307,11 @@ function buildPalette(q){
   }
   if(!all.length){const e=el("div","pal-empty");e.textContent="No results for \u201c"+q+"\u201d";palList.append(e);}
   else if(!q&&palCat==="All"){const e=el("div","pal-foot");e.textContent="Type to search all "+PAL_CMDS.length+" commands \u00b7 Tab cycles categories";palList.append(e);}
-  all.forEach((it,i)=>{it.id="pal-opt-"+i;it.setAttribute("role","option");});
+  // A listbox option cannot contain buttons. Expose the result and its optional actions as separate cells.
+  all.forEach((it,i)=>{
+    it.id="pal-opt-"+i;it.setAttribute("role","row");
+    it.querySelector(".pi-body").setAttribute("role","gridcell");
+  });
   palMatches=all; palHi=0; palMark();
   return all;
 }
@@ -336,6 +354,11 @@ palInput.addEventListener("input",()=>{palClear.hidden=!palInput.value;palMatche
 palInput.addEventListener("keydown",(e)=>{
   if(e.key==="ArrowDown"){e.preventDefault();palMove(1);}
   else if(e.key==="ArrowUp"){e.preventDefault();palMove(-1);}
+  else if(e.key==="ArrowRight"&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.isComposing&&
+          palInput.selectionStart===palInput.value.length){
+    const edit=palMatches[palHi]?.querySelector(".pi-edit");
+    if(edit){e.preventDefault();edit.focus();}
+  }
   else if(e.key==="Enter"){e.preventDefault();if(palMatches[palHi])palMatches[palHi].click();}
   else if(e.key==="u"&&e.ctrlKey){e.preventDefault();palClear.click();}
   else if(e.key==="Tab"){e.preventDefault();setPalCat(PAL_CATS[(PAL_CATS.indexOf(palCat)+(e.shiftKey?-1:1)+PAL_CATS.length)%PAL_CATS.length]);}   // Tab / Shift+Tab cycle categories
