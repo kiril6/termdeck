@@ -61,6 +61,8 @@ Needs **Node.js 20+**. It opens **http://127.0.0.1:3000** in your browser (`loca
 
 termdeck uses tmux under the hood when it's installed, so you keep tmux's durability and get the dashboard on top.
 
+[Compare termdeck with Claude Squad, Conductor, Vibe Kanban and tmux + Git](docs/comparison.md) for agent support, approvals and session recovery.
+
 ---
 
 ## The agent loop
