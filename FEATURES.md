@@ -612,7 +612,9 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   Works in **demo mode** too — demo shells count and echo mirrored input, so the showcase can demonstrate Cast.
 - 🖥️ **Command snippets** — save reusable commands (palette → *Save snippet…* or `⌘⌥S`, in-app input modal),
   run from the palette's Snippets group **or the 🔖 icon in each terminal's footer**. Both surfaces expose
-  per-row **edit ✎ / delete 🗑** (palette rows show the buttons on hover). The footer menu is
+  per-row **edit ✎ / delete 🗑** (hover or highlight a palette row). In the palette, press → at the end of the
+  search to focus Edit, Tab to reach Delete and Esc to return to search. This also works for SSH hosts and custom AI CLI
+  presets. The footer menu is
   an anchored dropdown: row-click inserts, the list scrolls when long (thin scrollbar matching the terminal),
   and *＋ New snippet…* stays pinned at the bottom.
   A snippet is *typed* into that shell without a trailing newline, so you review before pressing Enter.
@@ -700,7 +702,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   (accent used as a text colour) are lifted in 5% steps toward the text colour / white / black until they reach 4.5:1
   on every surface they sit on, so a theme keeps its tint. Fills, borders and glows still use the theme's own `--accent`.
   UI text is never dimmed with opacity (a minimized dock chip is dashed + muted instead of faded).
-- 🖥️ **Accessibility** — the ⌘K palette is a combobox + listbox (`aria-activedescendant` follows the highlighted row, so
+- 🖥️ **Accessibility** — the ⌘K palette is a combobox + grid (`aria-activedescendant` follows the highlighted row, so
   screen readers announce it while focus stays in the input); theme cards are buttons (Tab + Enter picks a theme,
   `aria-pressed` marks the current one); every button, link and tab shows a focus ring when reached by keyboard.
   **Dialogs** (palette, help, file viewer, live overview, game, confirm / prompt, restore layout, the tour) are
@@ -838,7 +840,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
 - 🖥️ **Installable as a desktop app (PWA, #1)** — `public/manifest.webmanifest` (192/512px icons, `display: standalone`, relative `start_url`/`scope`) lets Chrome/Edge install termdeck (address-bar icon) and Safari add it to the Dock (*File → Add to Dock*), in its own window without tabs or address bar. No service worker: the app needs the live server anyway, so nothing is cached, so the window always shows what the running server serves. An update is *new package → restart the server → reload the window*: `termdeck update` does the first two (see its entry), a different port being a different address. The manifest link has `crossorigin="use-credentials"` because every request needs the `td_token` cookie, and browsers fetch manifests without credentials by default (otherwise `401`, not installable). The install is bound to the origin (`http://127.0.0.1:<port>`) and so is `localStorage`: pin a fixed port (an explicit `PORT` fails on a clash instead of picking another). The docs suggest **`PORT=17300`**: unassigned at IANA, no known product default, below every OS's ephemeral range (Linux starts at 32768). Not 3000: dev servers (Next.js, Express, Rails…) often take it, and an app installed on `:3000` would then open their page. The code default stays 3000, so plain runs don't move; an app already installed on `:3000` should keep `PORT=3000`. On a new origin, ⌘K → *Export settings…* / *Import settings…* and *Save layout as…* / *Restore layout…* bring the setup back. The installed app is only a window onto the running server: if the server is down it shows a browser error page, so use `termdeck autostart install --port 17300` (the same port) to start it at login. The hosted demo (`docs/app/`) carries the same manifest.
 - 🖥️ **Help / About** — the **? Help** button (and `?`) opens an overlay: a one-paragraph "what is
   this" intro at the top, then the full keyboard-shortcut reference. The empty desktop also shows a
-  *What is this?* link that opens the same overlay, so a first-timer has an entry point. The intro
+  *What is this?* button that opens the same overlay with a click, Enter or Space. The intro
   line shows the running **app version** (`v1.0.0 · …`), fetched from `GET /api/version` which the
   backend reads from `package.json` — one source of truth, no hardcoded string. Silent in demo/no-backend.
   A **Feedback** line links to GitHub Discussions and the issue form (also at the end of `termdeck --help`
