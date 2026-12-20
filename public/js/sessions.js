@@ -223,7 +223,7 @@ function createSession(desc, isLog){
   // panes container + footer
   const panes=el("div","win-panes");
   const foot=el("div","win-foot");
-  const badgeShell=el("span","badge shell"); badgeShell.textContent=isLog?"\u25b6 log":"\u2013";
+  const badgeShell=el(LIVE&&!isLog?"button":"span","badge shell");   // a button only when it opens the shell menu badgeShell.textContent=isLog?"\u25b6 log":"\u2013";
   if(LIVE&&!isLog){badgeShell.classList.add("pick"); badgeShell.title="Change shell"; badgeShell.onclick=(e)=>{e.stopPropagation(); const sx=sessions.get(id); if(sx) openShellMenu(sx,badgeShell);};}
   const badgeCwd=el("span","badge cwd"); badgeCwd.textContent=desc.cwd||"~";
   const badgeGit=el("span","badge git");
