@@ -10,6 +10,9 @@ test('Escape cancels layout deletion before closing Restore layout', async ({ pa
   await page.evaluate(() => localStorage.setItem('td.layouts.v1', JSON.stringify([{ id: 'one', name: 'Desk', savedAt: 1, data: {} }])));
   await page.locator('#pal-btn').click();
   await page.locator('#pal-input').fill('restore layout');
+  // Open and dismiss the confirmation before the list's deferred initial focus runs.
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
   await page.keyboard.press('Enter');
   const layouts = page.getByRole('dialog', { name: 'Restore layout' });
   const del = layouts.getByRole('button', { name: 'Delete layout Desk', exact: true });
@@ -18,11 +21,14 @@ test('Escape cancels layout deletion before closing Restore layout', async ({ pa
   await expect(confirm).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(confirm).toHaveCount(0);
+  await page.clock.runFor(25);
   await expect(del).toBeFocused();
 
   // Search can take focus behind the confirmation. Escape should still return to the list.
   await del.press('Enter');
   await expect(confirm).toBeVisible();
+  await page.clock.runFor(25);   // this time let the opening focus settle before moving to search
+  await page.clock.resume();
   await page.keyboard.press('Control+f');
   await expect(page.locator('#ss-input')).toBeFocused();
   await page.keyboard.press('Escape');

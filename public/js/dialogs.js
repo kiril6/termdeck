@@ -25,12 +25,15 @@ function dialogOpened(m){
   const under=topModal(m);       // opened on top of another dialog (a comment on the diff): back into that one
   modalReturn.set(m,under?focusInside.get(under):focusOutside);
   setTimeout(()=>{
-    if(!shown(m)||m.contains(document.activeElement)) return;   // it focused something of its own
-    const f=focusables(m)[0]; if(f) f.focus(); else{m.tabIndex=-1; m.focus();}
+    if(topModal()!==m||m.contains(document.activeElement)) return;
+    // A nested confirmation may already have opened and closed before this tick. Keep its opener.
+    const last=focusInside.get(m), f=shown(last)?last:focusables(m)[0];
+    if(f) f.focus(); else{m.tabIndex=-1; m.focus();}
   },0);
 }
 function dialogClosed(m){
   const back=modalReturn.get(m);
+  focusInside.delete(m);   // a later opening starts fresh
   // Deferred twice, so whatever the closing action focuses first wins (a command's new terminal, via focusTermSoon);
   // focus only goes back when it was lost — on <body>, or still inside the closed dialog.
   setTimeout(()=>setTimeout(()=>{
