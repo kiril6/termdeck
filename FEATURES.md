@@ -20,7 +20,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   they part unlocks. Saved with the layout (`glue` = partner id in `td.state.v5`). On touch (no hover) the lock
   appears for 4s when a drag/resize ends against another window, or when you tap on a shared edge; it is
   larger on coarse pointers.
-- 🖥️ Multiple tabs (shells) per window with a scrollable tab strip. **Double-click a tab name to rename it**; the tab count and custom names persist across reloads (`localStorage`).
+- 🖥️ Multiple tabs (shells) per window with a scrollable tab strip. Use `Tab` to reach a tab name or its close button and `Enter` or `Space` to activate it. **Double-click a tab name or press `F2` to rename it.** The tab count and custom names persist across reloads (`localStorage`).
 - 🖥️🔌 **Agent session names on tabs (#285)** — a tab you have not renamed shows Claude Code's own session name: the one you set with
   `/rename`, else the one it gives itself. Also in the dock chip (after the window's name), the agent queue, the Live overview, the
   notification history and the filter. **A name you gave the tab always wins**; when Claude Code exits the tab is *tab N* again.
@@ -111,9 +111,9 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   layouts/s and ~3 % of the main thread; now ~1 layout/s and < 1 %.)
 
 ## Projects
-- 🖥️ Group windows into project tabs; switch context instantly. Cycle projects with `⌘⇧]` / `⌘⇧[`.
+- 🖥️ Group windows into project tabs. Focus a project name with `Tab` and switch with `Enter` or `Space`. Cycle projects with `⌘⇧]` / `⌘⇧[`.
 - 🖥️ **Logo easter eggs** — hover the *TermDeck* brand and its glow fades in, then breathes slowly (a 3.2 s swell) while the pointer stays, and fades out from wherever it was when the pointer leaves. **Click** it for one brighter neon pulse (the wordmark tints to the accent colour and settles back, 1.5 s). **Double-click** it and the two squares of the mark orbit each other twice (1.5 s, eased, staying upright) and settle back. Only the glow's opacity moves, never its blur, so it stays smooth; breathing and both animations are off under `prefers-reduced-motion`.
-- 🖥️ **Rename a project** by double-clicking its name (hover shows *Double-click to rename*) or **right-click the tab → Rename**; the same menu has **Move left / Move right** and **Delete project** (off while it is the only one).
+- 🖥️ **Rename a project** by pressing `F2` on its name, double-clicking it or choosing **Rename** from the right-click menu. The same menu has **Move left / Move right** and **Delete project** (off while it is the only one).
 - 🖥️ **Reorder projects** — hover a project tab and click the **‹** arrow at its left edge to move it one place left (not shown on the first tab), or use the right-click menu. The order is saved with the layout.
 - 🖥️ **Limits:** 12 terminals per project, 10 project tabs (keeps one browser tab responsive).
 - 🖥️ Directory sidebar / tree (`⌘B`) — **real filesystem** listing via `/api/ls` (dirs first, dotfiles
