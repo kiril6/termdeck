@@ -841,7 +841,7 @@ body.win-dragging,body.win-dragging *{cursor:grabbing!important;}
 .win-foot .badge{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;
   border-radius:10px;border:1px solid var(--line);font-size:9.5px;white-space:nowrap;}
 .win-foot .badge.shell{color:var(--accent-text);border-color:var(--accent-dim);}
-.win-foot .badge.shell.pick{cursor:pointer;}
+.win-foot .badge.shell.pick{cursor:pointer;background:transparent;font:inherit;font-size:9.5px;letter-spacing:inherit;}
 .win-foot .badge.shell.pick:hover{background:var(--accent-dim);}
 .win-foot .badge.cwd{color:var(--muted);max-width:200px;overflow:hidden;text-overflow:ellipsis;}
 .win-foot .badge.git{color:var(--muted);max-width:190px;overflow:hidden;}

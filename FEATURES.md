@@ -205,7 +205,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   popover shows a *Shell* dropdown (default = `$SHELL`). The choice is sent as `?shell=` and the server honours
   it only if it is in `shellCandidates()` (same list as `GET /api/shells`) — never an arbitrary executable.
   Applies to new shells only (also under tmux); it is remembered per tab across reloads. Hidden in demo mode.
-  **Footer shell badge is clickable** (live, non-log terminals, host has >1 shell) — opens a menu above it:
+  **Footer shell badge is clickable** (live, non-log terminals, host has >1 shell) — a real button, so Tab reaches it and Enter or Space opens a menu above it:
   *New tab in this folder* with any shell (current one ticked; non-destructive, safe with a running agent) and
   *Restart this tab as…* (swaps the shell: a new tab with the same name/cwd takes the old tab's slot and the old one
   is closed, confirm first). Restart is **disabled while an agent is running in the tab** (`tab.agent`) since it would kill it.

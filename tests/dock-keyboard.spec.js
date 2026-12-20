@@ -54,3 +54,18 @@ test('footer buttons follow the detected port in tab order (#310)', async ({ pag
   await snippets.press('Enter');
   await expect(page.locator('.ctxmenu')).toContainText('New snippet');
 });
+
+test('the footer shell badge opens its menu from the keyboard on a live terminal (#310)', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('td-tour-done', '1'));
+  await page.goto('/');
+  await expect(page.locator('.win')).toHaveCount(1);
+  await page.evaluate("getShells = async () => [{ name: 'sh', path: '/bin/sh' }, { name: 'bash', path: '/bin/bash' }]");
+  const badge = page.locator('.win-foot button.badge.shell');   // its name is the shell shown; the title says what it does
+  await expect(badge).toHaveAttribute('title', 'Change shell');
+  await badge.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.ctxmenu')).toContainText('New tab in this folder');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.ctxmenu')).toHaveCount(0);
+  await expect(badge).toBeFocused();
+});
