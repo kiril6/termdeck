@@ -116,14 +116,20 @@ function switchProject(pid){
   syncProjectSelection();
   const ap=projects.get(pid); if(ap?.tab) ap.tab.scrollIntoView({inline:"nearest",block:"nearest"});
   updateProjEdges();
-  let any=false;
+  let front=null;
   sessions.forEach((s)=>{
     const b=s.project===pid;
     s.win.style.display=b&&!s.minimized?"":"none";
     s.chip.style.display=b?"":"none";
-    if(b&&!s.minimized) any=true;
+    if(b&&!s.minimized&&(!front||+s.win.style.zIndex>+front.win.style.zIndex)) front=s;
   });
-  hint.style.display=any?"none":"";
+  // Window shortcuts follow the front window. Keep keyboard focus on the project selector.
+  focusedId=front?.id||null;
+  sessions.forEach((s)=>{
+    s.win.classList.toggle("focused",s===front);
+    s.chip.classList.toggle("active",s===front);
+  });
+  hint.style.display=front?"none":"";
   syncWebgl(); syncTileBtn(); syncCastBtn(); updateDockEdges(); updateProjEdges();
   updateProjCounts(); scheduleSave();
   if(sidebarOpen) refreshTree();
