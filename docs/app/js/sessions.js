@@ -16,6 +16,29 @@ function addProject(name,id,silent){
   if(!silent){switchProject(pid); scheduleSave();}
   return p;
 }
+// A tab's name and close action are sibling buttons. Refer to the live name, including agent titles.
+function tabSelector(name,close,action,currentName){
+  const pick=el("button","tab-select"); pick.append(name);
+  name.id=newId("label"); close.id=newId("close");
+  close.setAttribute("aria-label",action);
+  close.setAttribute("aria-labelledby",close.id+" "+name.id);
+  // Move the editable name out of the button for the duration of the rename.
+  const rename=()=>{
+    pick.replaceWith(name); name.contentEditable="true"; name.focus(); document.getSelection().selectAllChildren(name);
+  };
+  name.addEventListener("dblclick",(e)=>{e.stopPropagation(); rename();});
+  name.addEventListener("blur",()=>{name.replaceWith(pick); pick.append(name);});
+  name.addEventListener("keydown",(e)=>{
+    e.stopPropagation();
+    if(e.key==="Enter"||e.key==="Escape"){
+      e.preventDefault();
+      if(e.key==="Escape") name.textContent=currentName();
+      name.blur(); pick.focus();
+    }
+  });
+  pick.addEventListener("keydown",(e)=>{if(e.key==="F2"){e.preventDefault(); rename();}});
+  return {pick,rename};
+}
 function renderProjectTab(p){
   const tab=el("div","ptab"); tab.dataset.id=p.id;
   const dot=el("span","pdot");
@@ -23,12 +46,11 @@ function renderProjectTab(p){
   const cnt=el("span","pn"); cnt.textContent="0";
   const del=el("button","pdel"); del.innerHTML=ICON.x; del.title="Delete project";
   const left=el("button","pleft"); left.innerHTML=ICON.caret; left.title="Move left"; left.tabIndex=-1;
-  tab.append(left,dot,nm,cnt,del);
+  const {pick,rename}=tabSelector(nm,del,"Delete",()=>p.name);
+  tab.append(left,dot,pick,cnt,del);
   projTrack.append(tab); updateProjEdges();
   tab.addEventListener("click",(e)=>{if(e.target===del||e.target===left||nm.isContentEditable)return; switchProject(p.id);});
   left.addEventListener("click",(e)=>{e.stopPropagation(); moveProject(p.id,-1);});
-  const rename=()=>{nm.contentEditable="true"; nm.focus(); document.getSelection().selectAllChildren(nm);};
-  nm.addEventListener("dblclick",(e)=>{e.stopPropagation(); rename();});
   tab.addEventListener("contextmenu",(e)=>{
     e.preventDefault(); if(nm.isContentEditable)return;
     showCtxMenu(e.clientX,e.clientY,[
@@ -41,9 +63,11 @@ function renderProjectTab(p){
   });
   const commit=()=>{nm.contentEditable="false"; p.name=nm.textContent.trim()||p.name; nm.textContent=p.name; updateAgentOverview(); scheduleSave();};
   nm.addEventListener("blur",commit);
-  nm.addEventListener("keydown",(e)=>{if(e.key==="Enter"){e.preventDefault();nm.blur();} if(e.key==="Escape"){nm.textContent=p.name;nm.blur();} e.stopPropagation();});
-  del.addEventListener("click",(e)=>{e.stopPropagation(); deleteProject(p.id);});
-  p.tab=tab; p.nameEl=nm; p.countEl=cnt; p.dot=dot; p.delEl=del;
+  del.addEventListener("click",async(e)=>{
+    e.stopPropagation(); await deleteProject(p.id);
+    if(!e.detail&&!tab.isConnected) projects.get(activeProject)?.pick.focus();
+  });
+  p.pick=pick; p.tab=tab; p.nameEl=nm; p.countEl=cnt; p.dot=dot; p.delEl=del;
   updateProjectAttention(p.id);
 }
 // Swap a project tab with its neighbour (d = -1 left, +1 right); the saved order follows projectOrder.
@@ -78,12 +102,18 @@ function tickUptimes(){
 }
 setInterval(tickUptimes,1000);
 document.addEventListener("visibilitychange",tickUptimes);
+function syncProjectSelection(){
+  projects.forEach((p)=>{
+    const on=p.id===activeProject;
+    p.tab.classList.toggle("active",on); p.pick.setAttribute("aria-pressed",String(on));
+  });
+}
 function switchProject(pid){
   if(!projects.has(pid)) pid=projectOrder[0];
   if(broadcastOn) setBroadcast(false); // disarm Cast on context switch — never carry a destructive mode across projects
   treeRoot=null; // drop breadcrumb override so tree re-roots to the new project
   activeProject=pid;
-  projects.forEach((p)=>p.tab.classList.toggle("active",p.id===pid));
+  syncProjectSelection();
   const ap=projects.get(pid); if(ap?.tab) ap.tab.scrollIntoView({inline:"nearest",block:"nearest"});
   updateProjEdges();
   let any=false;
@@ -398,11 +428,12 @@ function addTab(s, opts){
   const wt=el("div","wtab");
   const wtDot=el("span","wt-dot pending");
   const wtName=el("span","wt-name"); wtName.textContent=opts.name||("tab "+(s.tabs.length+1));
-  const wtX=el("span","wt-x"); wtX.innerHTML=ICON.x; wtX.title="Close tab";
-  wt.append(wtDot,wtName,wtX);
+  const wtX=el("button","wt-x"); wtX.innerHTML=ICON.x; wtX.title="Close tab";
+  const {pick}=tabSelector(wtName,wtX,"Close",()=>tabName(tab));
+  wt.append(wtDot,pick,wtX);
   s.wtabsTrack.append(wt); updTabEdges(s.wtabsTrack);
 
-  const tab={id:tid,pane,term,fit,search,ser,wt,wtDot,wtName,name:wtName.textContent,
+  const tab={id:tid,pane,term,fit,search,ser,wt,wtDot,wtName,pick,name:wtName.textContent,
     conn:null,status:"pending",exited:false,closedByUser:false,
     reconnecting:false,retries:0,reconnectTimer:null,
     cwd:opts.cwd||s.cwd||"",shellName:"",cmd:opts.cmd||"",shell:opts.shell||"",resume:opts.resume||"",rtpl:opts.rtpl||"",agent:!!opts.agent,waiting:false,shield:!!opts.shield,noVeil:!!opts.noVeil};
@@ -411,14 +442,18 @@ function addTab(s, opts){
   if(LIVE) registerPathLinks(term,tab);
   mxWireTab(s,tab); mxShieldSync();   // privacy shield cover + focus veil + the OSC shield sequence
 
-  wt.addEventListener("click",(e)=>{if(e.target===wtX||wtName.isContentEditable)return; switchTab(s,tid);});
-  wtX.addEventListener("click",(e)=>{e.stopPropagation(); requestCloseTab(s,tid);});
-  // Double-click the tab name to rename (in-session; tab names aren't persisted across reloads). Same pattern as project tabs.
+  wt.addEventListener("click",(e)=>{
+    if(wtName.isContentEditable)return;
+    switchTab(s,tid,!e.detail);
+    if(!e.detail) focusWindow(s,true);   // keyboard activation has no pointerdown: raise the window, keep focus on the tab
+  });
+  wtX.addEventListener("click",async(e)=>{
+    e.stopPropagation(); await requestCloseTab(s,tid);
+    if(!e.detail&&!wt.isConnected) (s.win.isConnected?activeTab(s).pick:document.getElementById("new")).focus();
+  });
   wtName.title="Double-click to rename";
-  wtName.addEventListener("dblclick",(e)=>{e.stopPropagation(); wtName.contentEditable="true"; wtName.focus(); document.getSelection().selectAllChildren(wtName);});
   const commitTabName=()=>{wtName.contentEditable="false"; const n=wtName.textContent.trim(); if(n&&n!==tabName(tab)) tab.name=n; showTabName(s,tab); scheduleSave();};
   wtName.addEventListener("blur",commitTabName);
-  wtName.addEventListener("keydown",(e)=>{if(e.key==="Enter"){e.preventDefault();wtName.blur();} if(e.key==="Escape"){wtName.textContent=tabName(tab);wtName.blur();} e.stopPropagation();});
 
   if(!s.isLog){
     term.onData((d)=>{
@@ -519,13 +554,13 @@ function updTabEdges(track){
   wrap.classList.toggle("can-left",track.scrollLeft>1);
   wrap.classList.toggle("can-right",track.scrollLeft<max-1);
 }
-function switchTab(s,tid){
+function switchTab(s,tid,keepFocus=false){
   s.activeTabId=tid; touchTab(s.tabs.find((t)=>t.id===tid)); syncWebgl();
   s.tabs.forEach((t)=>{
     const on=t.id===tid;
     t.pane.classList.toggle("active",on);
-    t.wt.classList.toggle("active",on);
-    if(on){t.wt.scrollIntoView({inline:"nearest",block:"nearest"}); focusTermSoon(t);}   // (also spares a tab name being renamed: dblclick fires after this)
+    t.wt.classList.toggle("active",on); t.pick.setAttribute("aria-pressed",String(on));
+    if(on){t.wt.scrollIntoView({inline:"nearest",block:"nearest"}); if(!keepFocus) focusTermSoon(t);}   // (also spares a tab name being renamed: dblclick fires after this)
   });
   updTabEdges(s.wtabsTrack); mxShieldBtn(s); showChipName(s);
   const tab=s.tabs.find((t)=>t.id===tid);

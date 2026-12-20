@@ -79,11 +79,11 @@ function focusTermSoon(t){
     try{t.term.focus();}catch{}
   },0);
 }
-function focusWindow(s){
+function focusWindow(s,keepFocus=false){
   const wasFocused=focusedId===s.id;
   if(focusedId&&sessions.has(focusedId)){sessions.get(focusedId).win.classList.remove("focused");sessions.get(focusedId).chip.classList.remove("active");}
   focusedId=s.id;s.win.style.zIndex=++zTop;s.win.classList.add("focused");s.chip.classList.add("active"); touchTab(activeTab(s));
-  if(!s.minimized){const t=activeTab(s); if(t){clearTabAttn(s,t); focusTermSoon(t);}}
+  if(!s.minimized){const t=activeTab(s); if(t){clearTabAttn(s,t); if(!keepFocus) focusTermSoon(t);}}
   if(sidebarOpen&&!wasFocused) followTree();   // re-clicking the focused window leaves the tree alone
   if(sessSearchOpen&&ssInput.value) closeSessSearch();   // picked a match → drop the filter
 }
