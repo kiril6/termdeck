@@ -281,7 +281,7 @@ function renderNotices(){
     st.title=new Date(e.ts).toLocaleString();
     if(e.note){const x=el("span","agent-row-evt"); x.textContent=" · "+e.note; st.append(x);}
     info.append(path,st); row.append(el("span","agent-row-dot"),info);
-    if(at) row.addEventListener("click",()=>openNotice(e)); else if(e.kind==="limit") row.addEventListener("click",()=>{markNoticesRead((x)=>x===e); openLimits();}); else row.setAttribute("aria-disabled","true");
+    if(at||e.kind==="limit") row.addEventListener("click",()=>openNotice(e)); else row.setAttribute("aria-disabled","true");
     noticeList.append(row);
   });
   noticeList.scrollTop=scrolled;

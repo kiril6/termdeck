@@ -687,8 +687,9 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   notifications (alerts from scripts, #224, and programs, #353, too), newest first, with project, window, tab and time, including those held back by a snooze. The button counts the
   unread ones. Looking at a tab (or closing it) marks its entries read, *Mark all read* clears the rest, and an event on the tab you are already
   watching is never unread. Clicking an entry opens its tab; an entry whose tab was closed stays listed (*closed*) but leads
-  nowhere. **Jump to latest unread** (`⌘⌥Y`, palette) opens the tab behind the newest unread entry, in any project; pressing it
-  again goes to the next one. The *finished in …* detail is covered by the privacy shield, and names blur when names are
+  nowhere. **Jump to latest unread** (`⌘⌥Y`, palette) opens the newest unread entry in any project. A plan limit alert
+  opens *Plan limits* and marks just that alert read, like clicking its History row. After closing the dialog with Esc,
+  use the shortcut again for the next entry. The *finished in …* detail is covered by the privacy shield. Names blur when names are
   shielded. Kept in the page's memory only: a reload empties it, nothing is stored or sent to the server.
 
 ## Appearance & layout

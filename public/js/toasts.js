@@ -104,12 +104,13 @@ const tabNoticesRead=(s,tab)=>markNoticesRead((e)=>e.sid===s.id&&e.tid===tab.id)
 // The tab first, then the window: the other way round would "view" the window's current tab and mark its entries read too.
 function revealTab(s,tab){switchTab(s,tab.id); revealWindow(s);}
 function openNotice(e){
+  if(e.kind==="limit"){markNoticesRead((x)=>x===e); openLimits(); return;}   // account alerts have no terminal
   const at=noticeTarget(e); if(!at){renderNotices();return;}
   agentPop.classList.remove("open");
   revealTab(at.s,at.tab);
 }
 function jumpToUnread(){
-  const e=notices.find((x)=>!x.read&&noticeTarget(x));
+  const e=notices.find((x)=>!x.read&&(x.kind==="limit"||noticeTarget(x)));
   if(e) openNotice(e); else toast(ICON.bell,"Nothing unread","No notification is waiting for you",2200);
 }
 // Back in the browser with the tab already focused: no click follows, so this is the moment it is seen.
