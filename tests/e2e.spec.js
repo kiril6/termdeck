@@ -2412,6 +2412,33 @@ test.describe('notification history (#352)', () => {
     expect(await state(page)).toEqual([['waiting', true], ['waiting', false]]);
   });
 
+  const limitAlert = (page) => page.evaluate("setLimits({agent:'claude',account:'sample',at:Date.now(),windows:[{minutes:300,used:95,resetsAt:Date.now()+3600000}]})");
+
+  test('Jump to latest unread opens a plan limit alert even when there is no terminal to jump to', async ({ page }) => {
+    await setup(page);
+    await limitAlert(page);
+    await expect(page.locator('#agent-to-history')).toHaveText('History (1)');
+    await openPalette(page);
+    await page.locator('#pal-input').fill('Jump to latest unread');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog', { name: 'Plan limits' })).toContainText('sample');
+    await expect(page.locator('#agent-to-history')).toHaveText('History');
+    await expect(page.locator('.toast', { hasText: 'Nothing unread' })).toHaveCount(0);
+  });
+
+  test('the shortcut visits a snoozed plan alert before an older terminal alert', async ({ page }) => {
+    await setup(page);
+    await page.evaluate('snoozeFor(30)');
+    await waiting(page, 0);
+    await limitAlert(page);
+    await page.keyboard.press('ControlOrMeta+Alt+KeyY');
+    expect(await state(page)).toEqual([['limit', true], ['waiting', false]]);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('ControlOrMeta+Alt+KeyY');
+    expect(await page.evaluate('sessions.get(focusedId).name')).toBe('alpha');
+    expect(await state(page)).toEqual([['limit', true], ['waiting', true]]);
+  });
+
   test('snoozed events are kept; a row opens its tab; a closed tab stays listed but goes nowhere; mark all read', async ({ page }) => {
     await setup(page);
     await page.evaluate('snoozeFor(30)');
