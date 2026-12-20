@@ -95,27 +95,50 @@ const THEMES={
 };
 const THEME_ORDER=["console","tokyoNight","dracula","catppuccin","rosePine","nord","oneDark","gruvbox","monokai","kanagawa","synthwave","everforest","github","amoled","highContrast","matrix","amber","githubLight","paper","solarizedLight","oneLight","catppuccinLatte","rosePineDawn","gruvboxLight"];
 const THEME_STORE="td.theme.v2", STORE="td.state.v5", TREE_HIDDEN_STORE="td.treeHidden.v1", TREE_FOLLOW_STORE="td.treeFollow.v1";
-let defaultThemeId="console";
-try{const sv=localStorage.getItem(THEME_STORE);if(sv&&THEMES[sv])defaultThemeId=sv;}catch{}
 // WCAG relative luminance and contrast ratio of #rrggbb colours.
 function lum(hex){
   const c=[1,3,5].map((i)=>{const v=parseInt(hex.slice(i,i+2),16)/255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4);});
   return .2126*c[0]+.7152*c[1]+.0722*c[2];
 }
 const contrast=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
-// Readable text for accent-filled surfaces (primary button, hovered menu row): whichever of near-black / white has the higher WCAG contrast on the accent.
+// Use pure black in the narrow midtone range where both white and near-black fall below AA.
 function onAccent(hex){
-  const L=lum(hex);
-  return 1.05/(L+.05)>(L+.05)/.05?"#ffffff":"#08120f";   // contrast vs white  >  contrast vs #08120f (L≈.005)
+  const dark=contrast(hex,"#08120f")>=4.5?"#08120f":"#000000";
+  return contrast(hex,"#ffffff")>contrast(hex,dark)?"#ffffff":dark;
 }
 // Text tokens reach WCAG AA (4.5:1) on every surface they sit on. A theme whose --text/--muted is dimmer than that is
 // lifted toward `pole` in 5% steps, so it keeps its tint and its muted-vs-text hierarchy as far as AA allows.
 function readable(fg,bgs,pole){
-  const mix=(t)=>"#"+[1,3,5].map((i)=>Math.round(parseInt(fg.slice(i,i+2),16)*(1-t)+parseInt(pole.slice(i,i+2),16)*t).toString(16).padStart(2,"0")).join("");
+  const mix=(t)=>themeMix(fg,pole,t);
   for(let i=0;i<=20;i++){const c=mix(i/20);if(bgs.every((b)=>contrast(c,b)>=4.5))return c;}
   return pole;
 }
 const TEXT_SURFACES=["--bg","--panel","--panel-2","--win-body","--btn-bg","--chip-bg","--chip-active","--ptab-hover"];
+function themeMix(a,b,t){
+  return "#"+[1,3,5].map((i)=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t).toString(16).padStart(2,"0")).join("");
+}
+function deriveUI(x){
+  const bg=x.background, dark=lum(bg)<.18, pole=dark?"#ffffff":"#000000";
+  // applyUITheme chooses its text pole from the panel. A midtone step must not flip it
+  // relative to the terminal background, including after a settings round-trip.
+  const step=(t)=>{const c=themeMix(bg,pole,t);return (lum(c)<.18)===dark?c:bg;};
+  const rgb=x.cursor.match(/[a-f0-9]{2}/gi).map((v)=>parseInt(v,16));
+  const accent=Math.max(...rgb)-Math.min(...rgb)>35?x.cursor:x.blue;
+  const ui={"--bg":step(.03),"--grid":step(.06),"--panel":step(.07),"--panel-2":step(.04),
+    "--line":step(.2),"--line-soft":step(.12),"--accent":accent,"--accent-dim":themeMix(bg,accent,.55),
+    "--head-a":step(.09),"--head-b":step(.06),"--chip-bg":step(.08),"--chip-active":step(.13),
+    "--btn-bg":step(.08),"--win-body":bg,"--ptab-hover":step(.07)};
+  const surfaces=TEXT_SURFACES.map((k)=>ui[k]);
+  ui["--text"]=readable(x.foreground,surfaces,pole);
+  ui["--muted"]=readable(x.brightBlack,surfaces,ui["--text"]);
+  return ui;
+}
+// Restore custom ids before the dashboard default and saved windows are resolved.
+let installedThemes={}, defaultThemeId="console";
+try{installedThemes=customThemes(localStorage.getItem(CUSTOM_THEME_STORE)||"{}");}catch{}
+Object.assign(THEMES,installedThemes);
+THEME_ORDER.unshift(...Object.keys(installedThemes).reverse());
+try{const sv=localStorage.getItem(THEME_STORE);if(Object.hasOwn(THEMES,sv))defaultThemeId=sv;}catch{}
 function applyUITheme(id){
   const t=THEMES[id]||THEMES.console, u=t.ui, r=document.documentElement.style;
   Object.entries(u).forEach(([k,v])=>r.setProperty(k,v));

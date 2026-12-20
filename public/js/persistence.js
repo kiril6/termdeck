@@ -64,7 +64,7 @@ function applyState(data){
    scrollback, snippets, SSH hosts, AI CLI presets, pets, Matrix rain / privacy shield, and the tree / overview toggles. Not the window layout (that is
    Save layout as…) and nothing per-tab (lock, caches, usage, the tour). Import merges key by key, then reloads; the
    terminals reconnect. ── */
-const settingsKeys=()=>[THEME_STORE,FONT_STORE,SCROLLBACK_STORE,SNIP_STORE,SSH_STORE,AICLI_STORE,PETS_STORE,MX_STORE,TREE_HIDDEN_STORE,TREE_FOLLOW_STORE,OV_FILTER_STORE];
+const settingsKeys=()=>[THEME_STORE,CUSTOM_THEME_STORE,FONT_STORE,SCROLLBACK_STORE,SNIP_STORE,SSH_STORE,AICLI_STORE,PETS_STORE,MX_STORE,TREE_HIDDEN_STORE,TREE_FOLLOW_STORE,OV_FILTER_STORE];
 function exportSettings(){
   const settings={};
   for(const k of settingsKeys()){let v=null; try{v=localStorage.getItem(k);}catch{} if(v!==null) settings[k]=v;}
@@ -79,6 +79,7 @@ function parseSettingsFile(text){
   const allowed=new Set(settingsKeys());
   const entries=Object.entries(j.settings).filter(([k,v])=>allowed.has(k)&&typeof v==="string");
   if(!entries.length) throw new Error("it holds no settings");
+  for(const entry of entries)if(entry[0]===CUSTOM_THEME_STORE)entry[1]=JSON.stringify(customThemes(entry[1]));
   return entries;
 }
 function importSettings(){

@@ -616,6 +616,15 @@ button[title]>svg,[role=button][title]>svg{pointer-events:none;}   /* general ru
   scrollbar-width:thin;scrollbar-color:var(--line) transparent;}
 .tcard{display:flex;flex-direction:column;gap:5px;padding:8px;border-radius:8px;font:inherit;color:inherit;text-align:left;
   border:1px solid var(--line);background:var(--panel-2);cursor:pointer;transition:border-color .12s;}
+#theme-error:empty{display:none;}
+#theme-error{color:var(--text);margin:8px 0;}
+.tcustom{position:relative;min-width:0;}
+.tcustom .tcard{width:100%;}
+.tcustom .tname{padding-right:24px;}
+.tcustom .tname span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.tdelete{position:absolute;right:2px;top:2px;width:24px;height:24px;background:none;border:none;border-radius:5px;color:var(--muted);cursor:pointer;}
+.tdelete:hover{color:var(--text);background:var(--chip-active);}
+.tdelete svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;}
 .tcard:hover{border-color:var(--accent-dim);}
 .tcard.current{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset;}
 .tcard .tname{font-size:10.5px;letter-spacing:.02em;color:var(--text);

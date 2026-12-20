@@ -494,17 +494,24 @@ function renderThemeGrid(filter){
     const sw=el("div","tswatch");sw.style.background=t.dots[0];t.dots.slice(1).forEach((c)=>{const d=el("span","tdot");d.style.background=c;sw.append(d);});
     card.append(nm,sw);
     card.addEventListener("click",()=>{if(sc)setSessionTheme(sc,id);else setGlobalTheme(id);});
-    themeGrid.append(card);
+    if(!installedThemes[id]){themeGrid.append(card);return;}
+    card.title="Custom theme: "+t.name; card.setAttribute("aria-label",card.title);
+    const wrap=el("div","tcustom"), del=el("button","tdelete");
+    del.type="button";del.innerHTML=ICON.x;del.title="Delete theme "+t.name;del.setAttribute("aria-label",del.title);
+    del.addEventListener("click",()=>deleteTheme(id));
+    wrap.append(card,del);themeGrid.append(wrap);
   });
   themeReset.style.display=(sc&&sc.themeId)?"":"none";
   mxRenderThemeFx(sc);
 }
 function openThemePop(scoped,anchor){
   closeModals("theme");
+  document.getElementById("theme-error").textContent="";
   themeTargetSession=scoped||null; themeSearch.value=""; themeClear.style.display="none"; renderThemeGrid("");
   const r=anchor.getBoundingClientRect();
   themePop.style.left=Math.max(12,Math.min(window.innerWidth-352,r.right-340))+"px";
   themePop.style.top=Math.max(52,Math.min(window.innerHeight-400,r.bottom+6))+"px";
   themePop.classList.add("open");
-  setTimeout(()=>themeSearch.focus(),50);
+  // Don't take focus back from someone already navigating the cards.
+  setTimeout(()=>{if(themePop.classList.contains("open")&&!themePop.contains(document.activeElement))themeSearch.focus();},50);
 }
