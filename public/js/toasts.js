@@ -13,18 +13,17 @@ function toast(icon, title, msg, ms=4000, onClick){
   [...toastsEl.children].find((x)=>x.dataset.key===key)?.remove();
   const t=el("div","toast"); t.dataset.key=key;
   const ti=el("span","t-icon"); if(/</.test(icon)) ti.innerHTML=icon; else ti.textContent=icon;
-  const tb=el("div","t-body");
-  const tt=el("div","t-title"); tt.textContent=title; tb.append(tt);
-  if(msg){const tm=el("div","t-msg"); tm.textContent=msg; tb.append(tm);}
-  const tc=el("span","t-close"); tc.innerHTML=ICON.x;
+  const tb=el(onClick?"button":"div","t-body");
+  const tt=el("span","t-title"); tt.textContent=title; tb.append(tt);
+  if(msg){const tm=el("span","t-msg"); tm.textContent=msg; tb.append(tm);}
+  const tc=el("button","t-close"); tc.type="button"; tc.innerHTML=ICON.x; tc.setAttribute("aria-label","Dismiss "+title);
   t.append(ti,tb,tc);
   toastsEl.append(t);
   const dismiss=()=>{t.classList.add("tout"); setTimeout(()=>t.remove(),200);};
   tc.addEventListener("click",(e)=>{e.stopPropagation();dismiss();});
   if(onClick){
-    t.classList.add("clickable"); t.tabIndex=0; t.setAttribute("role","button");
+    t.classList.add("clickable"); tb.type="button";
     t.addEventListener("click",()=>{onClick();dismiss();});
-    t.addEventListener("keydown",(e)=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onClick();dismiss();}});
   }
   // Auto-hide, but pause the countdown while the pointer is over the toast or it has keyboard focus
   // (so you can read/click the "play a game?" offer); the countdown re-arms once both are gone.

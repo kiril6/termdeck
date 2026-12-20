@@ -641,6 +641,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
 ## Notifications
 - ⚡ **Cheaper resize and hover** — dragging or resizing a window refits its terminal once per frame, and the shell is told about a new size only when its cols/rows really change. The lock-icon hover check runs once per frame. The live overview skips its refresh while the browser tab is hidden and keeps keyboard focus on its tile when it refreshes.
 - 🖥️ **Actionable toasts linger** — a toast with a click action (jump to a session, reveal a window…) stays at least 10s, is keyboard-focusable (Tab, Enter/Space to act), and its countdown pauses while the pointer is over it **or** it has focus, re-arming only once both are gone. Sticky (0 ms) toasts stay sticky.
+- 🖥️ **Dismiss a notification by keyboard** — every toast has a named dismiss button. On an actionable toast, Tab from the action to the dismiss button and press Enter or Space to close it without opening the session or taking the action.
 - 🖥️ In-app toasts, mirrored to native desktop notifications **only when the window is unfocused**
   (opt-in via browser permission: termdeck offers it once, in a toast you click, the first time there is something to tell you
   about; palette → *Enable desktop notifications* asks any time). Hovering a toast **pauses its auto-hide** (so you can read or
