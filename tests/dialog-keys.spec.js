@@ -1,0 +1,57 @@
+const { test, expect } = require('@playwright/test');
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('td.tourDone.v1', '1'));
+  await page.goto('/?demo');
+  await expect(page.locator('.win')).toHaveCount(1);
+});
+
+test('Escape cancels layout deletion before closing Restore layout', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('td.layouts.v1', JSON.stringify([{ id: 'one', name: 'Desk', savedAt: 1, data: {} }])));
+  await page.locator('#pal-btn').click();
+  await page.locator('#pal-input').fill('restore layout');
+  await page.keyboard.press('Enter');
+  const layouts = page.getByRole('dialog', { name: 'Restore layout' });
+  const del = layouts.getByRole('button', { name: 'Delete layout Desk', exact: true });
+  await del.press('Enter');
+  const confirm = page.getByRole('dialog', { name: /Delete the saved layout/ });
+  await expect(confirm).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(confirm).toHaveCount(0);
+  await expect(del).toBeFocused();
+
+  // Search can take focus behind the confirmation. Escape should still return to the list.
+  await del.press('Enter');
+  await expect(confirm).toBeVisible();
+  await page.keyboard.press('Control+f');
+  await expect(page.locator('#ss-input')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(confirm).toHaveCount(0);
+  await expect(del).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(layouts).toHaveCount(0);
+});
+
+for (const target of ['session search', 'terminal']) {
+  test('Enter in the background ' + target + ' neither sends input nor confirms a paste', async ({ page }) => {
+    /* global sessions, safePaste -- page-side names */
+    await page.evaluate(() => {
+      const s = [...sessions.values()][0], t = s.tabs[0];
+      window.sent = [];
+      t.term.onData((d) => window.sent.push(d));
+      t.term.paste = (text) => window.sent.push(text);
+      safePaste(s, t, 'one\ntwo');
+    });
+    const paste = page.getByRole('dialog', { name: /Paste 2 lines/ }).getByRole('button', { name: 'Paste' });
+    await expect(paste).toBeFocused();
+    if (target === 'session search') await page.keyboard.press('Control+f');
+    else await page.locator('.xterm-helper-textarea').focus();
+    await expect(page.locator(target === 'session search' ? '#ss-input' : '.xterm-helper-textarea')).toBeFocused();
+    await page.keyboard.press('Enter');
+    expect(await page.evaluate(() => window.sent)).toEqual([]);
+    await expect(paste).toBeVisible();
+    await paste.press('Enter');
+    await expect(paste).toHaveCount(0);
+    expect(await page.evaluate(() => window.sent)).toEqual(['one\ntwo']);
+  });
+}

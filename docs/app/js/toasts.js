@@ -152,6 +152,21 @@ function snoozeResume(){
 }
 document.getElementById("snooze-btn").addEventListener("click",snoozeResume);
 snoozeTick(); if(snoozed()) snoozeSync(snoozeEnd());   // after a reload: keep the server (webhook) in step
+// Escape belongs to the top prompt, even when focus has slipped out of it. Capture before
+// a terminal behind the prompt can take Enter, or a parent dialog can see the same Escape.
+function promptKeys(o,cancel,submit){
+  const guard=(e)=>{
+    if((e.key!=="Escape"&&e.key!=="Enter")||topModal()!==o) return;
+    if(e.key==="Escape"){e.stopPropagation(); cancel();}
+    else if(!o.contains(e.target)){e.preventDefault(); e.stopPropagation();}
+  };
+  document.addEventListener("keydown",guard,true);
+  o.addEventListener("keydown",(e)=>{
+    if(e.key!=="Enter"||e.isComposing||e.target.tagName==="BUTTON"||(e.shiftKey&&e.target.tagName==="TEXTAREA")) return;
+    e.preventDefault(); submit();   // focused buttons handle Enter themselves (including Cancel)
+  });
+  return ()=>document.removeEventListener("keydown",guard,true);
+}
 // In-app confirm modal (themed, promise-based) — for app-controlled destructive actions.
 // The browser-close path (beforeunload) can't use this; the browser forbids custom UI there.
 function confirmModal(msg, okLabel="Confirm", danger=false){
@@ -164,12 +179,11 @@ function confirmModal(msg, okLabel="Confirm", danger=false){
     const ok=el("button","cm-btn cm-ok"+(danger?" danger":"")); ok.textContent=okLabel;
     if(!danger) ok.style.background="var(--accent)";   // danger fill comes from .cm-ok.danger CSS; accent set inline
     ok.style.color=danger?"#fff":"";   // white on the red danger button; accent button keeps its dark CSS text
-    const done=(v)=>{o.remove();document.removeEventListener("keydown",onKey);resolve(v);};
-    const onKey=(e)=>{if(e.key==="Escape")done(false);if(e.key==="Enter"&&!(e.target.tagName==="BUTTON"&&card.contains(e.target)))done(true);};   // Enter on a focused button = that button
+    const done=(v)=>{unbind();o.remove();resolve(v);};
+    const unbind=promptKeys(o,()=>done(false),()=>done(true));
     cancel.addEventListener("click",()=>done(false));
     ok.addEventListener("click",()=>done(true));
     o.addEventListener("mousedown",(e)=>{if(e.target===o)done(false);});
-    document.addEventListener("keydown",onKey);
     row.append(cancel,ok); card.append(body,row); o.append(card); asDialog(o,msg); document.body.append(o);
     ok.focus();
   });
@@ -198,7 +212,7 @@ function inputModal(title, fields, okLabel="Save", check=null){
     const cancel=el("button","cm-btn cm-cancel"); cancel.textContent="Cancel";
     const ok=el("button","cm-btn cm-ok"); ok.textContent=okLabel; ok.style.background="var(--accent)";
     let busy=false;   // a check in flight may already have acted (created something): no cancelling under it
-    const close=(v)=>{if(busy)return; o.remove();document.removeEventListener("keydown",onKey);resolve(v);};
+    const close=(v)=>{if(busy)return; unbind();o.remove();resolve(v);};
     const err=el("div"); err.setAttribute("role","alert"); err.style.cssText="color:var(--dead);font-size:12px;margin-top:10px;white-space:pre-wrap"; err.hidden=true;
     const submit=async()=>{
       if(busy)return;
@@ -211,11 +225,10 @@ function inputModal(title, fields, okLabel="Save", check=null){
       }
       close(out);
     };
-    const onKey=(e)=>{if(e.key==="Escape")close(null);if(e.key==="Enter"&&!e.isComposing&&!(e.target.tagName==="BUTTON"&&card.contains(e.target))&&!(e.shiftKey&&e.target.tagName==="TEXTAREA"))submit();};   // Enter on a focused button = that button
+    const unbind=promptKeys(o,()=>close(null),submit);
     cancel.addEventListener("click",()=>close(null));
     ok.addEventListener("click",submit);
     o.addEventListener("mousedown",(e)=>{if(e.target===o)close(null);});
-    document.addEventListener("keydown",onKey);
     row.append(cancel,ok); card.append(err,row); o.append(card); asDialog(o,title); document.body.append(o);
     const ins=Object.values(inputs); (ins.find((i)=>!i.value)||ins[0]||ok).focus();   // first empty field: a pre-filled one needs no typing
   });

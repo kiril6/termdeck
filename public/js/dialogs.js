@@ -37,7 +37,7 @@ function dialogClosed(m){
     if(modalReturn.get(m)!==back||shown(m)) return;   // reopened meanwhile
     modalReturn.delete(m);
     const ae=document.activeElement, under=topModal(m);
-    if(ae&&ae!==document.body&&!m.contains(ae)) return;
+    if(ae&&ae!==document.body&&!m.contains(ae)&&(!under||under.contains(ae))) return;
     // Never behind a dialog that is still open: the next keys would go to the terminal there.
     if(shown(back)&&(!under||under.contains(back))) back.focus();
     else if(under){under.tabIndex=-1; under.focus();}   // what had focus there is gone: the dialog itself, where Enter does nothing
