@@ -309,7 +309,14 @@ test.describe('demo mode (no backend)', () => {
       const get = HTMLCanvasElement.prototype.getContext; window.__gl = [];
       HTMLCanvasElement.prototype.getContext = function (type, ...a) { const c = get.call(this, type, ...a); if (/webgl/.test(type) && c && !window.__gl.includes(c)) window.__gl.push(c); return c; };
     });
-    const warnings = []; page.on('console', (m) => { if (/webgl|context ?lost/i.test(m.text())) warnings.push(m.text()); });
+    const warnings = [];
+    // Chromium can report a driver readback stall when this test runs alone. Context warnings and errors still count.
+    const readback = /^\[\.WebGL-0x[\da-fA-F]+\]GL Driver Message \(OpenGL, Performance, GL_CLOSE_PATH_NV, High\): GPU stall due to ReadPixels(?: \(this message will no longer repeat\))?$/;
+    page.on('console', (m) => {
+      const text = m.text();
+      if (browserName === 'chromium' && m.type() === 'warning' && readback.test(text)) return;
+      if (/webgl|context ?lost/i.test(text)) warnings.push(text);
+    });
     await boot(page, '/?demo');
     const GPU = '.xterm-screen > canvas:not([class*="-layer"])';   // the WebGL renderer's canvas (its 2D layers are *-layer)
     const gpu = await page.waitForSelector(GPU, { timeout: 3000 }).then(() => true, () => false);
