@@ -41,7 +41,7 @@ to you unless you prefer otherwise. Only the latest release gets fixes.
 
 | Where | What | Kept |
 |---|---|---|
-| Browser storage (this site only) | Window layout and folders, projects, snippets, SSH targets, AI CLI presets, token usage, preferences | Until you clear site data (usage: 7 days) |
+| Browser storage (this site only) | Window layout and folders, projects, snippets, SSH targets, AI CLI presets, token usage, which plan-limit alerts were shown, preferences, and your review comments with the code lines they are about | Until you clear site data (usage: 7 days; review comments: until you remove them or *Finish agent task* removes the worktree) |
 | `~/.termdeck/token` | The sign-in secret (0600) | Until deleted; deleting it signs every browser out |
 | `~/.termdeck/server.json` | The running server's URL, no secret (0600) | Removed when the server exits |
 | `~/.termdeck/layouts.json`, `approval-rules.json` | Saved layouts (max 50), allow-rules (max 100), 0600 | Until deleted |

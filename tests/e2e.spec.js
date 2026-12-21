@@ -309,7 +309,14 @@ test.describe('demo mode (no backend)', () => {
       const get = HTMLCanvasElement.prototype.getContext; window.__gl = [];
       HTMLCanvasElement.prototype.getContext = function (type, ...a) { const c = get.call(this, type, ...a); if (/webgl/.test(type) && c && !window.__gl.includes(c)) window.__gl.push(c); return c; };
     });
-    const warnings = []; page.on('console', (m) => { if (/webgl|context ?lost/i.test(m.text())) warnings.push(m.text()); });
+    const warnings = [];
+    // Chromium can report a driver readback stall when this test runs alone. Context warnings and errors still count.
+    const readback = /^\[\.WebGL-0x[\da-fA-F]+\]GL Driver Message \(OpenGL, Performance, GL_CLOSE_PATH_NV, High\): GPU stall due to ReadPixels(?: \(this message will no longer repeat\))?$/;
+    page.on('console', (m) => {
+      const text = m.text();
+      if (browserName === 'chromium' && m.type() === 'warning' && readback.test(text)) return;
+      if (/webgl|context ?lost/i.test(text)) warnings.push(text);
+    });
     await boot(page, '/?demo');
     const GPU = '.xterm-screen > canvas:not([class*="-layer"])';   // the WebGL renderer's canvas (its 2D layers are *-layer)
     const gpu = await page.waitForSelector(GPU, { timeout: 3000 }).then(() => true, () => false);
@@ -761,6 +768,35 @@ test.describe('search all output (#228)', () => {
 });
 
 test.describe('accessibility', () => {
+  test('keyboard toast dismissal never triggers the agent action (#310)', async ({ page }) => {
+    const errors = await boot(page, '/?demo');
+    const show = () => page.evaluate(() => {
+      window.__jumps = 0;
+      window.toast('<svg></svg>', 'Needs approval', 'Agent task', 0, () => { window.__jumps++; });
+    });
+    const notice = page.locator('.toast', { hasText: 'Needs approval' });
+    const action = page.getByRole('button', { name: /^Needs approval/ });
+    const dismiss = notice.getByRole('button', { name: 'Dismiss Needs approval' });
+    await show();
+    await action.focus();
+    await page.keyboard.press('Tab');
+    await expect(dismiss).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(notice).toHaveCount(0);
+    expect(await page.evaluate(() => window.__jumps)).toBe(0);
+
+    await show();
+    await action.press('Space');
+    await expect(notice).toHaveCount(0);
+    expect(await page.evaluate(() => window.__jumps)).toBe(1);
+
+    await page.evaluate(() => window.toast('<svg></svg>', 'Layout not saved', '', 0));
+    const sticky = page.locator('.toast', { hasText: 'Layout not saved' });
+    await sticky.getByRole('button', { name: 'Dismiss Layout not saved' }).press('Space');
+    await expect(sticky).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
   for (const theme of ['console', 'solarizedLight']) {
     test(`no axe findings on the main surfaces (${theme})`, async ({ page }) => {
       test.setTimeout(60000);
@@ -913,12 +949,24 @@ test.describe('accessibility', () => {
       await expect(win).toHaveClass(/kbd-move/);
     };
     const b0 = await box();
+    const original = await win.boundingBox();
     await enter();
     for (const k of ['ArrowRight', 'ArrowRight', 'ArrowDown', 'Alt+ArrowRight']) await page.keyboard.press(k);
     expect(await box()).toEqual({ x: b0.x + 21, y: b0.y + 10, w: b0.w });
     await page.keyboard.press('Escape');
     await expect(win).not.toHaveClass(/kbd-move/);
     expect(await box()).toEqual(b0);
+    expect(await win.boundingBox()).toEqual(original);  // cancel must not snap the height to whole rows
+
+    const expand = win.getByRole('button', { name: 'Expand' });
+    await expand.click();
+    await enter();
+    await page.keyboard.press('Shift+ArrowDown');
+    await page.keyboard.press('Escape');
+    await expect(win).toHaveClass(/\bmax\b/);
+    await expand.click();
+    expect(await win.boundingBox()).toEqual(original);  // the pre-maximize rectangle also survives
+
     await enter();
     await page.keyboard.press('Shift+ArrowLeft');                      // right edge in: 10 px narrower
     await page.keyboard.press('Enter');
@@ -1963,7 +2011,7 @@ test.describe('live backend', () => {
     const dlg = page.locator('input[placeholder="JetBrains Mono"]');
     await dlg.fill('Courier New');
     await page.locator('input[placeholder="13"]').fill('17');
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     const font = () => page.evaluate(() => { const o = window.__terms[0].options; return { size: o.fontSize, family: o.fontFamily }; });
     await expect.poll(font).toEqual({ size: 17, family: expect.stringMatching(/Courier New/) });   // applied live
     await page.reload();
@@ -2381,6 +2429,33 @@ test.describe('notification history (#352)', () => {
     await page.locator('.toast', { hasText: 'Waiting on you' }).last().click();
     expect(await at()).toEqual(['alpha', 1, true]);
     expect(await state(page)).toEqual([['waiting', true], ['waiting', false]]);
+  });
+
+  const limitAlert = (page) => page.evaluate("setLimits({agent:'claude',account:'sample',at:Date.now(),windows:[{minutes:300,used:95,resetsAt:Date.now()+3600000}]})");
+
+  test('Jump to latest unread opens a plan limit alert even when there is no terminal to jump to', async ({ page }) => {
+    await setup(page);
+    await limitAlert(page);
+    await expect(page.locator('#agent-to-history')).toHaveText('History (1)');
+    await openPalette(page);
+    await page.locator('#pal-input').fill('Jump to latest unread');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog', { name: 'Plan limits' })).toContainText('sample');
+    await expect(page.locator('#agent-to-history')).toHaveText('History');
+    await expect(page.locator('.toast', { hasText: 'Nothing unread' })).toHaveCount(0);
+  });
+
+  test('the shortcut visits a snoozed plan alert before an older terminal alert', async ({ page }) => {
+    await setup(page);
+    await page.evaluate('snoozeFor(30)');
+    await waiting(page, 0);
+    await limitAlert(page);
+    await page.keyboard.press('ControlOrMeta+Alt+KeyY');
+    expect(await state(page)).toEqual([['limit', true], ['waiting', false]]);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('ControlOrMeta+Alt+KeyY');
+    expect(await page.evaluate('sessions.get(focusedId).name')).toBe('alpha');
+    expect(await state(page)).toEqual([['limit', true], ['waiting', true]]);
   });
 
   test('snoozed events are kept; a row opens its tab; a closed tab stays listed but goes nowhere; mark all read', async ({ page }) => {

@@ -20,7 +20,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   they part unlocks. Saved with the layout (`glue` = partner id in `td.state.v5`). On touch (no hover) the lock
   appears for 4s when a drag/resize ends against another window, or when you tap on a shared edge; it is
   larger on coarse pointers.
-- 🖥️ Multiple tabs (shells) per window with a scrollable tab strip. **Double-click a tab name to rename it**; the tab count and custom names persist across reloads (`localStorage`).
+- 🖥️ Multiple tabs (shells) per window with a scrollable tab strip. Use `Tab` to reach a tab name or its close button and `Enter` or `Space` to activate it. **Double-click a tab name or press `F2` to rename it.** The tab count and custom names persist across reloads (`localStorage`).
 - 🖥️🔌 **Agent session names on tabs (#285)** — a tab you have not renamed shows Claude Code's own session name: the one you set with
   `/rename`, else the one it gives itself. Also in the dock chip (after the window's name), the agent queue, the Live overview, the
   notification history and the filter. **A name you gave the tab always wins**; when Claude Code exits the tab is *tab N* again.
@@ -111,10 +111,11 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   layouts/s and ~3 % of the main thread; now ~1 layout/s and < 1 %.)
 
 ## Projects
-- 🖥️ Group windows into project tabs; switch context instantly. Cycle projects with `⌘⇧]` / `⌘⇧[`.
+- 🖥️ Group windows into project tabs. Focus a project name with `Tab` and switch with `Enter` or `Space`. Cycle projects with `⌘⇧]` / `⌘⇧[`.
 - 🖥️ **Logo easter eggs** — hover the *TermDeck* brand and its glow fades in, then breathes slowly (a 3.2 s swell) while the pointer stays, and fades out from wherever it was when the pointer leaves. **Click** it for one brighter neon pulse (the wordmark tints to the accent colour and settles back, 1.5 s). **Double-click** it and the two squares of the mark orbit each other twice (1.5 s, eased, staying upright) and settle back. Only the glow's opacity moves, never its blur, so it stays smooth; breathing and both animations are off under `prefers-reduced-motion`.
-- 🖥️ **Rename a project** by double-clicking its name (hover shows *Double-click to rename*) or **right-click the tab → Rename**; the same menu has **Move left / Move right** and **Delete project** (off while it is the only one).
+- 🖥️ **Rename a project** by pressing `F2` on its name, double-clicking it or choosing **Rename** from the right-click menu. The same menu has **Move left / Move right** and **Delete project** (off while it is the only one).
 - 🖥️ **Reorder projects** — hover a project tab and click the **‹** arrow at its left edge to move it one place left (not shown on the first tab), or use the right-click menu. The order is saved with the layout.
+- 🖥️ After a project switch, window shortcuts target the frontmost visible window in that project. If it has no visible windows, Add tab and Close window do nothing.
 - 🖥️ **Limits:** 12 terminals per project, 10 project tabs (keeps one browser tab responsive).
 - 🖥️ Directory sidebar / tree (`⌘B`) — **real filesystem** listing via `/api/ls` (dirs first, dotfiles
   hidden by default), rooted at the **active project's** root and lazy-expanding dirs on click. Per-row actions:
@@ -147,6 +148,9 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   Frequent actions get one (*Open file* `⌘⌥O`, *New agent task* `⌘⌥R`, *Review agent changes* `⌘⌥D`); one-off setup
   dialogs (*Add SSH host*, *Add AI CLI preset*, *Set scrollback*) deliberately stay palette-only. *Maximize / restore*
   moved to `⌘⌥⇧M` — `⌘⇧M` (New project) was shadowing it.
+- 🖥️ **Tree keyboard controls** (#310) — Tab to a file or folder name and press Enter or Space to open it. This also works in live search results.
+  On a live tree name, Shift+F10 or the Menu key opens its context menu. In menus, ↑/↓ cycle through enabled actions,
+  Home/End jump to the first/last, Enter or Space runs an action, and Esc returns to the opener.
 - 🖥️ **Right-click context menu** — right-click a tree row for the full action set: on a folder —
   *New terminal here · Open as new project · Set as project root · Copy path · Open in editor · Reveal in file manager*;
   on a file — *Open file · Copy path · Open in editor · Reveal*. *Open in editor* (`/api/open-editor`) spawns `TD_EDITOR` (default `code`) on the path with no shell; a missing editor shows a toast. The tree is the primary picker, no path-typing needed.
@@ -201,7 +205,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   popover shows a *Shell* dropdown (default = `$SHELL`). The choice is sent as `?shell=` and the server honours
   it only if it is in `shellCandidates()` (same list as `GET /api/shells`) — never an arbitrary executable.
   Applies to new shells only (also under tmux); it is remembered per tab across reloads. Hidden in demo mode.
-  **Footer shell badge is clickable** (live, non-log terminals, host has >1 shell) — opens a menu above it:
+  **Footer shell badge is clickable** (live, non-log terminals, host has >1 shell) — a real button, so Tab reaches it and Enter or Space opens a menu above it:
   *New tab in this folder* with any shell (current one ticked; non-destructive, safe with a running agent) and
   *Restart this tab as…* (swaps the shell: a new tab with the same name/cwd takes the old tab's slot and the old one
   is closed, confirm first). Restart is **disabled while an agent is running in the tab** (`tab.agent`) since it would kill it.
@@ -612,7 +616,9 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   Works in **demo mode** too — demo shells count and echo mirrored input, so the showcase can demonstrate Cast.
 - 🖥️ **Command snippets** — save reusable commands (palette → *Save snippet…* or `⌘⌥S`, in-app input modal),
   run from the palette's Snippets group **or the 🔖 icon in each terminal's footer**. Both surfaces expose
-  per-row **edit ✎ / delete 🗑** (palette rows show the buttons on hover). The footer menu is
+  per-row **edit ✎ / delete 🗑** (hover or highlight a palette row). In the palette, press → at the end of the
+  search to focus Edit, Tab to reach Delete and Esc to return to search. This also works for SSH hosts and custom AI CLI
+  presets. The footer menu is
   an anchored dropdown: row-click inserts, the list scrolls when long (thin scrollbar matching the terminal),
   and *＋ New snippet…* stays pinned at the bottom.
   A snippet is *typed* into that shell without a trailing newline, so you review before pressing Enter.
@@ -641,6 +647,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
 ## Notifications
 - ⚡ **Cheaper resize and hover** — dragging or resizing a window refits its terminal once per frame, and the shell is told about a new size only when its cols/rows really change. The lock-icon hover check runs once per frame. The live overview skips its refresh while the browser tab is hidden and keeps keyboard focus on its tile when it refreshes.
 - 🖥️ **Actionable toasts linger** — a toast with a click action (jump to a session, reveal a window…) stays at least 10s, is keyboard-focusable (Tab, Enter/Space to act), and its countdown pauses while the pointer is over it **or** it has focus, re-arming only once both are gone. Sticky (0 ms) toasts stay sticky.
+- 🖥️ **Dismiss a notification by keyboard** — every toast has a named dismiss button. On an actionable toast, Tab from the action to the dismiss button and press Enter or Space to close it without opening the session or taking the action.
 - 🖥️ In-app toasts, mirrored to native desktop notifications **only when the window is unfocused**
   (opt-in via browser permission: termdeck offers it once, in a toast you click, the first time there is something to tell you
   about; palette → *Enable desktop notifications* asks any time). Hovering a toast **pauses its auto-hide** (so you can read or
@@ -686,8 +693,9 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   notifications (alerts from scripts, #224, and programs, #353, too), newest first, with project, window, tab and time, including those held back by a snooze. The button counts the
   unread ones. Looking at a tab (or closing it) marks its entries read, *Mark all read* clears the rest, and an event on the tab you are already
   watching is never unread. Clicking an entry opens its tab; an entry whose tab was closed stays listed (*closed*) but leads
-  nowhere. **Jump to latest unread** (`⌘⌥Y`, palette) opens the tab behind the newest unread entry, in any project; pressing it
-  again goes to the next one. The *finished in …* detail is covered by the privacy shield, and names blur when names are
+  nowhere. **Jump to latest unread** (`⌘⌥Y`, palette) opens the newest unread entry in any project. A plan limit alert
+  opens *Plan limits* and marks just that alert read, like clicking its History row. After closing the dialog with Esc,
+  use the shortcut again for the next entry. The *finished in …* detail is covered by the privacy shield. Names blur when names are
   shielded. Kept in the page's memory only: a reload empties it, nothing is stored or sent to the server.
 
 ## Appearance & layout
@@ -706,7 +714,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   (accent used as a text colour) are lifted in 5% steps toward the text colour / white / black until they reach 4.5:1
   on every surface they sit on, so a theme keeps its tint. Fills, borders and glows still use the theme's own `--accent`.
   UI text is never dimmed with opacity (a minimized dock chip is dashed + muted instead of faded).
-- 🖥️ **Accessibility** — the ⌘K palette is a combobox + listbox (`aria-activedescendant` follows the highlighted row, so
+- 🖥️ **Accessibility** — the ⌘K palette is a combobox + grid (`aria-activedescendant` follows the highlighted row, so
   screen readers announce it while focus stays in the input); theme cards are buttons (Tab + Enter picks a theme,
   `aria-pressed` marks the current one); every button, link and tab shows a focus ring when reached by keyboard.
   **Dialogs** (palette, help, file viewer, live overview, game, confirm / prompt, restore layout, the tour) are
@@ -714,11 +722,13 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   back to where it was — unless the action that closed it focused something itself (a new terminal keeps focus). Their
   close buttons are real buttons; saved-layout rows take Enter / Space. In confirm and prompt dialogs, Enter on a focused
   button does that button (Enter on *Cancel* cancels); elsewhere in the dialog Enter still confirms.
-  Escape closes only that dialog, not the review or overview it was opened from, and focus goes back into that one, never
-  to a terminal behind it.
+  Enter in a background terminal or session search can’t accept a pending prompt or send a command to the terminal.
+  Escape closes only the top prompt and returns focus to the underlying dialog (for example, back to the Delete button
+  in Restore layout).
   **Keyboard move / resize** — palette → *Move or resize window* puts the focused window in a mode (dashed outline,
   a toast lists the keys): arrows move it, Shift+arrows move its right / bottom edge, 10 px a step (1 px with Alt/⌥);
-  Enter keeps it, Esc puts it back, a click elsewhere keeps it. Same bounds as dragging; a glued partner moves along
+  Enter or a click elsewhere keeps the change. Esc restores the exact size and position, including the maximized state.
+  Movement has the same bounds as dragging. A glued partner moves along
   and a resize that breaks the shared edge unglues them. No key reaches the terminal while the mode is on. (A palette
   command rather than a chord: ⌘⌥/Ctrl+Alt+arrows belong to the browser / OS, and Ctrl+Alt is AltGr on many layouts.)
   **Landmarks** — header (banner, with the brand as the level-1 heading), project tabs and dock (navigation), session
@@ -727,6 +737,8 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   by an axe-core check in the e2e suite (no findings of any impact across the main surfaces in a dark and a light
   theme) and a contrast check over all 24 themes.
 - 🖥️ Dock — bottom session bar with activity/attention indicators, overflow edge hints, and pointer-event drag-and-drop reordering (desktop: immediate; touch: long-press ~250ms to drag, so swiping over chips scrolls the dock).
+  Tab to a session name and press Enter or Space to focus its terminal or restore a minimized window. Move to project
+  is a separate button. The terminal footer’s local port, snippet and game buttons also work with Enter or Space.
 - 🖥️ **Layout split button** — the toolbar *Tile* button tiles in one click (`⌘⌥⇧T`); its **▾** opens a menu with Tile windows, the
   1×1 / 2×1 / 1×2 / 2×2 / 3×2 presets (each drawn as a small grid icon), *Restore minimized (N)* and Fullscreen (`F11` / `⌃⌘F`),
   so everything that arranges windows lives in one place.
@@ -844,7 +856,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
 - 🖥️ **Installable as a desktop app (PWA, #1)** — `public/manifest.webmanifest` (192/512px icons, `display: standalone`, relative `start_url`/`scope`) lets Chrome/Edge install termdeck (address-bar icon) and Safari add it to the Dock (*File → Add to Dock*), in its own window without tabs or address bar. No service worker: the app needs the live server anyway, so nothing is cached, so the window always shows what the running server serves. An update is *new package → restart the server → reload the window*: `termdeck update` does the first two (see its entry), a different port being a different address. The manifest link has `crossorigin="use-credentials"` because every request needs the `td_token` cookie, and browsers fetch manifests without credentials by default (otherwise `401`, not installable). The install is bound to the origin (`http://127.0.0.1:<port>`) and so is `localStorage`: pin a fixed port (an explicit `PORT` fails on a clash instead of picking another). The docs suggest **`PORT=17300`**: unassigned at IANA, no known product default, below every OS's ephemeral range (Linux starts at 32768). Not 3000: dev servers (Next.js, Express, Rails…) often take it, and an app installed on `:3000` would then open their page. The code default stays 3000, so plain runs don't move; an app already installed on `:3000` should keep `PORT=3000`. On a new origin, ⌘K → *Export settings…* / *Import settings…* and *Save layout as…* / *Restore layout…* bring the setup back. The installed app is only a window onto the running server: if the server is down it shows a browser error page, so use `termdeck autostart install --port 17300` (the same port) to start it at login. The hosted demo (`docs/app/`) carries the same manifest.
 - 🖥️ **Help / About** — the **? Help** button (and `?`) opens an overlay: a one-paragraph "what is
   this" intro at the top, then the full keyboard-shortcut reference. The empty desktop also shows a
-  *What is this?* link that opens the same overlay, so a first-timer has an entry point. The intro
+  *What is this?* button that opens the same overlay with a click, Enter or Space. The intro
   line shows the running **app version** (`v1.0.0 · …`), fetched from `GET /api/version` which the
   backend reads from `package.json` — one source of truth, no hardcoded string. Silent in demo/no-backend.
   A **Feedback** line links to GitHub Discussions and the issue form (also at the end of `termdeck --help`

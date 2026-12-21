@@ -61,6 +61,8 @@ Needs **Node.js 20+**. It opens **http://127.0.0.1:3000** in your browser (`loca
 
 termdeck uses tmux under the hood when it's installed, so you keep tmux's durability and get the dashboard on top.
 
+[Compare termdeck with Claude Squad, Conductor, Vibe Kanban and tmux + Git](docs/comparison.md) for agent support, approvals and session recovery.
+
 ---
 
 ## The agent loop
@@ -129,11 +131,11 @@ See also [Known limits](#known-limits). Found a vulnerability? Report it private
 - **Live overview:** the toolbar *Sessions* button → *Grid* (or palette → *Live overview*) shows a read-only tile per session across all projects with its latest output and state, most urgent first (needs approval, waiting, working, idle); an *All | Active* filter hides idle sessions; click a tile to jump to it.
 - **Search all output** (palette, or *Search output* in the Live overview): find text in the history of every open terminal, across all projects, and jump to the line.
 - **Projects** group windows; each remembers its folder. A **file tree** (`⌘B`, drag its edge to resize) with a *Find files…* box (`/`) that searches names across the whole project root, and a built-in file viewer (text, Markdown, CSV tables, images, PDF, audio and video); its ⋯ menu has **Follow focused terminal**, which reveals the focused window's live folder in the tree.
-- **Live working directory, git branch (with a `*` for uncommitted changes), last command and dev-server port** in every window's footer (a globe icon opens the port when running locally; right-click for Copy URL / Stop server), clickable links (plain URLs and OSC 8 hyperlinks, which open in a new tab) and `file:line` paths, search the terminal's history, GPU-accelerated rendering. The folder needs no setup; an [optional shell snippet](docs/shell-integration.md) makes it update at once.
+- **Live working directory, git branch (with a `*` for uncommitted changes), last command and dev-server port** in every window's footer (a globe icon opens the port when running locally; right-click for Copy URL / Stop server), clickable links (plain URLs and OSC 8 hyperlinks, which open in a new tab) and `file:line` paths, search the terminal's history, GPU-accelerated rendering. The folder needs no setup; an [optional shell snippet](docs/shell-integration.md) makes it update at once and gives exact exit codes, so a failed `npm test` is flagged too.
 - **Version, What's new and update check:** the version shows in the footer and Help; Help → *What's new* lists the changelog offline, a one-time toast appears after an upgrade, and *Check for updates* asks npm only when you click.
 - 24 themes (17 dark, 7 light), per terminal or for the whole dashboard, all with readable text (WCAG AA contrast).
 - **Export / import settings** (palette): theme, font, snippets, SSH hosts and AI CLI presets in one JSON file, for another browser or a backup.
-- **Keyboard and screen readers:** move or resize a window from the keyboard (palette → *Move or resize window*); the palette, dialogs and toasts work with screen readers.
+- **Keyboard and screen readers:** window and project tabs, dock chips, footer buttons, the file tree, menus (`Shift+F10` on a tree row) and palette Edit / Delete (`→` on a result) work from the keyboard. Move or resize a window with ⌘K → *Move or resize window*; a toast has its own dismiss button. Dialogs keep Enter and Esc to themselves, and the palette, dialogs and toasts work with screen readers.
 - **Phone layout:** on a screen 600 px wide or less, every window fills the screen; switch between them from the dock.
 - **Install as a desktop app (PWA):** Chrome and Edge show an install icon; Safari uses *File → Add to Dock*. It opens in its own window without tabs or address bar. It needs the running server on one fixed address: after `npm i -g @kiril6/termdeck`, `termdeck autostart install --port 17300` runs it now and at every login on an uncommon port (dev servers often take 3000); `termdeck open` then opens it signed in. With `npx` or a project install it works the same while the server runs, but you start it yourself each time on the same port (`PORT=17300 npx -y @kiril6/termdeck@latest`): there is no start-at-login, and with the server down the window shows a browser error.
 

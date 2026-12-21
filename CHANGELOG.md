@@ -2,6 +2,21 @@
 
 User-facing changes per release, newest first. Shown in the app under Help → What's new.
 
+## 1.37.0
+- **Search all output** — ⌘K → *Search all output…* finds text in the history of every open terminal, in all projects, and jumps to the line. Match case and regex are optional.
+- **Comment on the diff** — in *Review agent changes…*, select lines and click *Comment…*; *Send N comments to agent…* types them all into the agent's terminal as one message, each with its file and lines. Nothing runs until you press Enter.
+- **Failed commands are flagged** — a command that fails in a terminal you are not looking at leaves a red mark on its tab and dock chip, with one *Failed* notification. Common error messages are recognised without setup; the optional shell snippet adds exact exit codes, so `npm test` counts too. [Get the snippet](https://github.com/kiril6/termdeck/blob/master/docs/shell-integration.md).
+- **Plan limits (Claude Code, opt-in)** — see how much of the 5-hour and weekly limits is used and when they reset, with one alert if you are about to run out. Turn it on with `termdeck hooks install --agent claude --limits`. [Details](https://github.com/kiril6/termdeck/blob/master/docs/agent-hooks.md#plan-limits).
+- **Tabs named after the session** — a tab you haven't renamed shows Claude Code's own session name (set it with `/rename`). A name you give the tab always wins.
+- **Notifications from any program** — a program that asks its terminal for a notification (`OSC 9`, `OSC 99` or `OSC 777`) now gets a toast, a native alert and an entry in the history. Agent CLIs without hooks can use it; most need a setting. [Setup](https://github.com/kiril6/termdeck/blob/master/docs/agent-hooks.md#notifications-without-hooks).
+- **Rovo CLI preset** — Atlassian's Rovo CLI is in the agent list. Type the prompt in its terminal: it can't be filled in for you. Thanks to @sraizada42.
+- **Changed: find and save in tmux shells** — `⌘F` and *Save output…* now reach the whole history tmux keeps, not only the rows on screen. `⌘F` opens the search window there, and saved output is plain text without colours.
+- **Changed: shells get a UTF-8 locale** — when termdeck runs without one (for example started at login), new shells get `LANG` set, so accented characters show and can be typed. A locale you set is never replaced.
+- Fixed: accented characters showed as `_` in tmux shells when termdeck had no UTF-8 locale.
+- Fixed: in tmux shells the last command was missing from the footer and the *Still working…* offer never came.
+- Fixed: *New agent task…* could use the settings of another preset when two presets share a command.
+- Fixed: closing a dialog opened from the file viewer or the review moved the keyboard to the terminal behind it.
+
 ## 1.36.0
 - **Notification history** — *Sessions → History* lists the last 100 *Done*, *Waiting on you*, *Needs approval* and *Still working* notifications, including those a snooze held back, and counts the unread ones. `⌘⌥Y` (*Jump to latest unread*) opens the terminal behind the newest one, in any project. Kept until you reload the page.
 - **Drop files, paste images** — drop a file on a terminal, or paste a screenshot into it, and its quoted path is typed there; Enter is never pressed for you. Works from the file tree, the find results and your desktop. Files from the desktop are copied to `~/.termdeck/drops/` (25 MB per file) and deleted when you close the terminal, or after 7 days.

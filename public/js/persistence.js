@@ -54,7 +54,7 @@ function applyState(data){
   if(data.projects?.length) data.projects.forEach((p)=>{addProject(p.name,p.id,true); const pr=projects.get(p.id); if(pr){if(p.root)pr.root=p.root; if(p.repo)pr.repo=p.repo; if(p.base)pr.base=p.base; if(p.baseBranch)pr.baseBranch=p.baseBranch; if(p.launchedAt)pr.launchedAt=p.launchedAt; if(p.shield)pr.shield=true; if(p.lastCwd)pr.lastCwd=p.lastCwd;}});
   else addProject("default",null,true);
   activeProject=projects.has(data.activeProject)?data.activeProject:projectOrder[0];
-  projects.forEach((p)=>p.tab.classList.toggle("active",p.id===activeProject));
+  syncProjectSelection();
   if(data.sessions?.length) data.sessions.forEach((d)=>createSession(d));
   updateProjCounts(); updateProjectAttention(); updateAgentOverview(); updateGlueUI();
   hint.style.display=[...sessions.values()].some((s)=>s.project===activeProject&&!s.minimized)?"none":"";

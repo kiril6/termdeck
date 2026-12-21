@@ -351,6 +351,21 @@ function followTree(){
   }
   if(fresh||treeEl.firstChild===null) refreshTree(); else markHere();   // markHere also runs after each lazy fill
 }
+// The name is a button inside the draggable row, alongside (never around) the separate action button.
+function treeName(name){
+  const nm=el("button","tn-name"); nm.textContent=name; return nm;
+}
+function treeMenu(row,nm,items){
+  nm.setAttribute("aria-keyshortcuts","Shift+F10");
+  row.addEventListener("contextmenu",(e)=>{
+    e.preventDefault(); e.stopPropagation(); showCtxMenu(e.clientX,e.clientY,items(),nm);
+  });
+  nm.addEventListener("keydown",(e)=>{
+    if(e.key!=="ContextMenu"&&!(e.shiftKey&&e.key==="F10")) return;
+    e.preventDefault(); e.stopPropagation();
+    const r=nm.getBoundingClientRect(); showCtxMenu(r.left,r.bottom,items(),nm);
+  });
+}
 function treeNode(en,full,depth){
   const wrap=el("div");
   const row=el("div","tn"+(en.dir?" dir-node":""));
@@ -360,21 +375,23 @@ function treeNode(en,full,depth){
     if(!r.ok){const j=await r.json().catch(()=>({}));toast(ICON.warn,"Open in editor",j.error||"failed",3500);}
   }).catch(()=>toast(ICON.warn,"Open in editor","request failed",3500));
   const copyPath=()=>{try{navigator.clipboard.writeText(full);toast(ICON.copy,"Path copied",full,1600);}catch{}};
+  const nm=treeName(en.name);
   if(en.dir){
+    nm.setAttribute("aria-expanded","false");
     const car=el("span","tn-caret");car.innerHTML=ICON.caret;
     const ic=el("span","tn-icon");ic.textContent="\ud83d\udcc1";
-    const nm=el("span","tn-name");nm.textContent=en.name;
-    const add=el("button","tn-act");add.innerHTML=ICON.plus;add.title="New terminal here";
+    const add=el("button","tn-act");add.innerHTML=ICON.plus;add.title="New terminal here";add.setAttribute("aria-label",add.title+": "+en.name);
     row.append(car,ic,nm,add);
     const kids=el("div","tc"); let loaded=false;
     const setOpen=(o)=>{
+      nm.setAttribute("aria-expanded",o);
       row.classList.toggle("open",o); ic.textContent=o?"\ud83d\udcc2":"\ud83d\udcc1"; kids.classList.toggle("open",o);
       if(o){treeOpen.add(full); if(!loaded){loaded=true; fillNode(kids,full,depth+1);}}
       else treeOpen.delete(full);
     };
     row.addEventListener("click",(e)=>{ if(e.target.closest(".tn-act"))return; setOpen(!row.classList.contains("open")); });
     add.addEventListener("click",(e)=>{e.stopPropagation(); createSession({cwd:full}); scheduleSave(); toast(ICON.plus,"New terminal",full,2000);});
-    row.addEventListener("contextmenu",(e)=>{e.preventDefault();e.stopPropagation(); showCtxMenu(e.clientX,e.clientY,[
+    treeMenu(row,nm,()=>[
       {label:"New terminal here",run:()=>{createSession({cwd:full});scheduleSave();}},
       {label:"Open as new project",run:()=>{const proj=addProject(en.name); if(!proj)return; setCwd(full); createSession({cwd:full,project:proj.id}); scheduleSave();}},
       {label:"Set as project root",run:()=>setProjectRoot(full)},
@@ -382,21 +399,20 @@ function treeNode(en,full,depth){
       {label:"Copy path",run:copyPath},
       {label:"Open in editor",run:openEditor},
       {label:"Reveal in file manager",run:reveal},
-    ]);});
+    ]);
     wrap.append(row,kids);
     if(treeOpen.has(full)) setOpen(true);   // restore expansion after a refresh (also picks up new files)
   }else{
     const ic=el("span","tn-icon");ic.textContent=fIcon(en.name);
-    const nm=el("span","tn-name");nm.textContent=en.name;
-    const rev=el("button","tn-act");rev.innerHTML=ICON.reveal;rev.title="Reveal in file manager";
+    const rev=el("button","tn-act");rev.innerHTML=ICON.reveal;rev.title="Reveal in file manager";rev.setAttribute("aria-label",rev.title+": "+en.name);
     row.append(ic,nm,rev);
     row.addEventListener("click",()=>openFileViewer(full,en.name)); rev.addEventListener("click",(e)=>{e.stopPropagation();reveal();});
-    row.addEventListener("contextmenu",(e)=>{e.preventDefault();e.stopPropagation(); showCtxMenu(e.clientX,e.clientY,[
+    treeMenu(row,nm,()=>[
       {label:"Open file",run:()=>openFileViewer(full,en.name)},
       {label:"Copy path",run:copyPath},
       {label:"Open in editor",run:openEditor},
       {label:"Reveal in file manager",run:reveal},
-    ]);});
+    ]);
     wrap.append(row);
   }
   return wrap;
@@ -415,20 +431,20 @@ function renderDemoTree(container,root){
   function rNode(node,depth,parent){
     const row=el("div","tn"+(node.type==="d"?" dir-node":""));
     row.style.paddingLeft=(8+depth*14)+"px";
+    const nm=treeName(node.n);
     if(node.type==="d"){
+      nm.setAttribute("aria-expanded",!!node.open);
       const car=el("span","tn-caret");car.innerHTML=ICON.caret;if(node.open)row.classList.add("open");
       const ic=el("span","tn-icon");ic.textContent=node.open?"\ud83d\udcc2":"\ud83d\udcc1";
-      const nm=el("span","tn-name");nm.textContent=node.n;
       row.append(car,ic,nm);parent.append(row);
       if(node.kids){
         const wrap=el("div","tc"+(node.open?" open":""));
         node.kids.forEach((k)=>rNode(k,depth+1,wrap));
         parent.append(wrap);
-        row.addEventListener("click",()=>{node.open=!node.open;row.classList.toggle("open",node.open);ic.textContent=node.open?"\ud83d\udcc2":"\ud83d\udcc1";wrap.classList.toggle("open",node.open);});
+        row.addEventListener("click",()=>{node.open=!node.open;nm.setAttribute("aria-expanded",node.open);row.classList.toggle("open",node.open);ic.textContent=node.open?"\ud83d\udcc2":"\ud83d\udcc1";wrap.classList.toggle("open",node.open);});
       }
     } else {
       const ic=el("span","tn-icon");ic.textContent=fIcon(node.n);
-      const nm=el("span","tn-name");nm.textContent=node.n;
       row.append(ic,nm);parent.append(row);
       row.addEventListener("click",()=>/\.md$/i.test(node.n)?openFileViewer("~/termdeck/"+node.n,node.n,DEMO_MD):toast(ICON.file,node.n,"Click to open in your editor",2000));
     }
@@ -485,7 +501,8 @@ function findRow(r,base){
   const i=r.path.lastIndexOf("/"), name=r.path.slice(i+1), parent=i<0?"":r.path.slice(0,i);
   const row=el("div","tn"+(r.dir?" dir-node":"")); row.style.paddingLeft="8px"; row.title=r.path;
   const ic=el("span","tn-icon"); ic.textContent=r.dir?"📁":fIcon(name);
-  const nm=el("span","tn-name"); nm.textContent=name; row.append(ic,nm);
+  const nm=treeName(name); nm.disabled=!LIVE&&!!r.dir;   // demo folder results have no open action
+  if(parent)nm.setAttribute("aria-label",r.path); row.append(ic,nm);
   if(parent){const pe=el("span","tn-sub"); pe.textContent=parent; row.append(pe);}
   const full=base&&base!=="~"?joinPath(base,r.path):r.path;
   if(LIVE){row.dataset.path=full; row.draggable=true;}

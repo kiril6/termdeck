@@ -79,11 +79,11 @@ function focusTermSoon(t){
     try{t.term.focus();}catch{}
   },0);
 }
-function focusWindow(s){
+function focusWindow(s,keepFocus=false){
   const wasFocused=focusedId===s.id;
   if(focusedId&&sessions.has(focusedId)){sessions.get(focusedId).win.classList.remove("focused");sessions.get(focusedId).chip.classList.remove("active");}
   focusedId=s.id;s.win.style.zIndex=++zTop;s.win.classList.add("focused");s.chip.classList.add("active"); touchTab(activeTab(s));
-  if(!s.minimized){const t=activeTab(s); if(t){clearTabAttn(s,t); focusTermSoon(t);}}
+  if(!s.minimized){const t=activeTab(s); if(t){clearTabAttn(s,t); if(!keepFocus) focusTermSoon(t);}}
   if(sidebarOpen&&!wasFocused) followTree();   // re-clicking the focused window leaves the tree alone
   if(sessSearchOpen&&ssInput.value) closeSessSearch();   // picked a match → drop the filter
 }
@@ -167,7 +167,8 @@ function onDesk(r){
 // a glued partner moves along, and a resize that breaks their shared edge unglues them, as a drag does.
 function keyboardMoveWindow(s){
   if(!s||s.minimized) return;
-  if(s.maximized) toggleMax(s);
+  const wasMaximized=s.maximized;
+  if(wasMaximized) toggleMax(s);
   const win=s.win, gp=gluePartner(s);
   const rectOf=(w)=>w&&{left:w.win.style.left,top:w.win.style.top,width:w.win.style.width,height:w.win.style.height};
   const was=[rectOf(s),rectOf(gp)];
@@ -177,8 +178,12 @@ function keyboardMoveWindow(s){
   const finish=(keep)=>{
     document.removeEventListener("keydown",onKey,true); document.removeEventListener("pointerdown",onPointer,true);
     win.classList.remove("kbd-move"); hideGuides();
-    if(!keep){Object.assign(win.style,was[0]); if(gp) Object.assign(gp.win.style,was[1]);}
-    refitActive(s); snapWinHeight(s); if(gp){refitActive(gp); if(!sharedEdge(s,gp)) unglue(s);}
+    if(!keep){
+      Object.assign(win.style,was[0]); if(gp) Object.assign(gp.win.style,was[1]);
+      if(wasMaximized) applyRect(s,null,true);   // remember the original floating rect for the next restore
+    }
+    refitActive(s); if(keep) snapWinHeight(s);
+    if(gp){refitActive(gp); if(keep&&!sharedEdge(s,gp)) unglue(s);}
     scheduleSave(); focusWindow(s);
   };
   const onPointer=()=>finish(true);

@@ -124,7 +124,7 @@
     <div class="k"><span>▚</span> <span>▚</span> <span>▚</span></div>
     <p>No sessions yet</p>
     <p>Press <b class="hint-kbd">⌘K</b> or click <b>New terminal</b> <span class="hint-kbd" id="hint-newkbd"></span></p>
-    <p><a class="hint-link" id="about-link">What is this?</a> &nbsp;·&nbsp; <a class="hint-link" id="hint-tour" tabindex="0" role="button">Take the tour</a></p>
+    <p><button type="button" class="hint-link" id="about-link">What is this?</button> &nbsp;·&nbsp; <a class="hint-link" id="hint-tour" tabindex="0" role="button">Take the tour</a></p>
     <div class="copyr">© 2026 <a href="https://github.com/kiril6" target="_blank" rel="noopener" class="sc-credit">kiril6</a> · MIT<span id="copyr-ver"></span></div>
   </div>
   <div class="petfield" id="petfield"></div>
@@ -187,12 +187,12 @@
 <div class="palette" id="palette" role="dialog" aria-modal="true" aria-label="Command palette">
   <div class="pal-header">
     <span class="ph-icon">⌘</span>
-    <input id="pal-input" placeholder="Type a command or search sessions…" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="pal-list" aria-autocomplete="list" aria-label="Command palette"/>
+    <input id="pal-input" placeholder="Type a command or search sessions…" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="pal-list" aria-haspopup="grid" aria-autocomplete="list" aria-label="Command palette"/>
     <button class="ph-clear" id="pal-clear" type="button" tabindex="-1" title="Clear (Ctrl+U)" aria-label="Clear search" hidden></button>
     <span class="ph-esc">ESC</span>
   </div>
   <div class="pal-cats" id="pal-cats" role="tablist" aria-label="Palette categories"></div>
-  <div class="pal-list" id="pal-list" role="listbox" aria-label="Commands and sessions"></div>
+  <div class="pal-list" id="pal-list" role="grid" aria-label="Commands and sessions"></div>
 </div>
 
 <!-- ═══ FILE VIEWER ═══ -->
