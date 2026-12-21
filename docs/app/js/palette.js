@@ -96,6 +96,7 @@ const PAL_CMDS=[
   {icon:ICON.search,label:"Search sessions",sub:"Filter by name or path",kbd:"\u2318F",run:()=>{closePalette();openSessSearch();}},
   {icon:ICON.search,label:"Search all output\u2026",sub:"Find text in the history of every open terminal, in all projects",run:()=>{closePalette();openOutputSearch();}},
   {icon:ICON.theme,label:"Change theme",sub:"Open theme picker",kbd:"\u2318\u21e7P",run:()=>{closePalette();openThemePop(null,themeBtn);}},
+  {icon:ICON.terminal,label:"Reopen closed window",sub:"The last window you closed: same place, name and folders, with new shells",run:()=>{closePalette();reopenClosedWindow();}},
   {icon:ICON.grid,label:"Save layout as\u2026",sub:"Name the current projects, windows and folders so you can bring them back later",run:()=>{closePalette();saveLayoutAs();}},
   {icon:ICON.copy,label:"Export theme\u2026",sub:"Download the dashboard theme as TermDeck JSON",run:()=>{closePalette();exportTheme();}},
   {icon:ICON.folder,label:"Import theme\u2026",sub:"Apply a TermDeck JSON, Alacritty TOML or iTerm2 colour file",run:()=>{closePalette();importTheme();}},
@@ -134,7 +135,7 @@ const PAL_CAT_OF={"New terminal":"Terminals","New log panel":"Terminals","Add SS
   "New agent task\u2026":"Agents","Finish agent task\u2026":"Agents","Review agent changes\u2026":"Agents","Add AI CLI preset\u2026":"Agents",
   "Plan limits\u2026":"Agents","Reset usage":"Agents","Reset agent order":"Agents",
   "Live overview":"Sessions","Kill orphaned tmux sessions\u2026":"Sessions","Search sessions":"Sessions","Search all output\u2026":"Sessions",
-  "Toggle directory tree":"Layout","Move or resize window":"Layout","Save layout as\u2026":"Layout","Restore layout\u2026":"Layout",
+  "Toggle directory tree":"Layout","Move or resize window":"Layout","Reopen closed window":"Layout","Save layout as\u2026":"Layout","Restore layout\u2026":"Layout",
   "Keyboard shortcuts":"Help","Take the tour":"Help",
   "Play game":"Fun","Toggle pixel pets":"Fun"};
 PAL_CMDS.forEach((c)=>{c.cat=PAL_CAT_OF[c.label]||(c.layout?"Layout":"Settings");});

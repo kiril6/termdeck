@@ -6,15 +6,17 @@
    PERSISTENCE
    ════════════════════════════════════════════════ */
 function scheduleSave(){updateGlueUI();clearTimeout(saveTimer);saveTimer=setTimeout(saveState,300);}
-function serializeState(){
-    return {activeProject,
-      projects:projectOrder.map((pid)=>({id:pid,name:projects.get(pid).name,root:projects.get(pid).root||null,repo:projects.get(pid).repo||null,base:projects.get(pid).base||null,baseBranch:projects.get(pid).baseBranch||null,launchedAt:projects.get(pid).launchedAt||null,lastCwd:projects.get(pid).lastCwd||null,shield:!!projects.get(pid).shield})),
-      sessions:order.map((id)=>{const s=sessions.get(id);if(!s)return null;const st=s.win.style;
+function serializeSession(s){const st=s.win.style;
         return{id:s.id,project:s.project,name:s.name,cwd:s.cwd,themeId:s.themeId||null,fx:typeof s.fx==="boolean"?s.fx:null,isLog:s.isLog||false,
                left:st.left,top:st.top,width:st.width,height:st.height,
                minimized:s.minimized,maximized:s.maximized,prevRect:s.prevRect,glue:s.glue||null,
                // agent tag + resume command persist (resume only fires on a fresh shell, see agentRun); the launch cmd deliberately does NOT, so it can't re-fire
-               tabs:s.tabs.map((t)=>({id:t.id,name:t.name,cwd:t.cwd||"",agent:!!t.agent,shell:t.shell||"",resume:t.resume||"",rtpl:t.rtpl||"",shield:!!t.shield,noVeil:!!t.noVeil}))};}).filter(Boolean)};
+               tabs:s.tabs.map((t)=>({id:t.id,name:t.name,cwd:t.cwd||"",agent:!!t.agent,shell:t.shell||"",resume:t.resume||"",rtpl:t.rtpl||"",shield:!!t.shield,noVeil:!!t.noVeil}))};
+}
+function serializeState(){
+    return {activeProject,
+      projects:projectOrder.map((pid)=>({id:pid,name:projects.get(pid).name,root:projects.get(pid).root||null,repo:projects.get(pid).repo||null,base:projects.get(pid).base||null,baseBranch:projects.get(pid).baseBranch||null,launchedAt:projects.get(pid).launchedAt||null,lastCwd:projects.get(pid).lastCwd||null,shield:!!projects.get(pid).shield})),
+      sessions:order.map((id)=>sessions.get(id)).filter(Boolean).map(serializeSession)};
 }
 let saveFailed=false;
 function saveState(){
@@ -125,10 +127,40 @@ const layoutsApi={
     localStorage.setItem(LAYOUTS_LS,JSON.stringify(all)); return layoutMeta(l);
   },
 };
+const plainTab=(t)=>({...t,agent:false,resume:"",rtpl:""});   // a shell only: opening it runs nothing
 function layoutSnapshot(){
   const d=serializeState();
-  d.sessions.forEach((s)=>s.tabs.forEach((t)=>{t.agent=false;t.resume="";t.rtpl="";}));
+  d.sessions.forEach((s)=>{s.tabs=s.tabs.map(plainTab);});
   return d;
+}
+/* ── Reopen closed window (#384): the last windows you closed, layout only, with new shells. In memory, so a reload forgets them. ── */
+const CLOSED_MAX=10, closedWindows=[];
+function rememberClosed(s){closedWindows.push(serializeSession(s)); if(closedWindows.length>CLOSED_MAX) closedWindows.shift();}
+function reopenClosedWindow(){
+  const d=closedWindows.at(-1);
+  if(!d){toast(ICON.log,"No closed window to reopen","Only windows you closed since this page loaded can be reopened.",3500);return;}
+  const project=projects.has(d.project)?d.project:activeProject;
+  if([...sessions.values()].filter((x)=>x.project===project).length>=MAX_TERMS){toast(ICON.warn,"Limit reached","Max "+MAX_TERMS+" terminals per project");return;}
+  closedWindows.pop();
+  if(project!==activeProject) switchProject(project);
+  const s=createSession({...d,id:newId("s"),project,minimized:false,glue:null,tabs:d.tabs.map(plainTab)});   // a fresh id = fresh shells
+  const agents=LIVE?s.tabs.map((tab,i)=>({tab,was:d.tabs[i]})).filter(({was})=>was.agent&&was.resume):[];
+  if(agents.length) offerResume(s,agents);
+  else toast(ICON.check,"Window reopened","\u201c"+s.name+"\u201d has the same place and folders, with new shells.",3500);
+}
+// The resume command is typed only on a click, and only at an untouched prompt: never into a program you started meanwhile.
+function offerResume(s,agents){
+  const many=agents.length>1;
+  toast(ICON.terminal,"Window reopened with new shells","Click to resume the agent"+(many?"s":"")+" in \u201c"+s.name+"\u201d.",15000,()=>{
+    const later=agents.filter(({tab,was})=>{
+      if(!sessions.has(s.id)||!s.tabs.includes(tab)||tab.agent) return false;
+      if(tab.status!=="live"||tab.line||running.has(s.id+tab.id)||fullScreen(tab)) return true;
+      Object.assign(tab,{agent:true,resume:was.resume,rtpl:was.rtpl}); tab.conn.send(was.resume+"\r");
+      return false;
+    });
+    updateAgentOverview(); scheduleSave();
+    if(later.length) offerResume(s,later); else revealWindow(s);
+  });
 }
 async function saveLayoutAs(){
   const v=await inputModal("Save layout",[{key:"name",label:"Name (saving under an existing name replaces it)",placeholder:"e.g. review day"}],"Save");
