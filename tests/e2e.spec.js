@@ -1920,7 +1920,7 @@ test.describe('live backend', () => {
   });
 
   test('⟳ after an exit: a plain shell gets no input, a run command runs again, an agent resumes instead of repeating its task', async ({ page }) => {
-    /* global createSession, focusWindow */
+    /* global focusWindow */
     await boot(page, '/');
     await page.evaluate(() => {
       createSession({ name: 'run', cmd: 'echo run-$((40+2))' });
