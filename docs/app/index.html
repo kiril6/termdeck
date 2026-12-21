@@ -79,6 +79,7 @@
       <input class="tpop-search" id="theme-search" placeholder="Filter themes…" spellcheck="false"/>
       <button class="tpop-clear" id="theme-clear" title="Clear filter" style="display:none;"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </div>
+    <p class="hintline" role="alert" id="theme-error"></p>
     <div class="theme-grid" id="theme-grid"></div>
     <button class="treset" id="theme-reset" style="display:none;">↺ Use dashboard default</button>
     <p class="hintline" id="theme-pop-hint" style="margin-top:9px;"></p>
@@ -279,6 +280,7 @@
 <script src="vendor/@xterm/addon-unicode11/lib/addon-unicode11.js"></script>
 <!-- The app: classic scripts sharing one global scope, in this order (not modules: the file:// demo must keep working). -->
 <script src="js/redact.js"></script>
+<script src="js/themes.js"></script>
 <script src="js/core.js"></script>
 <script src="js/toasts.js"></script>
 <script src="js/launchers.js"></script>

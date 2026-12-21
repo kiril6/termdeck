@@ -702,6 +702,13 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
 - 🖥️ Themes — per-terminal or dashboard-wide, searchable picker (`⌘⇧P`). 24 built-in: 17 dark + 7 light (GitHub Light, Paper, Solarized Light, One Light, Catppuccin Latte, Rose Pine Dawn, Gruvbox Light). **Matrix** keeps the neon `#00ff41` for the accent and cursor, but its text is a
   softer green (`#3be278`, 12:1 on black) for long sessions, its dim/comment text clears 4.5:1, and red and yellow keep
   their own hue (coral, lime-yellow) so errors, warnings and `git diff` still read; the other ANSI colours are green-family shades.
+  **Import theme…** in the command palette applies a TermDeck JSON, Alacritty TOML (quoted hex colours) or iTerm2
+  colour file up to 64 KiB. Alacritty needs a hex background and foreground in `[colors.primary]`. The importer skips
+  unsupported tables and symbolic colours. It removes angle brackets and shortens long names derived from filenames.
+  Reload and settings export skip invalid saved themes without dropping the others. Settings import still requires valid themes.
+  TermDeck derives readable dashboard colours for terminal-only palettes. **Export theme…**
+  downloads the dashboard theme as JSON. Custom themes stay in this browser and travel with exported settings.
+  Delete a custom theme in the picker to return its windows to the dashboard default (Console if deleting the default).
   Text on accent-filled surfaces (the primary dialog button, hovered menu rows) is picked per theme as near-black or white, whichever contrasts more with that theme's accent (≥4.7:1 across all 24), via the `--on-accent` variable.
   **Readable text on every theme (WCAG AA):** when a theme is applied, its `--text`, `--muted` and `--accent-text`
   (accent used as a text colour) are lifted in 5% steps toward the text colour / white / black until they reach 4.5:1

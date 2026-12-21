@@ -64,10 +64,16 @@ function applyState(data){
    scrollback, snippets, SSH hosts, AI CLI presets, pets, Matrix rain / privacy shield, and the tree / overview toggles. Not the window layout (that is
    Save layout as…) and nothing per-tab (lock, caches, usage, the tour). Import merges key by key, then reloads; the
    terminals reconnect. ── */
-const settingsKeys=()=>[THEME_STORE,FONT_STORE,SCROLLBACK_STORE,SNIP_STORE,SSH_STORE,AICLI_STORE,PETS_STORE,MX_STORE,TREE_HIDDEN_STORE,TREE_FOLLOW_STORE,OV_FILTER_STORE];
+const settingsKeys=()=>[THEME_STORE,CUSTOM_THEME_STORE,FONT_STORE,SCROLLBACK_STORE,SNIP_STORE,SSH_STORE,AICLI_STORE,PETS_STORE,MX_STORE,TREE_HIDDEN_STORE,TREE_FOLLOW_STORE,OV_FILTER_STORE];
 function exportSettings(){
   const settings={};
-  for(const k of settingsKeys()){let v=null; try{v=localStorage.getItem(k);}catch{} if(v!==null) settings[k]=v;}
+  for(const k of settingsKeys()){
+    try{
+      const v=localStorage.getItem(k); if(v===null)continue;
+      // Leave storage untouched, but don't copy a discarded theme into a backup that can't be imported.
+      settings[k]=k===CUSTOM_THEME_STORE?JSON.stringify(customThemes(v,{skipInvalid:true})):v;
+    }catch{}
+  }
   downloadFile("termdeck-settings.json",JSON.stringify({termdeck:"settings",version:1,exportedAt:new Date().toISOString(),settings},null,2)+"\n","application/json");
   toast(ICON.check,"Settings exported",Object.keys(settings).length+" setting"+(Object.keys(settings).length===1?"":"s")+" \u00b7 termdeck-settings.json");
 }
@@ -79,6 +85,7 @@ function parseSettingsFile(text){
   const allowed=new Set(settingsKeys());
   const entries=Object.entries(j.settings).filter(([k,v])=>allowed.has(k)&&typeof v==="string");
   if(!entries.length) throw new Error("it holds no settings");
+  for(const entry of entries)if(entry[0]===CUSTOM_THEME_STORE)entry[1]=JSON.stringify(customThemes(entry[1]));
   return entries;
 }
 function importSettings(){

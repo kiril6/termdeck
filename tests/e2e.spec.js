@@ -995,6 +995,17 @@ test.describe('accessibility', () => {
 
   test('every theme keeps UI text at WCAG AA (4.5:1) on its surfaces; theme cards are buttons', async ({ page }) => {
     await boot(page, '/?demo');
+    // Imported dark and light palettes also need readable chrome, even with dim foregrounds.
+    await page.evaluate(() => {
+      /* global parseTheme, customThemes, THEMES, THEME_ORDER */
+      for (const background of ['#121212', '#fafafa', '#6c6c6c', '#7e7e7e']) {
+        const id = 'custom:' + background.slice(1);
+        const theme = parseTheme(JSON.stringify({ name: id, xterm: { background, foreground: '#919191', cursor: '#777777' } }));
+        // Include the midtones where a lighter or darker panel can flip text polarity on reload.
+        THEMES[id] = customThemes(JSON.stringify({ [id]: theme }))[id];
+        THEME_ORDER.push(id);
+      }
+    });
     await page.locator('#theme-btn').click();
     const cards = page.locator('#theme-grid button.tcard');
     const n = await cards.count();
@@ -1008,6 +1019,7 @@ test.describe('accessibility', () => {
         const lum = (h) => { const c = [1, 3, 5].map((j) => { const x = parseInt(h.slice(j, j + 2), 16) / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
         const cr = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
         const out = [];
+        if (cr(v('--on-accent'), v('--accent')) < 4.5) out.push('Low contrast on accent');
         for (const fg of ['--text', '--muted', '--accent-text']) for (const bg of ['--bg', '--panel', '--panel-2', '--win-body', '--btn-bg', '--chip-bg', '--chip-active']) {
           if (!/^#[0-9a-f]{6}$/i.test(v(bg))) continue;
           const r = cr(v(fg), v(bg)); if (r < 4.5) out.push(`${document.querySelector('#theme-grid .tcard.current .tname').textContent} ${fg} on ${bg}: ${r.toFixed(2)}`);
