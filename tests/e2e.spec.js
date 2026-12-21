@@ -682,7 +682,7 @@ test.describe('layout presets + Alt+N (#51)', () => {
     await expect(page.locator('.win')).toHaveCount(3);
     await openPalette(page);
     await page.locator('.pal-cat', { hasText: 'Layout' }).click();
-    await expect(page.locator('.pal-item')).toHaveCount(10);          // Tile windows + 5 presets + Toggle directory tree + Move or resize window + Save/Restore layout
+    await expect(page.locator('.pal-item')).toHaveCount(11);          // Tile windows + 5 presets + Toggle directory tree + Move or resize window + Reopen closed window + Save/Restore layout
     await page.keyboard.type('Layout 2×2');
     await page.keyboard.press('Enter');
     await expect(page.locator('.win:visible')).toHaveCount(3);        // 3 windows fit a 2×2
@@ -727,6 +727,106 @@ async function axeIssues(page, where) {
   const { violations } = await new AxeBuilder({ page }).analyze();
   return violations.map((v) => `${where}: ${v.id} — ${v.nodes.slice(0, 5).map((n) => `${n.target.join(' ')} (${(n.failureSummary || '').split('\n')[1]?.trim() || ''})`).join(', ')}`);
 }
+
+test.describe('reopen closed window (#384)', () => {
+  /* global projects, activeProject, createSession, requestCloseSession, deleteProject, addProject, switchProject */
+  const reopen = async (page) => {
+    await openPalette(page);
+    await page.locator('#pal-input').fill('reopen closed');
+    await labels(page).filter({ hasText: /^Reopen closed window$/ }).click();
+  };
+  const desc = { name: 'Api', cwd: '/tmp', left: '90px', top: '50px', width: '480px', height: '300px', themeId: 'nord',
+    tabs: [{ name: 'one', cwd: '/tmp' }, { name: 'two', cwd: '/var', shield: true }] };
+  const shape = (page, name) => page.evaluate((n) => {
+    const s = [...sessions.values()].find((x) => x.name === n), st = s.win.style;
+    return { rect: [st.left, st.top, st.width, st.height], theme: s.themeId, minimized: s.minimized, project: s.project,
+      tabs: s.tabs.map((t) => [t.name, t.cwd, t.shield]) };
+  }, name);
+
+  test('brings back place, size, name, theme and tabs, newest first; an empty list says so', async ({ page }) => {
+    const errors = await boot(page, '/?demo');
+    await reopen(page);
+    await expect(page.getByText('No closed window to reopen')).toBeVisible();
+    await page.evaluate((d) => { window.__old = createSession(d).id; }, desc);
+    const before = await shape(page, 'Api');
+    await page.evaluate(async () => {
+      await requestCloseSession(sessions.get(window.__old));
+      await requestCloseSession(createSession({ name: 'Later' }));
+    });
+    await reopen(page);
+    await expect(page.locator('.chip', { hasText: 'Later' })).toHaveCount(1);
+    await expect(page.locator('.chip', { hasText: 'Api' })).toHaveCount(0);
+    await reopen(page);
+    await expect(page.getByText('Window reopened').last()).toBeVisible();
+    expect(await shape(page, 'Api')).toEqual(before);
+    expect(await page.evaluate(() => sessions.has(window.__old))).toBe(false);   // a fresh id, so never the old shell
+    expect(errors).toEqual([]);
+  });
+
+  test('closing the last tab counts; minimized comes back open, off-screen comes into view', async ({ page }) => {
+    await boot(page, '/?demo');
+    await page.evaluate((d) => {
+      const s = createSession({ ...d, tabs: [d.tabs[0]], minimized: true });
+      Object.assign(s.win.style, { left: '5000px', top: '4000px' });
+      s.tabs[0].wt.querySelector('.wt-x').click();
+    }, desc);
+    await expect(page.locator('.chip', { hasText: 'Api' })).toHaveCount(0);
+    await reopen(page);
+    const win = page.locator('.win.focused');
+    await expect(win).toBeVisible();
+    expect(await win.evaluate((w) => { const a = w.getBoundingClientRect(), d = w.parentElement.getBoundingClientRect(); return a.right <= d.right + 1 && a.bottom <= d.bottom + 1; })).toBe(true);
+    expect((await shape(page, 'Api')).minimized).toBe(false);
+  });
+
+  test('another project, a deleted project, a full project', async ({ page }) => {
+    await boot(page, '/?demo');
+    const [home, other] = await page.evaluate(async (d) => {
+      const home = activeProject, other = addProject('other').id;
+      createSession({ name: 'Bulk' });
+      await requestCloseSession(createSession(d));
+      switchProject(home);
+      return [home, other];
+    }, desc);
+    await reopen(page);                                                 // its project is still there: go to it
+    expect((await shape(page, 'Api')).project).toBe(other);
+    expect(await page.evaluate(() => activeProject)).toBe(other);
+    await page.evaluate(async () => {
+      await requestCloseSession([...sessions.values()].find((s) => s.name === 'Api'));
+      window.__gone = deleteProject(activeProject);                     // closes "Bulk" too, which must not be offered
+    });
+    await page.locator('.cm-ok').click();
+    await page.evaluate(() => window.__gone);
+    await page.evaluate(() => { while ([...sessions.values()].filter((s) => s.project === activeProject).length < 12) createSession({ name: 'Fill' }); });
+    await reopen(page);
+    await expect(page.getByText('Limit reached')).toBeVisible();        // full: nothing opens, the window is kept
+    await expect(page.locator('.chip', { hasText: 'Api' })).toHaveCount(0);
+    await page.evaluate(() => closeSession([...sessions.values()].find((s) => s.name === 'Fill'), true));   // room for one, without adding to the list
+    await reopen(page);                                                 // its project is gone: the active one
+    expect((await shape(page, 'Api')).project).toBe(home);
+    expect(await page.evaluate(() => projects.size)).toBe(1);
+  });
+
+  test('live: no command runs by itself; the agent resumes only on a click', async ({ page }) => {
+    await boot(page, '/');
+    const text = (n) => page.evaluate((name) => {
+      const b = [...sessions.values()].find((s) => s.name === name)?.tabs[0].term.buffer.active; if (!b) return '';
+      return Array.from({ length: b.length }, (_, y) => b.getLine(y).translateToString(true)).join('\n');
+    }, n);
+    await page.evaluate(() => createSession({ name: 'Agent', cwd: '/tmp', agent: true, resume: 'echo resumed-$((40+2))' }));
+    await expect.poll(() => page.evaluate(() => [...sessions.values()].find((s) => s.name === 'Agent').tabs[0].status)).toBe('live');
+    await page.evaluate(() => requestCloseSession([...sessions.values()].find((s) => s.name === 'Agent')));
+    await reopen(page);
+    const offer = page.getByText('Click to resume the agent in');
+    await expect(offer).toBeVisible();
+    await expect.poll(() => text('Agent')).toMatch(/\S/);              // the prompt is there
+    await page.waitForTimeout(700);                                     // a startup command would run 300 ms after the shell starts
+    expect(await text('Agent')).not.toContain('resumed');
+    expect(await page.evaluate(() => [...sessions.values()].find((s) => s.name === 'Agent').tabs[0].agent)).toBe(false);
+    await offer.click();
+    await expect.poll(() => text('Agent')).toContain('resumed-42');
+    expect(await page.evaluate(() => { const t = [...sessions.values()].find((s) => s.name === 'Agent').tabs[0]; return [t.agent, t.resume]; })).toEqual([true, 'echo resumed-$((40+2))']);
+  });
+});
 
 test.describe('search all output (#228)', () => {
   const dialogOf = (page) => page.getByRole('dialog', { name: 'Search all output' });
