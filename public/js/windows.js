@@ -454,18 +454,31 @@ function openMovePop(s,anchor){
   moveTargetSession=s; moveList.innerHTML="";
   projectOrder.forEach((pid)=>{
     const p=projects.get(pid);
-    const item=el("div","pitem"+(pid===s.project?" current":""));
+    const item=el("button","pitem"+(pid===s.project?" current":""));
+    item.type="button";
     const lbl=el("span");lbl.textContent=p.name;
     const cnt=el("span","pcount");cnt.textContent=pid===s.project?"current":"move here";
     item.append(lbl,cnt);
-    item.addEventListener("click",()=>{moveSessionToProject(s,pid);movePop.classList.remove("open");});
+    item.addEventListener("click",(e)=>{
+      moveSessionToProject(s,pid); movePop.classList.remove("open");
+      // Moving hides the dock button. Leave keyboard users on the active project.
+      if(!e.detail) (shown(anchor)?anchor:projects.get(activeProject)?.pick)?.focus();
+    });
     moveList.append(item);
   });
   const r=anchor.getBoundingClientRect();
   movePop.style.left=Math.max(12,Math.min(window.innerWidth-252,r.left-120))+"px";
   movePop.style.top=Math.max(52,r.top-260)+"px";
   movePop.classList.add("open");
+  moveList.querySelector(".pitem:not(.current)")?.focus();
 }
+moveList.addEventListener("focusout",(e)=>{
+  if(e.relatedTarget&&!moveList.contains(e.relatedTarget)) movePop.classList.remove("open");
+});
+moveList.addEventListener("keydown",(e)=>{
+  if(e.key!=="Escape")return;
+  e.stopPropagation(); movePop.classList.remove("open"); moveTargetSession?.cmove.focus();
+});
 
 /* ════════════════════════════════════════════════
    THEME POPOVER
