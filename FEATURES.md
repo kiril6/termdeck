@@ -68,6 +68,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   hints as the palette, nothing destructive, no submenus; snippets, SSH hosts and AI CLI presets stay in the palette.
 - 🖥️ **Find in terminal** (`⌘F` when focused) — scrollback search with match highlighting and a
   result counter (xterm search addon). The current match is selected, so it shows in the theme's selection colour. `⌘F` with no terminal focused filters sessions instead.
+  In a prompt or confirmation dialog, `⌘F` / `Ctrl+F` keeps focus in the dialog.
   In a tmux-backed terminal the browser holds only the rows on screen, so `⌘F` opens the *Search all output…* window for that one terminal and searches what tmux keeps (its last 2,000 lines by default).
 - 🖥️🔌 **Search all output (#228)** — palette → *Search all output…*, or *Search output* in the Live overview: finds text in the history of
   **every open terminal**, in all projects, minimized windows and log panels included. Results are grouped by project and tab, newest first, each with

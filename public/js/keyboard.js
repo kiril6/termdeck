@@ -30,7 +30,12 @@ document.addEventListener("keydown",(e)=>{
   // These moved off plain ⌘/Ctrl because the browser/OS hard-owns those (new-tab, omnibox, etc.).
   if(mod&&e.altKey&&!e.shiftKey&&e.code==="KeyT"){e.preventDefault(); createSession({cwd:curCwd()}); return;}       // new terminal (⌘T = browser new-tab)
   if(mod&&e.altKey&&e.code==="KeyL"){e.preventDefault(); createSession({cwd:curCwd()},true); return;}                // new log  (⌘L = browser omnibox)
-  if(mod&&e.key==="f"){e.preventDefault(); openSessSearch(); return;}
+  if(mod&&e.key==="f"){
+    e.preventDefault();
+    // Search can replace a static overlay like Help, but a prompt stays on top.
+    const top=topModal(); if(top&&!top.id) return;
+    openSessSearch(); return;
+  }
   if(mod&&e.altKey&&e.code==="KeyB"){e.preventDefault(); setBroadcast(!broadcastOn); return;}                       // broadcast (⌘⇧B = bookmarks bar)
   if(mod&&!e.altKey&&e.key==="b"){e.preventDefault(); toggleSidebar(); return;}
   if(mod&&e.altKey&&e.shiftKey&&e.code==="KeyT"){e.preventDefault(); tileAll(); return;}                            // tile all (⌘⇧T = browser reopen-tab)
