@@ -12,7 +12,7 @@ function serializeState(){
       sessions:order.map((id)=>{const s=sessions.get(id);if(!s)return null;const st=s.win.style;
         return{id:s.id,project:s.project,name:s.name,cwd:s.cwd,themeId:s.themeId||null,fx:typeof s.fx==="boolean"?s.fx:null,isLog:s.isLog||false,
                left:st.left,top:st.top,width:st.width,height:st.height,
-               minimized:s.minimized,maximized:s.maximized,prevRect:s.prevRect,glue:s.glue||null,
+               activeTabId:s.activeTabId,minimized:s.minimized,maximized:s.maximized,prevRect:s.prevRect,glue:s.glue||null,
                // agent tag + resume command persist (resume only fires on a fresh shell, see agentRun); the launch cmd deliberately does NOT, so it can't re-fire
                tabs:s.tabs.map((t)=>({id:t.id,name:t.name,cwd:t.cwd||"",agent:!!t.agent,shell:t.shell||"",resume:t.resume||"",rtpl:t.rtpl||"",shield:!!t.shield,noVeil:!!t.noVeil}))};}).filter(Boolean)};
 }

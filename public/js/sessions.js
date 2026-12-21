@@ -302,6 +302,8 @@ function createSession(desc, isLog){
   if(desc.tabs?.length) desc.tabs.forEach((t)=>addTab(s,{id:t.id,name:t.name,cwd:t.cwd,agent:t.agent,shell:t.shell,cmd:t.resume,resume:t.resume,rtpl:t.rtpl,shield:t.shield,noVeil:t.noVeil}));
   else addTab(s,{cmd:desc.cmd,resume:desc.resume,rtpl:desc.rtpl,agent:desc.agent,shell:desc.shell});   // desc.cmd = one-shot startup command (Dir popover / SSH / AI CLI); not persisted, so it won't re-fire on reload. agent=arm idle "waiting" watch.
 
+  // Adding tabs selects the last one. Keep that fallback for older layouts or a missing tab.
+  if(desc.activeTabId&&desc.activeTabId!==s.activeTabId&&s.tabs.some((t)=>t.id===desc.activeTabId)) switchTab(s,desc.activeTabId);
   if(desc.minimized) minimize(s);
   updateProjCounts(); scheduleSave();
   return s;
@@ -537,7 +539,6 @@ function addTab(s, opts){
 
   requestAnimationFrame(()=>{try{fit.fit();}catch{}});
   if(opts.agent) updateAgentOverview();
-  scheduleSave();
   return tab;
 }
 
@@ -579,6 +580,7 @@ function switchTab(s,tid,keepFocus=false){
     if(tab.shellName) s.badgeShell.textContent=tab.shellName;
     updateCmdBadges(s);
   }
+  scheduleSave();
 }
 
 function closeTab(s,tid){
