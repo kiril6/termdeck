@@ -1983,6 +1983,33 @@ test.describe('live backend', () => {
     await page.locator('.ptab').nth(1).click();
     await expect(page.locator('#bcast')).not.toHaveClass(/active/);     // never carried into another project
   });
+  test('moving a window updates Cast, window shortcuts and the empty project', async ({ page }) => {
+    await boot(page, '/');
+    await page.locator('#padd').click();
+    await page.locator('.ptab').first().click();
+    await page.locator('#new').click();
+    const cast = page.locator('#bcast');
+    await cast.click();
+    await expect(cast).toHaveClass(/active/);
+    const move = async () => {
+      await page.locator('.chip:visible .cmove').last().click();
+      await page.locator('#move-list .pitem:not(.current)').click();
+    };
+    await move();
+    await expect(cast).toBeDisabled();
+    await expect(cast).not.toHaveClass(/active/);
+    await expect(page.locator('.chip.active')).toBeVisible();
+    await page.keyboard.press('Control+Alt+a');
+    await expect(page.locator('.win:visible .wtab')).toHaveCount(2);
+    await move();
+    await expect(page.locator('#hint')).toBeVisible();
+    await expect(page.locator('#tile')).toBeDisabled();
+    await expect(page.locator('.chip.active')).toHaveCount(0);
+    await page.locator('.ptab').last().click();
+    await expect(page.locator('.win:visible')).toHaveCount(2);
+    await expect(cast).toBeEnabled();
+    await expect(cast).not.toHaveClass(/active/);
+  });
   test('dock "move to project" is disabled with one project and enabled with two', async ({ page }) => {
     await boot(page, '/');
     const mv = page.locator('.chip .cmove').first();
