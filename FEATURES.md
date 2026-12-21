@@ -719,6 +719,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   Enter in a background terminal or session search can’t accept a pending prompt or send a command to the terminal.
   Escape closes only the top prompt and returns focus to the underlying dialog (for example, back to the Delete button
   in Restore layout).
+  The Dir, Theme, Open file and mini-game shortcuts leave focus in an open prompt or confirmation.
   **Keyboard move / resize** — palette → *Move or resize window* puts the focused window in a mode (dashed outline,
   a toast lists the keys): arrows move it, Shift+arrows move its right / bottom edge, 10 px a step (1 px with Alt/⌥);
   Enter or a click elsewhere keeps the change. Esc restores the exact size and position, including the maximized state.

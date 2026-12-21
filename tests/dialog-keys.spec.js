@@ -6,22 +6,27 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('.win')).toHaveCount(1);
 });
 
-test('session search leaves typing in a prompt but can still replace Help (#310)', async ({ page }) => {
-  await page.keyboard.press('Control+Alt+s');
-  const title = page.getByRole('dialog', { name: 'New snippet' }).getByRole('textbox').first();
-  await expect(title).toBeFocused();
-  await page.keyboard.type('demo');
-  await page.keyboard.press('ControlOrMeta+f');
-  await page.keyboard.type(' text');
-  await expect(title).toHaveValue('demo text');
-  await expect(page.locator('#ss-input')).toBeHidden();
-  await page.keyboard.press('Escape');
-  await page.locator('#sc-btn').click();
-  await expect(page.locator('#sc-close')).toBeFocused();
-  await page.keyboard.press('ControlOrMeta+f');
-  await expect(page.locator('#sc-overlay')).toBeHidden();
-  await expect(page.locator('#ss-input')).toBeFocused();
-});
+for (const [shortcut, target] of [
+  ['f', '#ss-input'], ['Shift+O', '#cwd-input'], ['Shift+P', '#theme-search'],
+  ['Alt+g', '#game-canvas'], ['Alt+o', '#file-overlay'],
+]) {
+  test(`Ctrl/Cmd+${shortcut} leaves typing in a prompt but can replace Help (#310)`, async ({ page }) => {
+    await page.keyboard.press('Control+Alt+s');
+    const title = page.getByRole('dialog', { name: 'New snippet' }).getByRole('textbox').first();
+    await expect(title).toBeFocused();
+    await page.keyboard.type('demo');
+    await page.keyboard.press('ControlOrMeta+' + shortcut);
+    await expect(page.locator(target)).toBeHidden();
+    await page.keyboard.type(' text');
+    await expect(title).toHaveValue('demo text');
+    await page.keyboard.press('Escape');
+    await page.locator('#sc-btn').click();
+    await expect(page.locator('#sc-close')).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+' + shortcut);
+    await expect(page.locator('#sc-overlay')).toBeHidden();
+    await expect(page.locator(target)).toBeFocused();
+  });
+}
 
 test('Escape cancels layout deletion before closing Restore layout', async ({ page }) => {
   await page.evaluate(() => localStorage.setItem('td.layouts.v1', JSON.stringify([{ id: 'one', name: 'Desk', savedAt: 1, data: {} }])));
