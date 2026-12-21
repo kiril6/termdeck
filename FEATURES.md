@@ -715,6 +715,8 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   back to where it was — unless the action that closed it focused something itself (a new terminal keeps focus). Their
   close buttons are real buttons; saved-layout rows take Enter / Space. In confirm and prompt dialogs, Enter on a focused
   button does that button (Enter on *Cancel* cancels); elsewhere in the dialog Enter still confirms.
+  ⌘K / Ctrl+K leaves the palette alone while a prompt, Plan limits, Restore layout or Search all output is open.
+  Tab stays in the dialog, and a palette already under an editor keeps its search when the editor closes.
   Enter in a background terminal or session search can’t accept a pending prompt or send a command to the terminal.
   Escape closes only the top prompt and returns focus to the underlying dialog (for example, back to the Delete button
   in Restore layout).

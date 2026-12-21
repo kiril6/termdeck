@@ -485,7 +485,7 @@ function addTab(s, opts){
   term.attachCustomKeyEventHandler((ev)=>{
     const mod=ev.metaKey||ev.ctrlKey;
     if(mod&&!ev.altKey&&(ev.key==="k"||ev.key==="K")){                 // command palette (global handler defers to xterm, so claim it here)
-      if(ev.type==="keydown"){ ev.preventDefault(); palette.classList.contains("open")?closePalette():openPalette(); } return false;
+      if(ev.type==="keydown"){ ev.preventDefault(); togglePalette(); } return false;
     }
     if(mod&&!ev.altKey&&(ev.key==="f"||ev.key==="F")){                 // find-in-terminal
       if(ev.type==="keydown"){ ev.preventDefault(); openFind(s,tab); } return false;
