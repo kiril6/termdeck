@@ -405,6 +405,25 @@ test.describe('demo mode (no backend)', () => {
     await expect(page.locator('#pal-cats .pal-cat.on')).toHaveText('Agents');
     await expect(page.locator('#pal-input')).toBeFocused();
   });
+  test('first-run tour leaves an open prompt in control and waits for the next visit', async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+    await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));         // open the prompt before the tour timer fires
+    await page.goto('/?demo');
+    await openPalette(page);
+    await page.locator('#pal-input').fill('Save snippet');
+    await page.keyboard.press('Enter');
+    const fields = page.getByRole('dialog', { name: 'New snippet' }).getByRole('textbox');
+    await expect(fields.first()).toBeFocused();
+    await page.clock.runFor(1500);
+    await expect(fields.first()).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(fields.nth(1)).toBeFocused();
+    await expect(page.locator('.tour')).toHaveCount(0);
+    await page.reload();
+    await page.clock.runFor(1500);
+    await expect(page.locator('.tour')).toBeVisible();
+  });
+
   test('first-run tour counts as seen as soon as it shows: leaving mid-tour does not bring it back', async ({ page }) => {
     await page.goto('/?demo');
     await expect(page.locator('.tour')).toBeVisible();
