@@ -313,7 +313,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
 - 🖥️ **Run command on start** — spawn a shell that immediately runs a command. The Dir popover (📁) has
   an optional *Run command on start* field (e.g. `npm run dev`, `ssh user@host`); the command is typed
   into the fresh shell so you see it run and the interactive shell stays afterwards. Backend runs it
-  **only on a fresh shell** — never re-fired on a reattach/restart (tmux `has-session` guard). Not
+  **only on a fresh shell** — never re-fired on a reattach (tmux `has-session` guard); **⟳** on an exited shell runs it again. Not
   persisted, so it won't re-run on page reload.
 - 🖥️ **SSH hosts** — save `ssh` targets (palette → *Add SSH host…*); each appears in the palette's **SSH**
   group with per-row edit ✎ / delete 🗑. Connecting opens a new window running `ssh <target>` (via the
@@ -338,7 +338,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   latest conversation); **Codex** `codex resume --last`, **Gemini** `gemini --resume latest`, **Copilot**
   `copilot --continue` ("last" forms are per-folder, so worktree tasks stay unambiguous). Resume is
   `<resume> || <cli>`: if there is nothing to resume it starts the CLI clean — the original task prompt is never
-  re-sent. *Add/Edit AI CLI preset…* has an optional **Resume command** field (`{id}` is not substituted for
+  re-sent, also not by **⟳** or a reconnect to a fresh shell. *Add/Edit AI CLI preset…* has an optional **Resume command** field (`{id}` is not substituted for
   custom presets). If you exited the agent but left its shell open, a reboot will resume it again.
   **Verified with real Claude Code 2.1.195:** a conversation survived a killed tmux session + reload and
   remembered its context, `--resume <id>` restored an interactive session, a plain reload did not re-run it.
