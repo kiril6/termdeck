@@ -183,19 +183,16 @@ function openSessSearch(){
   sessSearchOpen=true; sessSearch.classList.add("open"); ssInput.value=""; ssInput.focus(); filterSess("");
 }
 function closeSessSearch(){
-  sessSearchOpen=false; sessSearch.classList.remove("open"); sessSearch.classList.remove("filtering");
-  searchBtn.classList.remove("active");
-  sessions.forEach((s)=>{s.chip.classList.remove("ss-hidden"); if(s.project===activeProject&&!s.minimized)s.win.classList.remove("ss-dim");});
-  ssCount.textContent="";
+  sessSearchOpen=false; sessSearch.classList.remove("open"); filterSess("");
 }
 function filterSess(q){
   q=q.toLowerCase(); let shown=0;
   sessions.forEach((s)=>{
-    if(s.project!==activeProject)return;
+    if(q&&s.project!==activeProject)return;   // clearing the filter also restores windows in other projects
     const match=!q||s.name.toLowerCase().includes(q)||(s.cwd||"").toLowerCase().includes(q)
       ||s.tabs.some((t)=>tabName(t).toLowerCase().includes(q)||(t.cwd||"").toLowerCase().includes(q));
     s.chip.classList.toggle("ss-hidden",!match);
-    if(!s.minimized) s.win.classList.toggle("ss-dim",!match);
+    s.win.classList.toggle("ss-dim",!match);
     if(match) shown++;
   });
   const on=!!q;

@@ -629,6 +629,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   project, a hollow ring for other projects. Labels (snippet, SSH host, preset and window names) are always shown as
   text, never as markup, with or without a search highlight.
 - 🖥️ **Search & filter** sessions by window name, tab name, or directory, with a visible "filter is on" indicator (`⌘F` when unfocused).
+  The filter and match count follow the active project. Clearing or closing search restores the windows and dock chips in every project.
 - 🖥️ **Mini-game while you wait** — palette → *Play game* or `⌘⌥G` opens a game overlay.
   Header dropdowns pick the game — **🦖 Dino** (Space/↑/click to jump) or **🐍 Snake**
   (arrows/WASD to steer) — and the **watch scope**: *just this tab* (default), *all tabs in
