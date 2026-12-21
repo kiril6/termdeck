@@ -705,7 +705,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   **Import theme…** in the command palette applies a TermDeck JSON, Alacritty TOML (quoted hex colours) or iTerm2
   colour file up to 64 KiB. Alacritty needs a hex background and foreground in `[colors.primary]`. The importer skips
   unsupported tables and symbolic colours. It removes angle brackets and shortens long names derived from filenames.
-  On reload, an invalid saved theme is skipped without dropping the others. Settings files still require valid themes.
+  Reload and settings export skip invalid saved themes without dropping the others. Settings import still requires valid themes.
   TermDeck derives readable dashboard colours for terminal-only palettes. **Export theme…**
   downloads the dashboard theme as JSON. Custom themes stay in this browser and travel with exported settings.
   Delete a custom theme in the picker to return its windows to the dashboard default (Console if deleting the default).

@@ -1,4 +1,4 @@
-/* global THEMES, sessions, defaultThemeId, setSessionTheme, parseSettingsFile, parseTheme */
+/* global THEMES, sessions, defaultThemeId, setSessionTheme, parseSettingsFile, parseTheme, exportSettings */
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 
@@ -165,6 +165,13 @@ test('one invalid saved theme does not discard the others on reload or import', 
   await page.reload();
   await expect(page.locator('.win')).toHaveCount(1);
   expect(await page.evaluate(() => defaultThemeId)).toBe('custom:saved');
+  const download = page.waitForEvent('download');
+  await page.evaluate(() => exportSettings());
+  const backup = fs.readFileSync(await (await download).path(), 'utf8');
+  const saved = await page.evaluate((data) => Object.fromEntries(parseSettingsFile(data)), backup);
+  expect(Object.keys(JSON.parse(saved['td.themes.v1']))).toEqual(['custom:saved']);
+  expect(saved['td.theme.v2']).toBe('custom:saved');
+  expect(await page.evaluate(() => localStorage.getItem('td.themes.v1'))).toContain('custom:broken');
   await importFile(page, '[colors.primary]\nbackground="#123"\nforeground="#abc"');
   expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('td.themes.v1'))).sort()))
     .toEqual(['custom:night', 'custom:saved']);
