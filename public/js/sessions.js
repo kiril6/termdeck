@@ -115,24 +115,26 @@ function switchProject(pid){
   activeProject=pid;
   syncProjectSelection();
   const ap=projects.get(pid); if(ap?.tab) ap.tab.scrollIntoView({inline:"nearest",block:"nearest"});
-  updateProjEdges();
+  syncProjectWindows(); updateProjEdges();
+  updateProjCounts(); scheduleSave();
+  if(sidebarOpen) refreshTree();
+}
+function syncProjectWindows(){
   let front=null;
   sessions.forEach((s)=>{
-    const b=s.project===pid;
+    const b=s.project===activeProject;
     s.win.style.display=b&&!s.minimized?"":"none";
     s.chip.style.display=b?"":"none";
     if(b&&!s.minimized&&(!front||+s.win.style.zIndex>+front.win.style.zIndex)) front=s;
   });
-  // Window shortcuts follow the front window. Keep keyboard focus on the project selector.
+  // Window shortcuts follow the front window. Leave keyboard focus on the control the user picked.
   focusedId=front?.id||null;
   sessions.forEach((s)=>{
     s.win.classList.toggle("focused",s===front);
     s.chip.classList.toggle("active",s===front);
   });
   hint.style.display=front?"none":"";
-  syncWebgl(); syncTileBtn(); syncCastBtn(); updateDockEdges(); updateProjEdges();
-  updateProjCounts(); scheduleSave();
-  if(sidebarOpen) refreshTree();
+  syncWebgl(); syncTileBtn(); syncCastBtn(); updateDockEdges();
 }
 function updateProjCounts(){
   const c=new Map();
@@ -163,12 +165,8 @@ function moveSessionToProject(s,pid){
   const oldPid=s.project;
   s.project=pid;
   moveUsage(s.id,pid);
-  const b=pid===activeProject;
-  s.win.style.display=b&&!s.minimized?"":"none";
-  s.chip.style.display=b?"":"none";
-  syncWebgl();
-  if(b){hint.style.display="none"; focusWindow(s);}
-  else if(focusedId===s.id) focusedId=null;
+  syncProjectWindows();
+  if(pid===activeProject&&!s.minimized) focusWindow(s);
   updateProjCounts(); updateProjectAttention(oldPid); updateProjectAttention(pid); updateAgentOverview(); mxShieldSync(); scheduleSave();
   toast(ICON.moveTo,"Moved","\""+s.name+"\" → "+projects.get(pid).name,4000,
     ()=>{if(s.project!==activeProject)switchProject(s.project);revealWindow(s);});
