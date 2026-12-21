@@ -140,6 +140,7 @@ function updateProjCounts(){
   const c=new Map();
   sessions.forEach((s)=>c.set(s.project,(c.get(s.project)||0)+1));
   projects.forEach((p)=>{p.countEl.textContent=String(c.get(p.id)||0);});
+  if(sessSearchOpen&&ssInput.value) filterSess(ssInput.value);
 }
 function updateProjectAttention(pid){
   if(!pid){projects.forEach((_,id)=>updateProjectAttention(id)); return;}
