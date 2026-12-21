@@ -509,6 +509,7 @@ async function sweepOrphans(){
 }
 
 function closeSession(s,skipCount){
+  if(!skipCount) rememberClosed(s);   // skipCount: a deleted project or a restored layout closes windows in bulk, after asking
   s.closedByUser=true;
   s.tabs.forEach((tab)=>{
     if(findTarget===tab) closeFind();

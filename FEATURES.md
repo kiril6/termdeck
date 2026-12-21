@@ -45,6 +45,13 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   windows and starts **new shells** in the saved folders (new ids, so it never clashes with a live tmux session);
   running processes and output are not saved, and agent / resume commands are stripped so a restore can never launch an
   agent. Both commands sit in the palette's *Layout* category.
+- 🖥️ **Reopen closed window** (#384) — palette → *Reopen closed window* brings back the last window you closed: place, size,
+  name, project, theme and tabs with their folders, in **new shells** (closing a window still ends its shells). Run it again
+  for the one before, up to 10. No command runs by itself: an agent tab comes back as a plain shell, and a notice offers to
+  resume the agent on a click. If you typed something there first, the click does nothing and the notice comes back. A minimized window
+  comes back open and a glued one unglued; if its project was deleted, it opens in the active project. Kept in memory only, so
+  a page reload forgets the list. Not kept: a single closed tab in a window that stays open, and windows closed by deleting a
+  project, finishing an agent task or restoring a layout.
 - 🖥️ **Safe restore** (#305) — a window saved outside the current screen (a bigger monitor) is brought back into view,
   and unglued. Damaged saved state doesn't break boot: unreadable parts are skipped (or the app starts fresh), a toast
   says so, and a copy is kept in browser storage as `td.state.v5.bad`. A damaged named layout is refused before any
