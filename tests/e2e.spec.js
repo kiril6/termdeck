@@ -1616,9 +1616,9 @@ test.describe('live backend', () => {
     await expect(page.locator('.chip.failed')).toHaveCount(0); await expect(page.locator('.toast', { hasText: 'Failed' })).toHaveCount(0);   // the replay is old news
     // Reconnecting while a command runs: the replayed buffer ends with an older command's exit code.
     await first('focusWindow(s); t.term.focus()'); await page.keyboard.type("clear; printf '\\033]133;D;1\\007'; sleep 2\n"); await page.waitForTimeout(500);
-    await first('t.cmd.code=null; t.cmd.failed=false; t.conn.close()'); await page.evaluate('focusWindow([...sessions.values()][1])');
+    await first('t.ran.code=null; t.ran.failed=false; t.conn.close()'); await page.evaluate('focusWindow([...sessions.values()][1])');
     await expect.poll(() => first('return t.status')).toBe('live'); await page.waitForTimeout(2500);
-    expect(await first('return t.cmd.code')).toBe(null); await expect(page.locator('.chip.failed')).toHaveCount(0);
+    expect(await first('return t.ran.code')).toBe(null); await expect(page.locator('.chip.failed')).toHaveCount(0);
   });
 
   test('a notification sequence from a running command: no early Done, and not again after a reload (#353)', async ({ page }) => {
@@ -1917,6 +1917,33 @@ test.describe('live backend', () => {
     await page.waitForTimeout(1500);                                     // a "taken" from a doubled socket would arrive by now
     await expect(page.locator('.win.dead')).toHaveCount(0);
     expect(await status()).toBe('live');
+  });
+
+  test('⟳ after an exit: a plain shell gets no input, a run command runs again, an agent resumes instead of repeating its task', async ({ page }) => {
+    /* global focusWindow */
+    await boot(page, '/');
+    await page.evaluate(() => {
+      createSession({ name: 'run', cmd: 'echo run-$((40+2))' });
+      createSession({ name: 'agent', agent: true, cmd: 'echo task-$((40+2))', resume: 'echo resumed-$((40+2))' });
+      [...sessions.values()][0].name = 'plain';
+    });
+    const text = (name) => page.evaluate((n) => { const b = [...sessions.values()].find((s) => s.name === n).tabs[0].term.buffer.active; return Array.from({ length: b.length }, (_, y) => b.getLine(y).translateToString(true)).join('\n').trim(); }, name);
+    const status = (name) => page.evaluate((n) => [...sessions.values()].find((s) => s.name === n).tabs[0].status, name);
+    await expect.poll(() => text('run')).toContain('run-42');
+    await expect.poll(() => text('agent')).toContain('task-42');
+    await expect.poll(() => text('plain')).not.toBe('');
+    for (const name of ['plain', 'run', 'agent']) {
+      await page.evaluate((n) => { const s = [...sessions.values()].find((x) => x.name === n); focusWindow(s); s.tabs[0].term.focus(); }, name);
+      await page.keyboard.type('exit'); await page.keyboard.press('Enter');   // typed, not sent: Enter starts the failed-command check
+      await expect.poll(() => status(name)).toBe('dead');
+      await page.evaluate((n) => restartSession([...sessions.values()].find((s) => s.name === n)), name);
+      await expect.poll(() => status(name)).toBe('live');
+    }
+    await expect.poll(() => text('run')).toContain('run-42');
+    await expect.poll(() => text('agent')).toContain('resumed-42');
+    expect(await text('agent')).not.toContain('task-');
+    await page.waitForTimeout(700);                                      // a startup command is typed 300 ms after the shell starts
+    expect(await text('plain')).not.toContain('object');
   });
 
   test('closing a window whose socket is not open still ends its shell over HTTP (#302)', async ({ page }) => {

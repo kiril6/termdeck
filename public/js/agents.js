@@ -309,7 +309,8 @@ function openTabWS(s,tab){
   const p=new URLSearchParams({id:s.id+"-"+tab.id, cols:tab.term.cols||80, rows:tab.term.rows||24});
   if(tab.cwd) p.set("cwd",tab.cwd);
   if(tab.shell) p.set("shell",tab.shell);   // server honours it only if it is in its shell allowlist
-  if(tab.cmd) p.set("cmd",tab.cmd);   // startup command; backend runs it only on a fresh shell
+  const start=tab.agent&&tab.attached?tab.resume:tab.cmd;   // an agent that has started once resumes: its task prompt is never sent twice
+  if(start) p.set("cmd",start);   // startup command; backend runs it only on a fresh shell
   if(s.isLog)  p.set("log","1");
   // One socket per tab: silence + close the previous one first, or the server's "taken" for it would mark the live tab dead (#300).
   const old=tab.ws; if(old){old.onopen=old.onmessage=old.onclose=old.onerror=null; try{old.close();}catch{}}
@@ -321,6 +322,7 @@ function openTabWS(s,tab){
   ws.onmessage=(ev)=>{
     let m; try{m=JSON.parse(ev.data);}catch{return;}
     if(m.type==="attach"){
+      tab.attached=true;
       tab.tmuxAlt=undefined;   // a restarted server may run without tmux; with it, the next poll says
       if(scriptAsking(tab)) setWaiting(s,tab,false);
       tab.asks=[]; setLabels(s,tab,null); syncAsk(tab);   // the server replays the requests still held (#286); ones that ended while we were away must not linger

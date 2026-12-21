@@ -24,12 +24,12 @@ const isFailLine=(l)=>FAIL_LINES.some((re)=>re.test(l));
 function commandStarted(s,tab){                  // Enter: remember the row it was typed on, so an earlier command's error is never read again
   const b=tab.term.buffer.active;
   clearTimeout(tab.failTimer); setFailed(s,tab,false);
-  tab.cmd={row:b.getLine(b.baseY+b.cursorY)?.translateToString(false,0,b.cursorX)||"",typed:(tab.line||"").trim(),code:null,failed:false};
+  tab.ran={row:b.getLine(b.baseY+b.cursorY)?.translateToString(false,0,b.cursorX)||"",typed:(tab.line||"").trim(),code:null,failed:false};
 }
 // The command's output above the prompt, oldest first, wrapped rows as one line. It ends at the row the command was typed on:
 // the one Enter saw, or one that ends with the typed text (a prompt that shortens itself).
 function commandOutput(tab){
-  const b=tab.term.buffer.active, {row,typed}=tab.cmd, at=b.baseY+b.cursorY, out=[];
+  const b=tab.term.buffer.active, {row,typed}=tab.ran, at=b.baseY+b.cursorY, out=[];
   for(let y=at-1;y>=0&&y>=at-FAIL_ROWS;y--){
     const text=b.getLine(y).translateToString(false), t=text.trimEnd();
     if(row.trim()&&text.startsWith(row)||typed&&t.endsWith(" "+typed)&&!isFailLine(t)) break;
@@ -54,7 +54,7 @@ function setFailed(s,tab,on){
 }
 // Did the last command fail? The first yes sets the mark and tells you, unless you are looking at it.
 function checkFailed(s,tab){
-  const c=tab.cmd;
+  const c=tab.ran;
   if(!c||tab.agent||tab.closedByUser||c.failed) return !!c?.failed;
   if(c.code===null?!failedOnScreen(tab):NOT_FAILED.has(c.code)) return false;
   c.failed=true;
@@ -68,7 +68,7 @@ function checkFailed(s,tab){
   return true;
 }
 function noteCommandOutput(s,tab,data){          // live output only, never a replayed buffer: it holds the codes of older commands
-  const c=tab.cmd; if(!c||c.failed||c.code!==null||tab.agent) return;
+  const c=tab.ran; if(!c||c.failed||c.code!==null||tab.agent) return;
   clearTimeout(tab.failTimer);
   const codes=data.includes("\x1b]133;D;")?[...data.matchAll(EXIT_RE)]:[];
   if(codes.length){c.code=+codes[codes.length-1][1]; checkFailed(s,tab);}
