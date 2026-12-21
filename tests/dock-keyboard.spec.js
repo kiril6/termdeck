@@ -69,3 +69,26 @@ test('the footer shell badge opens its menu from the keyboard on a live terminal
   await expect(page.locator('.ctxmenu')).toHaveCount(0);
   await expect(badge).toBeFocused();
 });
+
+test('Move to project offers keyboard destinations and restores focus on cancel or move', async ({ page }) => {
+  await page.evaluate("addProject('Other', null, true); addProject('Work', null, true)");
+  const move = page.locator('.chip .cmove');
+  const list = page.locator('#move-list');
+  const other = list.getByRole('button', { name: /Other/ });
+  const work = list.getByRole('button', { name: /Work/ });
+  await move.press('Enter');
+  await expect(other).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(work).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(move).toBeFocused();
+  await expect(list).toBeHidden();
+  await move.press('Space');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Space');
+  await expect(list).toBeHidden();
+  await expect(page.locator('.ptab.active .tab-select')).toBeFocused();
+  await expect(page.locator('.win')).toBeHidden();
+  await page.locator('.ptab .tab-select').filter({ hasText: 'Work' }).press('Enter');
+  await expect(page.locator('.win')).toBeVisible();
+});

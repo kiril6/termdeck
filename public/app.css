@@ -184,6 +184,8 @@ html.is-mac .hint-kbd{letter-spacing:.22em;}   /* inner gap only for mac glyph l
 .popover .plist{display:flex;flex-direction:column;gap:4px;max-height:200px;overflow:auto;}
 .popover .pitem{display:flex;align-items:center;justify-content:space-between;gap:8px;
   padding:8px 10px;border-radius:6px;border:1px solid transparent;cursor:pointer;font-size:12px;}
+.popover button.pitem{background:transparent;color:inherit;font-family:inherit;text-align:left;}
+#move-list button:focus-visible{outline-offset:-2px;}
 .popover .pitem:hover,.popover .pitem.hi{background:var(--btn-bg);border-color:var(--line);}
 .popover .pitem.current{border-color:var(--accent-dim);color:var(--accent-text);}
 .popover .pcount{color:var(--muted);font-size:10px;}
