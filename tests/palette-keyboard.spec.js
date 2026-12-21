@@ -59,10 +59,9 @@ for (const [key, type] of [['snippets', 'snippet'], ['ssh', 'host'], ['aicli', '
     const edit = row.getByRole('button', { name: 'Edit ' + type });
     const remove = row.getByRole('button', { name: 'Delete ' + type });
     await input.fill('Trial ' + key);
-    await input.press('Home');
+    await input.press('ArrowLeft'); // Home and End may leave the caret in place on macOS
     await input.press('ArrowRight');
     await expect(input).toBeFocused(); // still editing the search
-    await input.press('End');
     await input.press('ArrowRight');
     await expect(edit).toBeFocused();
     await expect(edit).toHaveCSS('opacity', '1');
