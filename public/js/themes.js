@@ -48,23 +48,25 @@ function alacrittyColours(text){
     primary:{background:"background",foreground:"foreground"},
     cursor:{cursor:"cursor",text:"cursorAccent"},selection:{background:"selectionBackground"}
   };
-  const seen=new Set();
   let section="";
   for(const line of text.split(/\r?\n/)){
-    if(/^\s*(#|$)/.test(line))continue;
-    const header=line.match(/^\s*\[colors\.([\w-]+)\]\s*(?:#.*)?$/);
-    if(header){section=header[1];continue;}
-    const m=line.match(/^\s*(\w+)\s*=\s*(["'])(#[\da-f]+)\2\s*(?:#.*)?$/i);
-    themeCheck(section&&m,"Expected a [colors.primary] section and quoted hex colours.");
-    const key=m[1], path=section+"."+key;
-    themeCheck(!seen.has(path),"Repeated Alacritty colour.");
-    seen.add(path);
-    if(section==="normal"||section==="bright"){
-      themeCheck(ANSI_KEYS.includes(key));
-      x[section==="normal"?key:brightKey(key)]=themeColour(m[3]);
-    }else if(Object.hasOwn(fields,section)&&Object.hasOwn(fields[section],key)){
-      x[fields[section][key]]=themeColour(m[3]);
+    // Every table ends the previous one, including nested tables and [[colors.indexed_colors]].
+    if(/^\s*\[/.test(line)){
+      section=line.match(/^\s*\[colors\.([\w-]+)\]\s*(?:#.*)?$/)?.[1]||"";
+      continue;
     }
+    const m=line.match(/^\s*(\w+)\s*=\s*(["'])(#(?:[\da-f]{3}|[\da-f]{6}))\2\s*(?:#.*)?$/i);
+    if(!m)continue;   // e.g. CellBackground uses the normal fallback
+    const key=m[1];
+    let target;
+    if(section==="normal"||section==="bright"){
+      if(ANSI_KEYS.includes(key))target=section==="normal"?key:brightKey(key);
+    }else if(Object.hasOwn(fields,section)&&Object.hasOwn(fields[section],key)){
+      target=fields[section][key];
+    }
+    if(!target)continue;
+    themeCheck(!Object.hasOwn(x,target),"Repeated Alacritty colour.");
+    x[target]=themeColour(m[3]);
   }
   return x;
 }
@@ -102,13 +104,15 @@ function parseTheme(text,name){
   if(text.startsWith("{"))return normaliseTheme(JSON.parse(text));
   return normaliseTheme({name,xterm:text.startsWith("<")?itermColours(text):alacrittyColours(text)});
 }
-function customThemes(text){
+function customThemes(text,{skipInvalid=false}={}){
   const data=JSON.parse(text);
   themeCheck(data&&typeof data==="object"&&!Array.isArray(data));
   const custom={};
   for(const [id,t] of Object.entries(data)){
-    themeCheck(/^custom:[a-z0-9-]{1,80}$/.test(id));
-    custom[id]=normaliseTheme(t);
+    try{
+      themeCheck(/^custom:[a-z0-9-]{1,80}$/.test(id));
+      custom[id]=normaliseTheme(t);
+    }catch(e){if(!skipInvalid)throw e;}
   }
   return custom;
 }
@@ -130,7 +134,9 @@ function importTheme(){
     const file=input.files[0]; if(!file)return;
     try{
       themeCheck(file.size<=THEME_BYTES,"Choose a theme file no larger than 64 KiB.");
-      const t=parseTheme(await file.text(),file.name.replace(/\.[^.]+$/,""));
+      // Clean only the filename fallback. Keep JSON names strict and avoid half a surrogate pair.
+      const name=file.name.replace(/\.[^.]+$/,"").replace(/[<>\x00-\x1f]/g,"").trim().slice(0,64).replace(/[\uD800-\uDBFF]$/,"")||"Imported theme";
+      const t=parseTheme(await file.text(),name);
       const base="custom:"+(t.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"theme");
       let id=base;
       for(let n=2;THEMES[id];n++)id=base+"-"+n;

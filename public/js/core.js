@@ -135,7 +135,7 @@ function deriveUI(x){
 }
 // Restore custom ids before the dashboard default and saved windows are resolved.
 let installedThemes={}, defaultThemeId="console";
-try{installedThemes=customThemes(localStorage.getItem(CUSTOM_THEME_STORE)||"{}");}catch{}
+try{installedThemes=customThemes(localStorage.getItem(CUSTOM_THEME_STORE)||"{}",{skipInvalid:true});}catch{}
 Object.assign(THEMES,installedThemes);
 THEME_ORDER.unshift(...Object.keys(installedThemes).reverse());
 try{const sv=localStorage.getItem(THEME_STORE);if(Object.hasOwn(THEMES,sv))defaultThemeId=sv;}catch{}

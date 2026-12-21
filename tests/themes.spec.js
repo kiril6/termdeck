@@ -115,3 +115,57 @@ test('rejects duplicate TOML colours and malformed iTerm2 dictionaries', async (
     await expect(page.evaluate((data) => parseTheme(data, 'Broken'), text)).rejects.toThrow();
   }
 });
+
+test('Alacritty skips unrelated tables, indexed colours and symbolic values', async ({ page }) => {
+  const data = `[colors.primary]
+background = "#112233"
+foreground = "#abcdef"
+[colors.search.matches]
+background = "#aaa"
+foreground = "CellBackground"
+[colors.cursor]
+cursor = "CellForeground"
+text = "#456"
+[[colors.indexed_colors]]
+index = 16
+color = "#123456"
+[colors.normal]
+extra = "#abc"
+blue = "#def"`;
+  await importFile(page, data);
+  expect(await page.evaluate(() => THEMES[defaultThemeId].xterm)).toMatchObject({
+    background: '#112233', foreground: '#abcdef', cursor: '#abcdef', cursorAccent: '#445566', blue: '#ddeeff',
+  });
+  for (const key of ['background', 'foreground']) {
+    const incomplete = data.replace(new RegExp('^' + key + ' = .*', 'm'), '');
+    await expect(page.evaluate((s) => parseTheme(s, 'Missing'), incomplete)).rejects.toThrow(/background and foreground/);
+  }
+});
+
+test('filename-derived names drop angle brackets and have a fallback', async ({ page }) => {
+  await importFile(page, '[colors.primary]\nbackground="#123"\nforeground="#abc"', '<Night>.toml');
+  expect(await page.evaluate(() => THEMES[defaultThemeId].name)).toBe('Night');
+  await page.locator('#theme-search').press('Escape');
+  await importFile(page, '[colors.primary]\nbackground="#abc"\nforeground="#123"', '<>.toml');
+  expect(await page.evaluate(() => THEMES[defaultThemeId].name)).toBe('Imported theme');
+});
+
+test('a long filename is shortened without splitting a Unicode character', async ({ page }) => {
+  const prefix = 'a'.repeat(63);
+  await importFile(page, '[colors.primary]\nbackground="#123"\nforeground="#abc"', prefix + '🌙 night.toml');
+  expect(await page.evaluate(() => THEMES[defaultThemeId].name)).toBe(prefix);
+});
+
+test('one invalid saved theme does not discard the others on reload or import', async ({ page }) => {
+  await page.evaluate(() => {
+    const saved = { name: 'Saved', xterm: { background: '#001', foreground: '#aaa' } };
+    localStorage.setItem('td.themes.v1', JSON.stringify({ 'custom:broken': {}, 'custom:saved': saved }));
+    localStorage.setItem('td.theme.v2', 'custom:saved');
+  });
+  await page.reload();
+  await expect(page.locator('.win')).toHaveCount(1);
+  expect(await page.evaluate(() => defaultThemeId)).toBe('custom:saved');
+  await importFile(page, '[colors.primary]\nbackground="#123"\nforeground="#abc"');
+  expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('td.themes.v1'))).sort()))
+    .toEqual(['custom:night', 'custom:saved']);
+});
