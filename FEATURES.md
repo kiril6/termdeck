@@ -192,7 +192,9 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   fades out on the left instead of cutting letters, and hovering it shows the full path.
 - 🖥️ **Breadcrumb navigation** — the sidebar header is a clickable path breadcrumb; click any ancestor
   segment to re-root the tree there (step back / up), the always-visible **↑** button goes up one level
-  (disabled at the filesystem top). After re-rooting, the **⋯ menu** offers **Back to project root** and
+  (disabled at the filesystem top). On Windows, both stop at the drive or network share root, including
+  after opening a nested folder from search. On POSIX, backslashes within a folder name stay literal.
+  After re-rooting, the **⋯ menu** offers **Back to project root** and
   **Pin as project root** (the current location becomes the project's persistent root). Deep paths scroll to keep the current folder in view.
   Switching projects clears the override.
 - 🖥️ **Empty / error / loading state** — a genuinely empty or unreadable root shows a centered placeholder

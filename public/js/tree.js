@@ -239,15 +239,26 @@ function treeRootPath(){
   if(focused&&focused.project===activeProject&&focused.cwd) return focused.cwd; // never borrow another project's cwd
   return "~";
 }
+// /api/find uses "/" even under a Windows root. A backslash in a POSIX name is literal.
+function treePathParts(root){
+  const drive=/^[A-Za-z]:[\\/]/.test(root);
+  const volume=drive?root.slice(0,2):root.match(/^(?:\\\\|\/\/)[^\\/]+[\\/][^\\/]+/)?.[0]||"";   // drive or UNC share
+  const sep=drive?root[2]:volume?root[0]:"/";
+  const parts=root.slice(volume.length).split(volume?/[\\/]/:"/").filter(Boolean);
+  return {volume,sep,parts};
+}
 function renderCrumbs(root){
   sbTitleEl.innerHTML="";
   if(!LIVE||root==="~"||root.startsWith("~")){ // demo / home fallback: single crumb, no deep nav
     const c=el("span","crumb");c.textContent=root.replace(/^\/home\/[^/]+/,"~");sbTitleEl.append(c);return;
   }
-  const parts=root.split("/").filter(Boolean); let acc="";
+  const {volume,sep,parts}=treePathParts(root);
+  if(volume) parts.unshift(volume);
+  let acc=volume?"":"/";
   parts.forEach((p,i)=>{
-    acc+="/"+p; const path=acc, last=i===parts.length-1;
-    if(i) sbTitleEl.append(Object.assign(el("span","crumb-sep"),{textContent:"/"}));
+    acc+=(i?sep:"")+p;
+    const path=volume&&!i?acc+sep:acc, last=i===parts.length-1;   // C: alone is drive-relative
+    if(i) sbTitleEl.append(Object.assign(el("span","crumb-sep"),{textContent:sep}));
     const c=el(last?"span":"button","crumb");c.textContent=p;c.title=path;
     if(!last){c.type="button"; c.addEventListener("click",()=>{treeRoot=path;refreshTree();});}
     sbTitleEl.append(c);
@@ -258,10 +269,10 @@ function renderCrumbs(root){
 }
 // parent of the shown root, or null at the filesystem top / when "~" can't be resolved yet (demo mode)
 function treeParent(){
-  let r=treeRootPath(); if(r==="~") r=treeHome||""; r=r.replace(/[\\/]+$/,"");
-  if(!LIVE||!/^([/\\]|[A-Za-z]:)/.test(r)||/^[A-Za-z]:$/.test(r)) return null;
-  const i=Math.max(r.lastIndexOf("/"),r.lastIndexOf("\\"));
-  return i<0?null:(r.slice(0,i)||"/");
+  let r=treeRootPath(); if(r==="~") r=treeHome||"";
+  if(!LIVE||!/^([/\\]|[A-Za-z]:[\\/])/.test(r)) return null;
+  const {volume,sep,parts}=treePathParts(r);
+  return parts.length?volume+sep+parts.slice(0,-1).join(sep):null;
 }
 function refreshTree(){
   if(!sidebarOpen)return;
