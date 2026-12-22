@@ -33,49 +33,46 @@ document.addEventListener("keydown",(e)=>{
   // a readline/Meta key there); ⌘⌥/Ctrl+Alt+1–9 works everywhere. e.code, because mac Option rewrites e.key.
   if(e.altKey&&!e.shiftKey&&/^Digit[1-9]$/.test(e.code)&&(mod||!e.target.closest("input,textarea,select,[contenteditable]"))){
     const s=order.map((id)=>sessions.get(id)).filter((w)=>w&&w.project===activeProject)[+e.code.slice(5)-1];
-    if(s){e.preventDefault(); revealWindow(s);} return;
+    if(s) appShortcut(e,()=>revealWindow(s)); return;
   }
   // ⌘⌥/Ctrl+Alt combos below use e.code (not e.key): mac Alt rewrites e.key (⌥T→"†").
   // These moved off plain ⌘/Ctrl because the browser/OS hard-owns those (new-tab, omnibox, etc.).
   if(mod&&e.altKey&&!e.shiftKey&&e.code==="KeyT") return appShortcut(e,()=>createSession({cwd:curCwd()}));       // new terminal (⌘T = browser new-tab)
   if(mod&&e.altKey&&e.code==="KeyL") return appShortcut(e,()=>createSession({cwd:curCwd()},true));                // new log  (⌘L = browser omnibox)
   if(mod&&e.key==="f") return appShortcut(e,openSessSearch);
-  if(mod&&e.altKey&&e.code==="KeyB"){e.preventDefault(); setBroadcast(!broadcastOn); return;}                       // broadcast (⌘⇧B = bookmarks bar)
+  if(mod&&e.altKey&&e.code==="KeyB") return appShortcut(e,()=>setBroadcast(!broadcastOn));                       // broadcast (⌘⇧B = bookmarks bar)
   if(mod&&!e.altKey&&e.key==="b") return appShortcut(e,toggleSidebar);
-  if(mod&&e.altKey&&e.shiftKey&&e.code==="KeyT"){e.preventDefault(); tileAll(); return;}                            // tile all (⌘⇧T = browser reopen-tab)
+  if(mod&&e.altKey&&e.shiftKey&&e.code==="KeyT") return appShortcut(e,()=>tileAll());                            // tile all (⌘⇧T = browser reopen-tab)
   if(mod&&e.altKey&&e.code==="KeyG") return appShortcut(e,()=>gameOv.classList.contains("open")?closeGame():openGame());  // play game (⌘G = browser find-next)
-  if(mod&&e.altKey&&!e.shiftKey&&e.code==="KeyX"){e.preventDefault(); toggleShield(); return;}                     // privacy shield (⌘X = cut)
-  if(mod&&e.altKey&&!e.shiftKey&&e.code==="KeyY"){e.preventDefault(); jumpToUnread(); return;}                     // latest unread (⌘⌥N = macOS Notification Center, ⌘⌥U/I/J = Chrome view-source/devtools)
+  if(mod&&e.altKey&&!e.shiftKey&&e.code==="KeyX"){e.preventDefault(); toggleShield(); return;}                     // privacy shield (⌘X = cut); works over a dialog too
+  if(mod&&e.altKey&&!e.shiftKey&&e.code==="KeyY") return appShortcut(e,jumpToUnread);                     // latest unread (⌘⌥N = macOS Notification Center, ⌘⌥U/I/J = Chrome view-source/devtools)
   if(mod&&e.altKey&&e.code==="KeyP"){e.preventDefault(); togglePets(); return;}                                       // toggle pixel pets (⌘⇧P = theme picker)
   if(mod&&e.altKey&&e.code==="KeyS") return appShortcut(e,addSnippet);                                     // save snippet (⌘S = browser save-page)
   if(mod&&e.altKey&&e.code==="KeyO") return appShortcut(e,openFilePrompt);                                 // open file (⌘O = browser open-file)
   if(mod&&e.altKey&&e.code==="KeyR") return appShortcut(e,newAgentTask);                                   // new agent task (⌘R = reload)
-  if(mod&&e.altKey&&e.code==="KeyD"){e.preventDefault(); openAgentDiff(); return;}                                  // review agent diff (⌘D = bookmark)
+  if(mod&&e.altKey&&e.code==="KeyD") return appShortcut(e,openAgentDiff);                                  // review agent diff (⌘D = bookmark)
   if(mod&&e.shiftKey&&e.key==="O") return appShortcut(e,()=>folderBtn.click());
   if(mod&&e.shiftKey&&e.key==="P") return appShortcut(e,()=>themeBtn.click());
   if(mod&&e.shiftKey&&e.key==="M") return appShortcut(e,addProject);
   if(mod&&e.altKey&&e.code==="KeyW"&&focusedId&&sessions.has(focusedId)) return appShortcut(e,()=>requestCloseSession(sessions.get(focusedId)));          // close window (⌘W = browser close-tab)
-  if(mod&&e.altKey&&!e.shiftKey&&e.code==="KeyM"&&focusedId&&sessions.has(focusedId)){e.preventDefault(); minimize(sessions.get(focusedId)); return;}         // minimize (⌘M = macOS minimize)
-  if(mod&&e.altKey&&e.shiftKey&&e.code==="KeyM"&&focusedId&&sessions.has(focusedId)){e.preventDefault(); toggleMax(sessions.get(focusedId)); return;}
-  if(mod&&e.altKey&&!e.shiftKey&&e.code==="KeyA"&&focusedId&&sessions.has(focusedId)){e.preventDefault(); addTab(sessions.get(focusedId)); return;}           // new tab / Add (⌘⌥N is macOS Notification Center; ⌘T/⌘⇧N owned by browser)
+  if(mod&&e.altKey&&!e.shiftKey&&e.code==="KeyM"&&focusedId&&sessions.has(focusedId)) return appShortcut(e,()=>minimize(sessions.get(focusedId)));         // minimize (⌘M = macOS minimize)
+  if(mod&&e.altKey&&e.shiftKey&&e.code==="KeyM"&&focusedId&&sessions.has(focusedId)) return appShortcut(e,()=>toggleMax(sessions.get(focusedId)));
+  if(mod&&e.altKey&&!e.shiftKey&&e.code==="KeyA"&&focusedId&&sessions.has(focusedId)) return appShortcut(e,()=>addTab(sessions.get(focusedId)));           // new tab / Add (⌘⌥N is macOS Notification Center; ⌘T/⌘⇧N owned by browser)
   if(mod&&e.shiftKey&&(e.key==="}"||e.key==="{"||e.key==="]"||e.key==="[")){  // cycle projects (⇧ = shift of tab-cycle)
-    e.preventDefault();
-    if(projectOrder.length>1){
+    return appShortcut(e,()=>{
+      if(projectOrder.length<2) return;
       const i=projectOrder.indexOf(activeProject);
       const fwd=e.key==="}"||e.key==="]";
       switchProject(projectOrder[(i+(fwd?1:-1)+projectOrder.length)%projectOrder.length]);
-    }
-    return;
+    });
   }
   if(mod&&(e.key==="]"||e.key==="[")){
-    e.preventDefault();
-    if(focusedId&&sessions.has(focusedId)){
-      const s=sessions.get(focusedId);
+    return appShortcut(e,()=>{
+      const s=sessions.get(focusedId); if(!s) return;
       const idx=s.tabs.findIndex((t)=>t.id===s.activeTabId);
       const nxt=e.key==="]"?s.tabs[(idx+1)%s.tabs.length]:s.tabs[(idx-1+s.tabs.length)%s.tabs.length];
       if(nxt) switchTab(s,nxt.id);
-    }
-    return;
+    });
   }
   if(e.key==="Escape"){
     if(dialogOnTop()) return;   // let the dialog close itself and leave the panel underneath open
