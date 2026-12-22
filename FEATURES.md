@@ -740,8 +740,9 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   Escape closes only the top prompt and returns focus to the underlying dialog (for example, back to the Delete button
   in Restore layout).
   While a dialog such as New snippet, Plan limits or Restore layout is on top, the Dir, Theme, Open file and
-  mini-game shortcuts leave focus there. Shortcuts to create a terminal, log or project, close a window,
-  toggle the sidebar, add a snippet or start an agent task are also ignored.
+  mini-game shortcuts leave focus there. The other shortcuts that change the desktop are ignored too: new terminal,
+  log, tab or project, closing, minimizing, maximizing, tiling or switching windows, tabs and projects, Cast, the
+  sidebar, new snippet, new agent task, review changes and latest unread. The privacy shield shortcut still works there.
   **Keyboard move / resize** — palette → *Move or resize window* puts the focused window in a mode (dashed outline,
   a toast lists the keys): arrows move it, Shift+arrows move its right / bottom edge, 10 px a step (1 px with Alt/⌥);
   Enter or a click elsewhere keeps the change. Esc restores the exact size and position, including the maximized state.

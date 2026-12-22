@@ -44,6 +44,43 @@ for (const shortcut of ['Alt+w', 'Alt+t', 'Alt+l', 'Shift+M', 'Alt+s', 'Alt+r', 
   });
 }
 
+/* global sessions, createSession, addTab, addProject, switchProject, projectOrder, focusWindow, focusedId, activeProject, broadcastOn, mx -- page-side names */
+for (const shortcut of ['Alt+a', 'Alt+b', 'Alt+d', 'Alt+m', 'Alt+Shift+m', 'Alt+Shift+t', 'Alt+y', 'Alt+2', 'BracketRight', 'Shift+BracketRight']) {
+  test(`Ctrl/Cmd+${shortcut} waits until the dialog is closed (#419)`, async ({ page }) => {
+    await page.evaluate(() => {   // two windows, two tabs in the focused one, two projects
+      const s = [...sessions.values()][0];
+      createSession({}); addTab(s, {}); addProject('second'); switchProject(projectOrder[0]); focusWindow(s);
+    });
+    const desktop = () => page.evaluate(() => JSON.stringify({
+      windows: [...sessions.values()].map((s) => [s.tabs.length, s.activeTabId, s.minimized, s.maximized, s.win.style.left, s.win.style.width]),
+      focusedId, activeProject, broadcastOn,
+      // Review changes and Latest unread only show a notice in demo mode
+      notices: ['Diff review needs a backend', 'Nothing unread'].map((x) => document.body.innerText.includes(x)),
+    }));
+    await page.locator('#pal-btn').focus();
+    await page.keyboard.press('Control+Alt+s');
+    const title = page.getByRole('dialog', { name: 'New snippet' }).getByRole('textbox').first();
+    await expect(title).toBeFocused();
+    const before = await desktop();
+    await page.keyboard.press('ControlOrMeta+' + shortcut);
+    expect(await desktop()).toBe(before);
+    await expect(title).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#pal-btn')).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+' + shortcut);
+    await expect.poll(desktop).not.toBe(before);
+  });
+}
+
+test('the privacy shield shortcut works over a dialog', async ({ page }) => {
+  await page.keyboard.press('Control+Alt+s');
+  await expect(page.getByRole('dialog', { name: 'New snippet' }).getByRole('textbox').first()).toBeFocused();
+  const on = () => page.evaluate(() => mx.shield);
+  const before = await on();
+  await page.keyboard.press('ControlOrMeta+Alt+x');
+  await expect.poll(on).not.toBe(before);
+});
+
 test('Escape cancels layout deletion before closing Restore layout', async ({ page }) => {
   await page.evaluate(() => localStorage.setItem('td.layouts.v1', JSON.stringify([{ id: 'one', name: 'Desk', savedAt: 1, data: {} }])));
   await page.locator('#pal-btn').click();
@@ -80,7 +117,7 @@ test('Escape cancels layout deletion before closing Restore layout', async ({ pa
 
 for (const target of ['session search', 'terminal']) {
   test('Enter in the background ' + target + ' neither sends input nor confirms a paste', async ({ page }) => {
-    /* global sessions, safePaste -- page-side names */
+    /* global safePaste -- page-side names */
     await page.evaluate(() => {
       const s = [...sessions.values()][0], t = s.tabs[0];
       window.sent = [];
