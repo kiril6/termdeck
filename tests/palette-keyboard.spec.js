@@ -29,6 +29,28 @@ test('palette actions are separate from the result and Tab still cycles categori
   await expect(page.locator('.pal-item.hi .pi-edit')).toBeFocused(); // the hint never launches the row
 });
 
+test('the palette shortcut cannot take Tab behind a prompt (#310)', async ({ page }) => {
+  await page.locator('#sc-btn').click();
+  await expect(page.locator('#sc-close')).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+k');   // the palette can still replace Help
+  const input = page.locator('#pal-input');
+  await expect(input).toBeFocused();
+  await input.fill('Save snippet');
+  await input.press('Enter');
+  const fields = page.getByRole('dialog', { name: 'New snippet' }).getByRole('textbox');
+  await expect(fields.first()).toBeFocused();
+  await page.keyboard.press('ControlOrMeta+k');
+  await page.keyboard.press('Tab');
+  await expect(fields.last()).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(fields.first()).toBeFocused();
+  await expect(input).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(fields).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(input).toBeFocused();
+});
+
 for (const [key, type] of [['snippets', 'snippet'], ['ssh', 'host'], ['aicli', 'preset']]) {
   test(`palette keyboard actions edit and delete a ${type} without running it (#310)`, async ({ page }) => {
     await page.keyboard.press('ControlOrMeta+k');
@@ -37,16 +59,16 @@ for (const [key, type] of [['snippets', 'snippet'], ['ssh', 'host'], ['aicli', '
     const edit = row.getByRole('button', { name: 'Edit ' + type });
     const remove = row.getByRole('button', { name: 'Delete ' + type });
     await input.fill('Trial ' + key);
-    await input.press('Home');
+    await input.press('ArrowLeft'); // Home and End may leave the caret in place on macOS
     await input.press('ArrowRight');
     await expect(input).toBeFocused(); // still editing the search
-    await input.press('End');
     await input.press('ArrowRight');
     await expect(edit).toBeFocused();
     await expect(edit).toHaveCSS('opacity', '1');
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: /^Edit/ });
     await expect(dialog).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+k');   // do not toggle the palette underneath the editor
     await dialog.getByRole('textbox').first().fill('Trial ' + key + ' renamed');
     await dialog.getByRole('button', { name: 'Save' }).press('Enter');
     await expect(input).toBeFocused();

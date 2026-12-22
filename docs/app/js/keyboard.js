@@ -8,6 +8,11 @@
 // Every ⌘⌥ / Ctrl+Alt shortcut below, by e.code. A focused terminal hands these to the page (sessions.js): on Windows
 // and Linux xterm would otherwise take Ctrl+Alt+key as terminal input and stop the event.
 const APP_ALT_KEYS=/^(Key[TLBGPSORDWMAXY]|Digit[1-9])$/;
+function togglePalette(){
+  // closeModals can replace a static overlay (Help, overview, …), but a prompt stays on top.
+  const top=topModal(); if(top&&!top.id) return;
+  if(palette.classList.contains("open")) closePalette(); else openPalette();
+}
 document.addEventListener("keydown",(e)=>{
   // AltGr (Windows/Linux European layouts) arrives as Ctrl+Alt: AltGr+7 is "{" on German, AltGr+X is "ź" on Polish.
   // It is typing, never one of our ⌘⌥/Ctrl+Alt combos.
@@ -19,7 +24,7 @@ document.addEventListener("keydown",(e)=>{
   if(e.key==="?"&&!mod&&!e.shiftKey&&document.activeElement===document.body){
     scOverlay.classList.contains("open")?scOverlay.classList.remove("open"):openShortcuts(); return;
   }
-  if(mod&&e.key==="k"){e.preventDefault(); palette.classList.contains("open")?closePalette():openPalette(); return;}
+  if(mod&&e.key==="k"){e.preventDefault(); togglePalette(); return;}
   // Alt/⌥+1–9 → Nth window of the active project. Plain Alt is left alone while typing (inputs, terminals: Alt+digit is
   // a readline/Meta key there); ⌘⌥/Ctrl+Alt+1–9 works everywhere. e.code, because mac Option rewrites e.key.
   if(e.altKey&&!e.shiftKey&&/^Digit[1-9]$/.test(e.code)&&(mod||!e.target.closest("input,textarea,select,[contenteditable]"))){
