@@ -2,6 +2,18 @@
 
 User-facing changes per release, newest first. Shown in the app under Help → What's new.
 
+## 1.38.0
+- **Keyboard access** — window and project tabs, dock chips, footer buttons, the file tree, its menus and *Move to project* now work with `Tab`, `Enter` and `Space`. `F2` renames a tab or project, `Shift+F10` on a tree row opens its menu, and `→` on a palette result reaches *Edit* and *Delete*. Each notification has a dismiss button you can reach by keyboard. Thanks to @sraizada42.
+- **Import and export themes** — ⌘K → *Import theme…* reads an iTerm2, Alacritty or TermDeck JSON theme and gives it readable dashboard colours; *Export theme…* saves yours as JSON. Imported themes stay in this browser and travel with exported settings. Thanks to @sraizada42.
+- **Reopen closed window** — ⌘K → *Reopen closed window* brings back the last window you closed, with its place, name, theme, tabs and folders, in new shells. Run it again for the one before, up to 10. No command runs by itself; an agent is resumed only if you click. A page reload forgets the list.
+- **Changed: the selected tab is kept** — after a page reload each window shows the tab you had selected, not the last one. Thanks to @sraizada42.
+- **Changed: Jump to latest unread** (`⌘⌥Y`) includes plan limit alerts and opens *Plan limits* for them. Thanks to @sraizada42.
+- **Fixed: ⟳ Restart** typed `[object Object]` into the new shell after a command had run in the old one (since 1.37.0). A restarted agent now resumes its session instead of getting its task prompt again.
+- **Fixed: dialogs keep the keyboard** — `Enter` and `Esc` act only on the dialog on top, so `Enter` in a terminal or search box behind it can no longer confirm it. ⌘K, the Dir, Theme, Open file and game shortcuts and the first-run tour no longer take the focus from an open dialog. Thanks to @sraizada42.
+- **Fixed: projects** — window shortcuts such as *Close window* no longer act on a window in another project, *Cast* updates when you move a window to another project, and terminals stay clickable after you switch projects during a search. Thanks to @sraizada42.
+- **Fixed: Move or resize window** — `Esc` restores the exact size and position, including a maximized window. Thanks to @sraizada42.
+- **Fixed: file tree on Windows** keeps the drive (`D:\`) or network share as its top folder when you go up. Thanks to @sraizada42.
+
 ## 1.37.0
 - **Search all output** — ⌘K → *Search all output…* finds text in the history of every open terminal, in all projects, and jumps to the line. Match case and regex are optional.
 - **Comment on the diff** — in *Review agent changes…*, select lines and click *Comment…*; *Send N comments to agent…* types them all into the agent's terminal as one message, each with its file and lines. Nothing runs until you press Enter.
