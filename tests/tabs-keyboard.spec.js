@@ -46,10 +46,15 @@ test('window tabs: switch and close from the keyboard without dropping focus int
 test('reload keeps the selected terminal tab and focuses its pane', async ({ page }) => {
   const tabs = page.locator('.wtabs-track');
   const first = tabs.getByRole('button', { name: 'tab 1', exact: true });
+  const saved = () => page.evaluate(() => {
+    const w = JSON.parse(localStorage.getItem('td.state.v5'))?.sessions[0];
+    return w && { tabs: w.tabs.length, active: w.tabs.findIndex((t) => t.id === w.activeTabId) };
+  });
   await page.locator('.wtab-add').click();
+  await expect.poll(saved).toEqual({ tabs: 2, active: 1 }); // adding a tab saves too: let that finish first
   await first.press('Enter');
   await expect(first).toHaveAttribute('aria-pressed', 'true');
-  await page.evaluate('saveState()');
+  await expect.poll(saved).toEqual({ tabs: 2, active: 0 }); // before the reload, which saves as well
   await page.reload();
   await expect(tabs.locator('.wtab')).toHaveText(['tab 1', 'tab 2']);
   await expect(first).toHaveAttribute('aria-pressed', 'true');
