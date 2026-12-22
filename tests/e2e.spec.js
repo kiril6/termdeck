@@ -2626,7 +2626,10 @@ test.describe('notification history (#352)', () => {
     await limitAlert(page);
     await page.keyboard.press('ControlOrMeta+Alt+KeyY');
     expect(await state(page)).toEqual([['limit', true], ['waiting', false]]);
+    const plan = page.getByRole('dialog', { name: 'Plan limits' });
+    await expect(plan.locator(':focus')).toHaveCount(1);   // a dialog takes the keyboard a moment after it opens
     await page.keyboard.press('Escape');
+    await expect(plan).toHaveCount(0);
     await page.keyboard.press('ControlOrMeta+Alt+KeyY');
     expect(await page.evaluate('sessions.get(focusedId).name')).toBe('alpha');
     expect(await state(page)).toEqual([['limit', true], ['waiting', true]]);
