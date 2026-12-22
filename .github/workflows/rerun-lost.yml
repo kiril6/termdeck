@@ -1,7 +1,8 @@
 name: rerun-lost
 
 # GitHub sometimes has no macOS runner for a job ("not acquired by Runner", cancelled after 15 min with no steps) or
-# loses contact with one mid-job. The run is then red although no check failed. This reruns such jobs, up to 3 times.
+# loses contact with one mid-job. The run is then red although no check failed. This reruns such jobs, up to 9 times:
+# each lost attempt takes 15 min, and a shortage can last hours (3 reruns were not enough twice on 2026-12-22).
 # A real failure (or a timeout) has a step that ended badly: then nothing is rerun and the run stays red.
 # publish.yml is left out on purpose: rerunning a release stays a manual decision.
 on:
@@ -13,7 +14,7 @@ permissions: {}
 
 jobs:
   rerun:
-    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 4
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 10
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
