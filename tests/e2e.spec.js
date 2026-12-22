@@ -62,6 +62,7 @@ test.describe('demo mode (no backend)', () => {
   });
 
   test('OSC 8 hyperlinks: web links open in a new tab, other schemes are ignored', async ({ page }) => {
+    await page.context().route('https://example.com/**', (r) => r.fulfill({ body: 'ok' }));   // the new tab must not need the internet
     await trackTerms(page);
     await boot(page, '/?demo');
     await settle(page);   // or the link moves between measuring and clicking
