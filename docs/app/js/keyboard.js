@@ -8,9 +8,13 @@
 // Every ⌘⌥ / Ctrl+Alt shortcut below, by e.code. A focused terminal hands these to the page (sessions.js): on Windows
 // and Linux xterm would otherwise take Ctrl+Alt+key as terminal input and stop the event.
 const APP_ALT_KEYS=/^(Key[TLBGPSORDWMAXY]|Digit[1-9])$/;
+// Static overlays like Help can be replaced. An on-demand dialog (no id) stays on top.
+function dialogOnTop(){
+  const top=topModal();
+  return top&&!top.id;
+}
 function togglePalette(){
-  // closeModals can replace a static overlay (Help, overview, …), but a prompt stays on top.
-  const top=topModal(); if(top&&!top.id) return;
+  if(dialogOnTop()) return;
   if(palette.classList.contains("open")) closePalette(); else openPalette();
 }
 document.addEventListener("keydown",(e)=>{
@@ -33,24 +37,24 @@ document.addEventListener("keydown",(e)=>{
   }
   // ⌘⌥/Ctrl+Alt combos below use e.code (not e.key): mac Alt rewrites e.key (⌥T→"†").
   // These moved off plain ⌘/Ctrl because the browser/OS hard-owns those (new-tab, omnibox, etc.).
-  if(mod&&e.altKey&&!e.shiftKey&&e.code==="KeyT"){e.preventDefault(); createSession({cwd:curCwd()}); return;}       // new terminal (⌘T = browser new-tab)
-  if(mod&&e.altKey&&e.code==="KeyL"){e.preventDefault(); createSession({cwd:curCwd()},true); return;}                // new log  (⌘L = browser omnibox)
-  if(mod&&e.key==="f") return panelShortcut(e,openSessSearch);
+  if(mod&&e.altKey&&!e.shiftKey&&e.code==="KeyT") return appShortcut(e,()=>createSession({cwd:curCwd()}));       // new terminal (⌘T = browser new-tab)
+  if(mod&&e.altKey&&e.code==="KeyL") return appShortcut(e,()=>createSession({cwd:curCwd()},true));                // new log  (⌘L = browser omnibox)
+  if(mod&&e.key==="f") return appShortcut(e,openSessSearch);
   if(mod&&e.altKey&&e.code==="KeyB"){e.preventDefault(); setBroadcast(!broadcastOn); return;}                       // broadcast (⌘⇧B = bookmarks bar)
-  if(mod&&!e.altKey&&e.key==="b"){e.preventDefault(); toggleSidebar(); return;}
+  if(mod&&!e.altKey&&e.key==="b") return appShortcut(e,toggleSidebar);
   if(mod&&e.altKey&&e.shiftKey&&e.code==="KeyT"){e.preventDefault(); tileAll(); return;}                            // tile all (⌘⇧T = browser reopen-tab)
-  if(mod&&e.altKey&&e.code==="KeyG") return panelShortcut(e,()=>gameOv.classList.contains("open")?closeGame():openGame());  // play game (⌘G = browser find-next)
+  if(mod&&e.altKey&&e.code==="KeyG") return appShortcut(e,()=>gameOv.classList.contains("open")?closeGame():openGame());  // play game (⌘G = browser find-next)
   if(mod&&e.altKey&&!e.shiftKey&&e.code==="KeyX"){e.preventDefault(); toggleShield(); return;}                     // privacy shield (⌘X = cut)
   if(mod&&e.altKey&&!e.shiftKey&&e.code==="KeyY"){e.preventDefault(); jumpToUnread(); return;}                     // latest unread (⌘⌥N = macOS Notification Center, ⌘⌥U/I/J = Chrome view-source/devtools)
   if(mod&&e.altKey&&e.code==="KeyP"){e.preventDefault(); togglePets(); return;}                                       // toggle pixel pets (⌘⇧P = theme picker)
-  if(mod&&e.altKey&&e.code==="KeyS"){e.preventDefault(); addSnippet(); return;}                                     // save snippet (⌘S = browser save-page)
-  if(mod&&e.altKey&&e.code==="KeyO") return panelShortcut(e,openFilePrompt);                                 // open file (⌘O = browser open-file)
-  if(mod&&e.altKey&&e.code==="KeyR"){e.preventDefault(); newAgentTask(); return;}                                   // new agent task (⌘R = reload)
+  if(mod&&e.altKey&&e.code==="KeyS") return appShortcut(e,addSnippet);                                     // save snippet (⌘S = browser save-page)
+  if(mod&&e.altKey&&e.code==="KeyO") return appShortcut(e,openFilePrompt);                                 // open file (⌘O = browser open-file)
+  if(mod&&e.altKey&&e.code==="KeyR") return appShortcut(e,newAgentTask);                                   // new agent task (⌘R = reload)
   if(mod&&e.altKey&&e.code==="KeyD"){e.preventDefault(); openAgentDiff(); return;}                                  // review agent diff (⌘D = bookmark)
-  if(mod&&e.shiftKey&&e.key==="O") return panelShortcut(e,()=>folderBtn.click());
-  if(mod&&e.shiftKey&&e.key==="P") return panelShortcut(e,()=>themeBtn.click());
-  if(mod&&e.shiftKey&&e.key==="M"){e.preventDefault(); addProject(); return;}
-  if(mod&&e.altKey&&e.code==="KeyW"&&focusedId&&sessions.has(focusedId)){e.preventDefault(); requestCloseSession(sessions.get(focusedId)); return;}          // close window (⌘W = browser close-tab)
+  if(mod&&e.shiftKey&&e.key==="O") return appShortcut(e,()=>folderBtn.click());
+  if(mod&&e.shiftKey&&e.key==="P") return appShortcut(e,()=>themeBtn.click());
+  if(mod&&e.shiftKey&&e.key==="M") return appShortcut(e,addProject);
+  if(mod&&e.altKey&&e.code==="KeyW"&&focusedId&&sessions.has(focusedId)) return appShortcut(e,()=>requestCloseSession(sessions.get(focusedId)));          // close window (⌘W = browser close-tab)
   if(mod&&e.altKey&&!e.shiftKey&&e.code==="KeyM"&&focusedId&&sessions.has(focusedId)){e.preventDefault(); minimize(sessions.get(focusedId)); return;}         // minimize (⌘M = macOS minimize)
   if(mod&&e.altKey&&e.shiftKey&&e.code==="KeyM"&&focusedId&&sessions.has(focusedId)){e.preventDefault(); toggleMax(sessions.get(focusedId)); return;}
   if(mod&&e.altKey&&!e.shiftKey&&e.code==="KeyA"&&focusedId&&sessions.has(focusedId)){e.preventDefault(); addTab(sessions.get(focusedId)); return;}           // new tab / Add (⌘⌥N is macOS Notification Center; ⌘T/⌘⇧N owned by browser)
@@ -74,8 +78,7 @@ document.addEventListener("keydown",(e)=>{
     return;
   }
   if(e.key==="Escape"){
-    const top=[...modalOpen].filter(shown).pop();
-    if(top&&!top.id) return;   // a prompt or confirm (no id, built on demand) closes itself; what it was opened from stays
+    if(dialogOnTop()) return;   // let the dialog close itself and leave the panel underneath open
     if(fileOverlay.classList.contains("open")){closeFileViewer();return;}
     if(findBar&&findBar.classList.contains("open")){closeFind();return;}
     if(themePop.classList.contains("open")){themePop.classList.remove("open");return;}
@@ -91,11 +94,9 @@ document.addEventListener("keydown",(e)=>{
 /* ════════════════════════════════════════════════
    HELPERS
    ════════════════════════════════════════════════ */
-// closeModals can replace Help, but a prompt would stay above the new panel and lose focus.
-function panelShortcut(e,open){
+function appShortcut(e,run){
   e.preventDefault();
-  const top=topModal();
-  if(!top||top.id) open();
+  if(!dialogOnTop()) run();
 }
 function updateConn(){
   syncTileBtn(); syncCastBtn();
