@@ -75,6 +75,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   hints as the palette, nothing destructive, no submenus; snippets, SSH hosts and AI CLI presets stay in the palette.
 - 🖥️ **Find in terminal** (`⌘F` when focused) — scrollback search with match highlighting and a
   result counter (xterm search addon). The current match is selected, so it shows in the theme's selection colour. `⌘F` with no terminal focused filters sessions instead.
+  In a prompt or confirmation dialog, `⌘F` / `Ctrl+F` keeps focus in the dialog.
   In a tmux-backed terminal the browser holds only the rows on screen, so `⌘F` opens the *Search all output…* window for that one terminal and searches what tmux keeps (its last 2,000 lines by default).
 - 🖥️🔌 **Search all output (#228)** — palette → *Search all output…*, or *Search output* in the Live overview: finds text in the history of
   **every open terminal**, in all projects, minimized windows and log panels included. Results are grouped by project and tab, newest first, each with
@@ -734,6 +735,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   Enter in a background terminal or session search can’t accept a pending prompt or send a command to the terminal.
   Escape closes only the top prompt and returns focus to the underlying dialog (for example, back to the Delete button
   in Restore layout).
+  The Dir, Theme, Open file and mini-game shortcuts leave focus in an open prompt or confirmation.
   **Keyboard move / resize** — palette → *Move or resize window* puts the focused window in a mode (dashed outline,
   a toast lists the keys): arrows move it, Shift+arrows move its right / bottom edge, 10 px a step (1 px with Alt/⌥);
   Enter or a click elsewhere keeps the change. Esc restores the exact size and position, including the maximized state.

@@ -30,20 +30,20 @@ document.addEventListener("keydown",(e)=>{
   // These moved off plain ⌘/Ctrl because the browser/OS hard-owns those (new-tab, omnibox, etc.).
   if(mod&&e.altKey&&!e.shiftKey&&e.code==="KeyT"){e.preventDefault(); createSession({cwd:curCwd()}); return;}       // new terminal (⌘T = browser new-tab)
   if(mod&&e.altKey&&e.code==="KeyL"){e.preventDefault(); createSession({cwd:curCwd()},true); return;}                // new log  (⌘L = browser omnibox)
-  if(mod&&e.key==="f"){e.preventDefault(); openSessSearch(); return;}
+  if(mod&&e.key==="f") return panelShortcut(e,openSessSearch);
   if(mod&&e.altKey&&e.code==="KeyB"){e.preventDefault(); setBroadcast(!broadcastOn); return;}                       // broadcast (⌘⇧B = bookmarks bar)
   if(mod&&!e.altKey&&e.key==="b"){e.preventDefault(); toggleSidebar(); return;}
   if(mod&&e.altKey&&e.shiftKey&&e.code==="KeyT"){e.preventDefault(); tileAll(); return;}                            // tile all (⌘⇧T = browser reopen-tab)
-  if(mod&&e.altKey&&e.code==="KeyG"){e.preventDefault(); gameOv.classList.contains("open")?closeGame():openGame(); return;}  // play game (⌘G = browser find-next)
+  if(mod&&e.altKey&&e.code==="KeyG") return panelShortcut(e,()=>gameOv.classList.contains("open")?closeGame():openGame());  // play game (⌘G = browser find-next)
   if(mod&&e.altKey&&!e.shiftKey&&e.code==="KeyX"){e.preventDefault(); toggleShield(); return;}                     // privacy shield (⌘X = cut)
   if(mod&&e.altKey&&!e.shiftKey&&e.code==="KeyY"){e.preventDefault(); jumpToUnread(); return;}                     // latest unread (⌘⌥N = macOS Notification Center, ⌘⌥U/I/J = Chrome view-source/devtools)
   if(mod&&e.altKey&&e.code==="KeyP"){e.preventDefault(); togglePets(); return;}                                       // toggle pixel pets (⌘⇧P = theme picker)
   if(mod&&e.altKey&&e.code==="KeyS"){e.preventDefault(); addSnippet(); return;}                                     // save snippet (⌘S = browser save-page)
-  if(mod&&e.altKey&&e.code==="KeyO"){e.preventDefault(); openFilePrompt(); return;}                                 // open file (⌘O = browser open-file)
+  if(mod&&e.altKey&&e.code==="KeyO") return panelShortcut(e,openFilePrompt);                                 // open file (⌘O = browser open-file)
   if(mod&&e.altKey&&e.code==="KeyR"){e.preventDefault(); newAgentTask(); return;}                                   // new agent task (⌘R = reload)
   if(mod&&e.altKey&&e.code==="KeyD"){e.preventDefault(); openAgentDiff(); return;}                                  // review agent diff (⌘D = bookmark)
-  if(mod&&e.shiftKey&&e.key==="O"){e.preventDefault(); folderBtn.click(); return;}
-  if(mod&&e.shiftKey&&e.key==="P"){e.preventDefault(); themeBtn.click(); return;}
+  if(mod&&e.shiftKey&&e.key==="O") return panelShortcut(e,()=>folderBtn.click());
+  if(mod&&e.shiftKey&&e.key==="P") return panelShortcut(e,()=>themeBtn.click());
   if(mod&&e.shiftKey&&e.key==="M"){e.preventDefault(); addProject(); return;}
   if(mod&&e.altKey&&e.code==="KeyW"&&focusedId&&sessions.has(focusedId)){e.preventDefault(); requestCloseSession(sessions.get(focusedId)); return;}          // close window (⌘W = browser close-tab)
   if(mod&&e.altKey&&!e.shiftKey&&e.code==="KeyM"&&focusedId&&sessions.has(focusedId)){e.preventDefault(); minimize(sessions.get(focusedId)); return;}         // minimize (⌘M = macOS minimize)
@@ -86,6 +86,12 @@ document.addEventListener("keydown",(e)=>{
 /* ════════════════════════════════════════════════
    HELPERS
    ════════════════════════════════════════════════ */
+// closeModals can replace Help, but a prompt would stay above the new panel and lose focus.
+function panelShortcut(e,open){
+  e.preventDefault();
+  const top=topModal();
+  if(!top||top.id) open();
+}
 function updateConn(){
   syncTileBtn(); syncCastBtn();
   if(!LIVE){connEl.className="status demo";connText.textContent="demo mode \u2014 run server for live shells";connEl.title=connText.textContent;return;}

@@ -6,6 +6,28 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('.win')).toHaveCount(1);
 });
 
+for (const [shortcut, target] of [
+  ['f', '#ss-input'], ['Shift+O', '#cwd-input'], ['Shift+P', '#theme-search'],
+  ['Alt+g', '#game-canvas'], ['Alt+o', '#file-overlay'],
+]) {
+  test(`Ctrl/Cmd+${shortcut} leaves typing in a prompt but can replace Help (#310)`, async ({ page }) => {
+    await page.keyboard.press('Control+Alt+s');
+    const title = page.getByRole('dialog', { name: 'New snippet' }).getByRole('textbox').first();
+    await expect(title).toBeFocused();
+    await page.keyboard.type('demo');
+    await page.keyboard.press('ControlOrMeta+' + shortcut);
+    await expect(page.locator(target)).toBeHidden();
+    await page.keyboard.type(' text');
+    await expect(title).toHaveValue('demo text');
+    await page.keyboard.press('Escape');
+    await page.locator('#sc-btn').click();
+    await expect(page.locator('#sc-close')).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+' + shortcut);
+    await expect(page.locator('#sc-overlay')).toBeHidden();
+    await expect(page.locator(target)).toBeFocused();
+  });
+}
+
 test('Escape cancels layout deletion before closing Restore layout', async ({ page }) => {
   await page.evaluate(() => localStorage.setItem('td.layouts.v1', JSON.stringify([{ id: 'one', name: 'Desk', savedAt: 1, data: {} }])));
   await page.locator('#pal-btn').click();
@@ -24,12 +46,14 @@ test('Escape cancels layout deletion before closing Restore layout', async ({ pa
   await page.clock.runFor(25);
   await expect(del).toBeFocused();
 
-  // Search can take focus behind the confirmation. Escape should still return to the list.
+  // Even if focus slips behind the confirmation, Escape should return to the list.
   await del.press('Enter');
   await expect(confirm).toBeVisible();
   await page.clock.runFor(25);   // this time let the opening focus settle before moving to search
   await page.clock.resume();
   await page.keyboard.press('Control+f');
+  await expect(page.locator('#ss-input')).toBeHidden();
+  await page.locator('#search-btn').dispatchEvent('click');   // force background focus without the shortcut
   await expect(page.locator('#ss-input')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(confirm).toHaveCount(0);
@@ -50,7 +74,7 @@ for (const target of ['session search', 'terminal']) {
     });
     const paste = page.getByRole('dialog', { name: /Paste 2 lines/ }).getByRole('button', { name: 'Paste' });
     await expect(paste).toBeFocused();
-    if (target === 'session search') await page.keyboard.press('Control+f');
+    if (target === 'session search') await page.locator('#search-btn').dispatchEvent('click');
     else await page.locator('.xterm-helper-textarea').focus();
     await expect(page.locator(target === 'session search' ? '#ss-input' : '.xterm-helper-textarea')).toBeFocused();
     await page.keyboard.press('Enter');
