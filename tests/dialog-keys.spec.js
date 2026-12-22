@@ -28,6 +28,22 @@ for (const [shortcut, target] of [
   });
 }
 
+for (const shortcut of ['Alt+w', 'Alt+t', 'Alt+l', 'Shift+M', 'Alt+s', 'Alt+r', 'b']) {
+  test(`Ctrl/Cmd+${shortcut} leaves the desktop alone while editing a snippet (#411)`, async ({ page }) => {
+    await page.keyboard.press('Control+Alt+s');
+    const title = page.getByRole('dialog', { name: 'New snippet' }).getByRole('textbox').first();
+    await expect(title).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+' + shortcut);
+    await expect(page.locator('.win')).toHaveCount(1);
+    await expect(page.locator('.ptab')).toHaveCount(1);
+    await expect(page.locator('#sidebar.open')).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    // New agent task shows a warning in demo mode instead of opening its dialog.
+    if (shortcut === 'Alt+r') expect(await page.getByText('Agent worktrees need a backend').count()).toBe(0);
+    await expect(title).toBeFocused();
+  });
+}
+
 test('Escape cancels layout deletion before closing Restore layout', async ({ page }) => {
   await page.evaluate(() => localStorage.setItem('td.layouts.v1', JSON.stringify([{ id: 'one', name: 'Desk', savedAt: 1, data: {} }])));
   await page.locator('#pal-btn').click();
