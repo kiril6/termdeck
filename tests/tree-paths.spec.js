@@ -62,3 +62,28 @@ test('a backslash in a POSIX folder name stays part of the name', async ({ page 
   await page.locator('#sb-up-btn').click();
   await expect(page.locator('#sb-title')).toHaveAttribute('title', '/work');
 });
+
+for (const [cwd, root] of [
+  ['D:\\docs', 'D:\\'],
+  ['C:\\Users\\sam\\work\\docs', 'C:\\Users\\sam'],
+  ['\\\\files\\team\\docs', '\\\\files\\team\\'],
+]) {
+  test('Follow reveals ' + cwd + ' outside the project (#311)', async ({ page }) => {
+    /* global activeTab, sessions, focusedId, treeHome, toggleFollow */
+    await page.route('**/api/ls?*', (route) => {
+      const dir = new URL(route.request().url()).searchParams.get('dir');
+      if (dir === '~') return route.fulfill({ json: { dir: 'C:\\Users\\sam', entries: [] } });
+      const name = dir === 'C:\\Users\\sam' ? 'work' : 'docs';
+      return route.fulfill({ json: { dir, entries: dir === cwd ? [] : [{ name, dir: true }] } });
+    });
+    await page.evaluate(() => setProjectRoot('~'));
+    await expect.poll(() => page.evaluate(() => treeHome)).toBe('C:\\Users\\sam');
+    await page.evaluate((dir) => {
+      setProjectRoot('C:\\other');
+      activeTab(sessions.get(focusedId)).cwd = dir;
+      toggleFollow();
+    }, cwd);
+    await expect(page.locator('#sb-title')).toHaveAttribute('title', root);
+    await expect(page.locator('.tn.here')).toHaveAttribute('data-path', cwd);
+  });
+}
