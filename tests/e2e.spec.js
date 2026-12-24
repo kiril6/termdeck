@@ -2055,15 +2055,19 @@ test.describe('live backend', () => {
     await open();
     await expect(repoField).toHaveValue('');                      // nothing to guess from, but the dialog still opens
     await branchField.fill('agent/e2e-x');
-    await create.click();
+    await create.press('Enter');
     await expect(alert).toHaveText('Pick the repository to cut the worktree from');
+    await expect(create).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(page.getByRole('button', { name: 'Cancel' })).toBeFocused();
     await repoField.fill(plain);
     await create.click();
     await expect(alert).toContainText('not a git repository');
     await repoField.fill(process.env.TD_E2E_HOME);
     await branchField.fill('bad name..x');
-    await create.click();
+    await create.press('Enter');
     await expect(alert).toContainText('Couldn’t create worktree: invalid branch name');
+    await expect(create).toBeFocused();                           // after the server rejects the branch too
     await expect(repoField).toHaveValue(process.env.TD_E2E_HOME);  // what was typed is kept
     await branchField.fill('agent/e2e-' + Date.now().toString(36));   // unique: the shared test repo keeps branches across --repeat-each runs
     await create.click();

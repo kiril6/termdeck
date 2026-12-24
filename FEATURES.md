@@ -372,6 +372,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   also suggests the other projects' repos and the last 5 used (`td.agentRepos.v1` in `localStorage`); any
   path can be typed (`~` works). The project's repo is saved with the layout. Errors show **inside the dialog**,
   which stays open with what you typed (empty repo or branch, not a repo, bad or taken branch name).
+  Keyboard focus stays on *Create* while it checks your input and after an error, unless you move it.
   Failures name their **real** cause rather than
   a plausible-sounding wrong one: a non-repo says so, a host without git installed says *that*, and in
   backend-free demo mode both commands say so — three different messages, never one catch-all.
