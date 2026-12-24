@@ -268,8 +268,8 @@ function renderCrumbs(root){
   fadeCrumbs();
 }
 // parent of the shown root, or null at the filesystem top / when "~" can't be resolved yet (demo mode)
-function treeParent(){
-  let r=treeRootPath(); if(r==="~") r=treeHome||"";
+function treeParent(r=treeRootPath()){
+  if(r==="~") r=treeHome||"";
   if(!LIVE||!/^([/\\]|[A-Za-z]:[\\/])/.test(r)) return null;
   const {volume,sep,parts}=treePathParts(r);
   return parts.length?volume+sep+parts.slice(0,-1).join(sep):null;
@@ -317,7 +317,7 @@ async function fillNode(container,dir,depth){
 }
 function mountTree(container,dir){ fillNode(container,dir,0); }
 
-// ── follow focused terminal: reveal its cwd in the tree (expand ancestors, highlight, scroll) — never re-roots ──
+// ── follow focused terminal: reveal its cwd in the tree (expand ancestors, highlight, scroll) ──
 let followTerm=false, hereDir=null, treeHome=null, hereBlink=false;
 try{followTerm=localStorage.getItem(TREE_FOLLOW_STORE)==="1";}catch{}
 const followOpened=new Set();   // folders follow-mode expanded itself (not the user) — collapsed again when follow is turned off
@@ -336,13 +336,14 @@ let outsideRoot=null;   // set by revealPrep: the focused shell's cwd when it is
 function revealPrep(){
   const s=focusedId&&sessions.has(focusedId)?sessions.get(focusedId):null;
   let root=treeRootPath(); if(root==="~") root=treeHome||root;
+  const base=root;   // retain the separator for joining paths at a drive root
   root=root.replace(/[\\/]+$/,"");
   const t=s&&activeTab(s), live=t&&t.cwd||s&&s.cwd;   // tab.cwd is the shell's live dir; s.cwd is only the spawn dir
   const cwd=s&&s.project===activeProject&&live?live.replace(/[\\/]+$/,""):null;
   const rel=cwd&&/^([/\\]|[A-Za-z]:)/.test(root)&&cwd.startsWith(root)&&(cwd.length===root.length||/[\\/]/.test(cwd[root.length]))?cwd.slice(root.length):null;
-  outsideRoot=rel===null&&cwd?cwd:null;
+  outsideRoot=rel===null&&cwd?live:null;
   if(rel===null){hereDir=null; return false;}      // unknown cwd / outside the shown root: leave the tree alone
-  let acc=root, fresh=false;
+  let acc=base, fresh=false;
   for(const seg of rel.split(/[\\/]/).filter(Boolean)){acc=joinPath(acc,seg); if(!treeOpen.has(acc)){treeOpen.add(acc);followOpened.add(acc);fresh=true;}}
   if(acc!==hereDir) hereBlink=true;
   hereDir=acc;
@@ -354,7 +355,10 @@ function followTree(){
   const fresh=revealPrep();
   if(outsideRoot){   // focused shell is outside the shown root: try the project root, else re-root to its home / parent so its folder shows
     const cwd=outsideRoot; treeRoot=null; revealPrep();
-    if(outsideRoot){const h=treeHome&&treeHome.replace(/[\\/]+$/,""); treeRoot=h&&cwd.startsWith(h+"/")?h:cwd.replace(/[\\/][^\\/]*$/,"")||"/";}
+    if(outsideRoot){
+      const h=treeHome&&treeHome.replace(/[\\/]+$/,"");
+      treeRoot=h&&cwd.startsWith(h+treePathParts(treeHome).sep)?treeHome:treeParent(cwd)||cwd;
+    }
     refreshTree(); return;
   }
   if(fresh||treeEl.firstChild===null) refreshTree(); else markHere();   // markHere also runs after each lazy fill

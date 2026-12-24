@@ -175,7 +175,8 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   `prefers-reduced-motion`). It never collapses or
   re-renders unrelated folders, and does nothing when the cwd is unknown. If the focused shell is outside the shown
   root, the tree returns to the project root; if it is outside that too, the tree re-roots to the home folder (or the
-  cwd's parent) so the folder is visible. It uses the
+  cwd's parent) so the folder is visible. On Windows this recognises folders under home and keeps the drive or
+  network share root intact (#311). It uses the
   shell's **live** cwd (see *Live working directory*), so it also follows a `cd` in the focused terminal.
   Turning it off collapses the folders it expanded (ones you opened yourself stay open).
   Live mode only; off keeps the project-anchored behaviour below.
