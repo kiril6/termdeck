@@ -208,6 +208,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
 - 🖥️ **Dir popover** (📁) — type a path with **live autocomplete** (subdirectories of the deepest existing
   ancestor, filtered by what you've typed; ↑/↓ to move, Tab/Enter to accept) and a **validity indicator**
   (green border when the typed path is a real dir, red when its parent doesn't exist), all from `/api/ls`.
+  A start folder typed as `~` or `~/…` opens the shell in that folder.
   Then **Spawn here** (shell in the active project; if it's the project's first terminal and the tab still
   has its default `project N` name, the tab is renamed to the folder's basename) or **New project** (new
   project tab named after the folder's basename + a shell there). A non-existent path is **rejected with an

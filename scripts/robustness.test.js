@@ -71,6 +71,16 @@ const until = async (fn, ms = 5000) => { for (let t = 0; t < ms; t += 50) { if (
       assert.strictEqual(code, 1008, `id ${JSON.stringify(id)} must be refused`);
     }
 
+    // A "~" start folder is the shell's home, as in the folder popover; one that doesn't exist falls back to home.
+    fs.mkdirSync(path.join(home, 'sub'));
+    for (const [i, [cwd, want]] of [['~/sub', path.join(home, 'sub')], ['~', home], ['~/nope', home]].entries()) {
+      const ws = new WebSocket(`ws://127.0.0.1:${port}/?id=tilde${i}&cwd=${encodeURIComponent(cwd)}`, { headers: { Origin: origin, Cookie: 'td_token=' + secret } });
+      const msgs = []; ws.on('message', (raw) => msgs.push(JSON.parse(raw)));
+      assert.ok(await until(() => msgs.some((m) => m.type === 'attach')));
+      assert.strictEqual(msgs.find((m) => m.type === 'attach').cwd, want, `cwd ${cwd}`);
+      ws.send(JSON.stringify({ type: 'kill' })); ws.close();
+    }
+
     c.ws.send(JSON.stringify({ type: 'kill' })); c.ws.close();
     console.log('robustness.test: ok');
     done(0);
