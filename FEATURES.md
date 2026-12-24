@@ -184,7 +184,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   under the whole root**, not just expanded rows (`GET /api/find?dir=&q=[&all=1]`, behind `apiGuard`: breadth-first,
   case-insensitive substring, skips `node_modules` and `.git`, never follows symlinks, capped at depth 8 / 5000
   folders / 200 results — a "first 200" note shows when truncated). Dotfiles follow the *Show hidden files* toggle.
-  Press **`/`** (when no terminal or input has focus) to jump to the box; input is debounced and stale requests
+  Press **`/`** (when no dialog is open and no terminal or input has focus) to jump to the box; input is debounced and stale requests
   are cancelled. Matches replace the tree as a flat list (name + dimmed relative parent path); a file opens in the
   viewer, a folder re-roots the tree there, **Enter** takes the first match, **Esc** clears. Hosted demo: filters
   the fake tree.
