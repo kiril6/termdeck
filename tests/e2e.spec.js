@@ -1870,16 +1870,17 @@ test.describe('live backend', () => {
     const res = page.locator('#upd-res');
     const reply = (body, status = 200) => page.route('**/api/update-check', (r) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) }));
     await reply({ current: '1.18.0', latest: '9.9.9', updateAvailable: true });
-    await page.locator('#upd-btn').click();
+    const check = page.getByRole('button', { name: 'Check for updates' });
+    await check.press('Enter');
     await expect(res).toContainText('v9.9.9 is available');
     await expect(res).toContainText('npx @kiril6/termdeck@latest');
     await page.unroute('**/api/update-check');
     await reply({ current: '1.18.0', latest: '1.18.0', updateAvailable: false });
-    await page.locator('#upd-btn').click();
+    await check.press('Space');
     await expect(res).toContainText('up to date');
     await page.unroute('**/api/update-check');
     await reply({ error: 'x' }, 502);
-    await page.locator('#upd-btn').click();
+    await check.click();
     await expect(res).toContainText('Couldn');
   });
 
