@@ -219,9 +219,10 @@ function inputModal(title, fields, okLabel="Save", check=null){
       if(busy)return;
       const out={};for(const k in inputs)out[k]=inputs[k].value.trim();
       if(check){
-        busy=true; ok.disabled=true; err.hidden=true;
+        // Native disabled drops keyboard focus. The busy guard above already blocks repeat submissions.
+        busy=true; ok.setAttribute("aria-disabled","true"); err.hidden=true;
         let msg; try{msg=await check(out);}catch(e){msg=e.message;}
-        busy=false; ok.disabled=false;
+        busy=false; ok.removeAttribute("aria-disabled");
         if(msg){err.textContent=msg; err.hidden=false; return;}
       }
       close(out);
