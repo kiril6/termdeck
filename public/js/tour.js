@@ -82,6 +82,7 @@ for(const id of ["hint-tour","tour-link"]){
 setTimeout(()=>{
   let done=false; try{done=localStorage.getItem(TOUR_KEY)==="1";}catch{}
   if(done||innerWidth<720||matchMedia("(pointer:coarse)").matches||topModal()) return;
+  if(sessSearchOpen||cwdPop.classList.contains("open")||themePop.classList.contains("open")) return;
   try{localStorage.setItem(TOUR_KEY,"1");}catch{}   // seen once it shows: a reload or closed tab mid-tour doesn't bring it back
   takeTour();
 },1200);

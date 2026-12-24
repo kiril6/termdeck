@@ -425,6 +425,30 @@ test.describe('demo mode (no backend)', () => {
     await expect(page.locator('.tour')).toBeVisible();
   });
 
+  for (const [shortcut, target] of [
+    ['f', '#ss-input'], ['Shift+O', '#cwd-input'], ['Shift+P', '#theme-search'],
+  ]) {
+    test(`first-run tour waits for the next visit while typing in ${target} (#412)`, async ({ page }) => {
+      await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+      await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+      await page.goto('/?demo');
+      await page.locator('#pal-btn').focus();
+      await page.keyboard.press('ControlOrMeta+' + shortcut);
+      await page.clock.runFor(100);   // allow the popover to focus its field
+      const field = page.locator(target);
+      await expect(field).toBeFocused();
+      await page.keyboard.type('a');
+      await page.clock.fastForward(1250);  // cross the 1.2 s first-run timer
+      await expect(field).toBeFocused({ timeout: 500 });
+      await page.keyboard.type('b');
+      await expect(field).toHaveValue('ab');
+      await expect(page.locator('.tour')).toHaveCount(0);
+      await page.reload();
+      await page.clock.runFor(1500);
+      await expect(page.locator('.tour')).toBeVisible();
+    });
+  }
+
   test('first-run tour counts as seen as soon as it shows: leaving mid-tour does not bring it back', async ({ page }) => {
     await page.goto('/?demo');
     await expect(page.locator('.tour')).toBeVisible();
