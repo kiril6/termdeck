@@ -145,11 +145,16 @@ function openOutputSearch(only){   // only = {s,tab}: one terminal (⌘F under t
     });
     list.replaceChildren(out); list.scrollTop=0;
   };
-  async function run(){
+  function run(defer=false){
     const my=++seq, q=input.value; stop(); clearTimeout(timer); back=null; around.hidden=true; list.hidden=false;
-    if(q.trim().length<2){list.replaceChildren(); say("Type at least 2 characters."); return;}
-    let re; try{re=new RegExp(isOn(regex)?q:q.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),isOn(cased)?"g":"gi");}catch{list.replaceChildren(); say("This is not a valid regular expression."); return;}
+    // Drop the old hits before the delay: ArrowDown could focus one just as the next search removes it.
+    list.replaceChildren();
+    if(q.trim().length<2){say("Type at least 2 characters."); return;}
     say("Searching…");
+    if(defer) timer=setTimeout(()=>scan(my,q),150); else scan(my,q);
+  }
+  async function scan(my,q){
+    let re; try{re=new RegExp(isOn(regex)?q:q.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),isOn(cased)?"g":"gi");}catch{say("This is not a valid regular expression."); return;}
     const data=await read; if(my!==seq) return;
     const found=[], until=performance.now()+OS_BUDGET;
     try{
@@ -162,11 +167,11 @@ function openOutputSearch(only){   // only = {s,tab}: one terminal (⌘F under t
       }
     }catch(e){
       if(my!==seq) return;
-      stop(); list.replaceChildren(); say(e.message==="slow"?"Stopped: this expression takes too long. Try a simpler one.":"Regex search needs the termdeck server."); return;   // a page opened from a file can't start a worker
+      stop(); say(e.message==="slow"?"Stopped: this expression takes too long. Try a simpler one.":"Regex search needs the termdeck server."); return;   // a page opened from a file can't start a worker
     }
     stop(); draw(found,data);
   }
-  input.addEventListener("input",()=>{clearTimeout(timer); timer=setTimeout(run,150);});
+  input.addEventListener("input",()=>run(true));
   input.addEventListener("keydown",(e)=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault(); run();}});
   x.addEventListener("click",close); o.addEventListener("mousedown",(e)=>{if(e.target===o)close();});
   head.append(input,cased,regex,x); card.append(head,note,list,around,foot); o.append(card); asDialog(o,label); document.body.append(o); document.addEventListener("keydown",onKey);
