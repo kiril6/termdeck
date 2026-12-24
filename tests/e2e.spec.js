@@ -2813,6 +2813,31 @@ test.describe('refit, glue hover and overview cost (#312)', () => {
       requestAnimationFrame(()=>requestAnimationFrame(()=>ok(n)));})`)).toBe(1);
   });
 
+  test('overview focus follows the same tab when urgency changes the tile order', async ({ page }) => {
+    await boot(page, '/?demo');
+    await page.evaluate("addTab(sessions.get(focusedId), {name:'second'}); openOverview(); 0");
+    await page.locator('#ov-filter [data-f="all"]').click();
+    const heads = page.locator('.ov-tile-h');
+    await expect(heads).toHaveCount(2);
+    await heads.first().focus();
+    await page.evaluate("sessions.get(focusedId).tabs[1].busy = true; renderOverview(); 0");
+    await expect(heads.first()).toContainText('second');
+    await expect(heads.last()).toBeFocused({ timeout: 500 });
+    await page.keyboard.press('Enter');
+    expect(await page.evaluate('const s=sessions.get(focusedId); activeTab(s)===s.tabs[0]')).toBe(true);
+  });
+
+  test('overview returns focus to the filter if the focused tile leaves Active', async ({ page }) => {
+    await boot(page, '/?demo');
+    await page.evaluate("activeTab(sessions.get(focusedId)).busy = true; openOverview(); 0");
+    const active = page.locator('#ov-filter [data-f="active"]');
+    await active.click();
+    await page.locator('.ov-tile-h').focus();
+    await page.evaluate("activeTab(sessions.get(focusedId)).busy = false; renderOverview(); 0");
+    await expect(page.locator('.ov-tile-h')).toHaveCount(0);
+    await expect(active).toBeFocused({ timeout: 500 });
+  });
+
   test('the live overview does not rebuild while the tab is hidden and keeps focus on its tile when it does', async ({ page }) => {
     await boot(page, '/?demo');
     await page.evaluate("openOverview(); 0");
