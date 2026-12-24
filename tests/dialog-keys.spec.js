@@ -138,3 +138,29 @@ for (const target of ['session search', 'terminal']) {
     expect(await page.evaluate(() => window.sent)).toEqual(['one\ntwo']);
   });
 }
+
+for (const game of ['dino', 'snake']) {
+  test(`${game} leaves typing to a snippet prompt opened over it`, async ({ page }) => {
+    await page.keyboard.press('Control+Alt+g');
+    await page.locator('#game-pick').selectOption(game);
+    await expect(page.locator('#game-canvas')).toBeFocused();
+    await page.keyboard.press('Control+Alt+s');
+    const title = page.getByRole('dialog', { name: 'New snippet' }).getByRole('textbox').first();
+    await expect(title).toBeFocused();
+    await page.keyboard.type('wasd pause');
+    await expect(title).toHaveValue('wasd pause');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#game-canvas')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#game-overlay')).toBeHidden();
+  });
+}
+
+test('Space on Close game activates the button', async ({ page }) => {
+  await page.keyboard.press('Control+Alt+g');
+  await expect(page.locator('#game-canvas')).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByRole('button', { name: 'Close game' })).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(page.locator('#game-overlay')).toBeHidden();
+});
