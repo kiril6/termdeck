@@ -187,7 +187,7 @@ function updateAgentOverview(){
   const hasWait=queue.some((x)=>x.state==="waiting");
   // working = live agent tab that's neither waiting nor blocked, or a shell streaming output for a command (tab.busy)
   const workingTabs=new Set(queue.filter((x)=>x.state==="working").map((x)=>x.tab));
-  const isWorking=(t)=>workingTabs.has(t)||(!t.agent&&!t.exited&&t.busy);
+  const isWorking=(t)=>workingTabs.has(t)||(!t.agent&&!t.exited&&!!t.busy);   // a boolean: toggle(name, undefined) flips the class
   sessions.forEach((sess)=>{
     sess.tabs.forEach((t)=>t.wt.classList.toggle("working",isWorking(t)));
     sess.chip.classList.toggle("working",sess.tabs.some(isWorking));
@@ -342,6 +342,7 @@ function openTabWS(s,tab){
       const i=tab.asks?tab.asks.findIndex((x)=>x.reqId===m.reqId):-1;
       if(i>=0){const [a]=tab.asks.splice(i,1); syncAsk(tab); if(a.script&&!tab.asks.length) setWaiting(s,tab,false); updateAgentOverview(); loadAudit();}
     }else if(m.type==="output"){
+      const before=watchingTab(s,tab)||tab.attn?null:screenText(tab.term);
       if(tab.replay){tab.muteReplies=true; tab.term.write(m.data,()=>{tab.muteReplies=false;});}   // see TERM_REPLY_RE
       else tab.term.write(m.data);
       // On reattach the server replays the whole ring buffer in one chunk. Scanning all of it
@@ -369,14 +370,14 @@ function openTabWS(s,tab){
         doneCooldown.set(key,true); setTimeout(()=>doneCooldown.delete(key),3000);
         if(gameMatches(s,tab)) gameOnTermDone(s.name,dur);
         if(!watching){
-          markAttn(s,tab);
+          markAttnIfNews(s,tab,m.data,before);
           // Only announce completion of a command we actually saw start (Enter \u2192 markRunning).
           // A bare prompt redraw \u2014 e.g. every shell reflowing when you tile \u2014 is not a "done".
           // A failed command says so instead (#48): the check needs the prompt on screen first.
           if(dur!=null) setTimeout(()=>{if(!tab.closedByUser&&!checkFailed(s,tab)) notifyToast("done",ICON.check,"Done","\""+s.name+"\" finished in "+fmtDur(dur),3000,()=>revealTab(s,tab),{s,tab,note:"finished in "+fmtDur(dur)});},tab.agent?0:FAIL_QUIET_MS);
         }
       }else if(!watching){
-        markAttn(s,tab);
+        markAttnIfNews(s,tab,m.data,before);
       }
     }else if(m.type==="cwd"){          // live cwd: shell cd'd — backend polled the new dir
       if(m.cwd){tab.cwd=m.cwd; if(s.activeTabId===tab.id) setCwdBadge(s,m.cwd); if(followTerm&&sidebarOpen&&focusedId===s.id) followTree();}

@@ -697,7 +697,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
     tab's state. One per terminal every 5 s; more are dropped.
   - No toast while you watch that tab (the history still lists it), for a replayed buffer, or in a tab whose agent reports through hooks.
     `OSC 9;4` progress and other numbered `OSC 9` commands are ignored. Not sent to the phone webhook.
-- 🖥️ Attention indicators on tabs/dock chips for background output.
+- 🖥️ Attention indicators on tabs/dock chips for background output. Only output that changes the screen or rings the bell counts, so a tmux repaint (opening another tab causes one) marks nothing.
 - 🖥️ **Snooze notifications (#284)** — palette: *Snooze notifications 30 min / 1 h / until I turn them on*, *Resume
   notifications*. While snoozed there are no *Done*, *Failed*, *Waiting on you*, *Needs approval* or *Still working* toasts, no native
   notifications, and no phone webhook posts (#84: the browser tells the server the end time; if it can't, the webhook just

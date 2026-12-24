@@ -2034,6 +2034,20 @@ test.describe('live backend', () => {
     await expect(page.locator('.toast', { hasText: 'Done' })).toContainText('finished in', { timeout: 8000 });   // zsh/bash wrap the prompt in escape codes
   });
 
+  test('output that leaves the screen as it was (a tmux repaint) does not mark a tab unread', async ({ page }) => {
+    await boot(page, '/');
+    await page.locator('.win .xterm').first().click({ force: true });
+    await page.keyboard.type("sh -c '(sleep 3; printf \"\\033[1D\\033[K\\033[1C\"; sleep 3; echo news) &'\n");
+    await page.waitForTimeout(1000);                             // the next prompt is on screen
+    await page.locator('.wtab-add').click();
+    const first = page.locator('.wtab').first();
+    // An idle shell has no working dot after any number of overview updates. Read at once: a retrying assertion would wait out a flip.
+    expect(await page.evaluate(() => [1, 2].map(() => { window.updateAgentOverview(); return document.querySelector('.wtab').classList.contains('working'); }))).toEqual([false, false]);
+    await page.waitForTimeout(3000);                             // past the output that only erases the prompt's trailing space
+    await expect(first).not.toHaveClass(/attn/);
+    await expect(first).toHaveClass(/attn/, { timeout: 8000 });  // real output still counts
+  });
+
   test('new agent task: Rovo CLI stays interactive even if a custom preset uses the same command', async ({ page }) => {
     await page.addInitScript(() => {
       localStorage.setItem('td.aicli.v1', JSON.stringify([{ id: 'mine', label: 'My Rovo', cmd: 'rovo run' }]));

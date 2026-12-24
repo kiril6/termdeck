@@ -541,6 +541,13 @@ function addTab(s, opts){
   return tab;
 }
 
+// tmux repaints every attached screen when it sets up another session, so unwatched output is news only if it changed the screen or rang the bell.
+const screenText=(term)=>{const b=term.buffer.active; let t=""; for(let y=b.baseY;y<b.baseY+term.rows;y++) t+=(b.getLine(y)?.translateToString().trimEnd()||"")+"\n"; return t;};   // trimmed: a repaint erases trailing spaces the shell wrote
+function markAttnIfNews(s,tab,data,before){   // before = screenText() taken ahead of writing data
+  if(tab.attn)return;   // already marked: nothing to compare
+  const bell=data.replace(/\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g,"").includes("\x07");   // the BEL that ends an OSC is not a bell
+  tab.term.write("",()=>{ if(!tab.closedByUser&&!watchingTab(s,tab)&&(bell||screenText(tab.term)!==before)) markAttn(s,tab); });   // runs once data is parsed
+}
 // Attention: mark a tab that produced output while unwatched; chip blinks then stays lit until clicked.
 function markAttn(s,tab){
   if(tab.attn)return;
