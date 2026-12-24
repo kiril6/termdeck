@@ -653,6 +653,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   press (no lag). The games run by time, at the same speed on 60 Hz and 120 Hz screens. Arms on the focused terminal; when a matching shell's command finishes (same
   done-heuristic as command-done alerts) a green in-game banner names it — the game never
   auto-closes, you decide when to leave. Plays solo if no terminal is focused.
+  A prompt opened over the game keeps all its keystrokes. Space on the focused Close game button closes the game.
   Each game keeps its **best score** in this browser (survives reloads): the corner reads *score N · best M*, and
   beating it ends the round with *New best: N!*.
 - 🖥️ **Long-run nudge** — when any command runs past 20s, a ⏳ *"Still working…"* toast (+ OS

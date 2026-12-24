@@ -112,6 +112,8 @@ function gLoop(now){
   for(;gAcc>=G_STEP-1;gAcc-=G_STEP) gStep();   // 1 ms of slack so frame jitter at 60 Hz doesn't skip and double
   gDraw(); gameRAF=requestAnimationFrame(gLoop);}
 function gKey(e){
+  if(e.defaultPrevented||topModal()!==gameOv)return;   // a prompt over the game owns its typing
+  if(e.target.tagName==="BUTTON"&&e.key===" ")return;   // Space activates Close game
   if(e.target===gameScope||e.target===gamePick)return;   // dropdowns handle their own keys
   if(e.key==="Escape"){closeGame();return;}
   if((e.key==="p"||e.key==="P")&&!gState.over){gState.paused=!gState.paused;gDraw();return;}
