@@ -2,6 +2,13 @@
 
 User-facing changes per release, newest first. Shown in the app under Help → What's new.
 
+## 1.38.1
+- **Fixed: shortcuts behind a dialog** — while a dialog such as *New snippet* or *Plan limits* is open, shortcuts for a new terminal, log, project, snippet or agent task, closing, minimizing, tiling or switching windows, tabs and projects, and the sidebar now wait until you close it. The privacy shield shortcut still works over a dialog. Thanks to @sraizada42.
+- **Fixed: first-run tour** no longer takes the keyboard while you type in session search or the Dir or Theme popover. Thanks to @sraizada42.
+- **Fixed: a start folder typed as `~/…`** opens the shell in that folder, not in your home folder.
+- **Fixed: file tree on Windows** — *Follow focused terminal* keeps the drive (`D:\`) or network share as the top folder and recognises folders under your home folder. Thanks to @sraizada42.
+- **Fixed: keyboard focus** stays where you are when Live overview reorders its tiles, while *New agent task* checks your input, and after a slow delete in *Restore layout*. *Check for updates* in Help now works with `Enter` and `Space`. Thanks to @sraizada42.
+
 ## 1.38.0
 - **Keyboard access** — window and project tabs, dock chips, footer buttons, the file tree, its menus and *Move to project* now work with `Tab`, `Enter` and `Space`. `F2` renames a tab or project, `Shift+F10` on a tree row opens its menu, and `→` on a palette result reaches *Edit* and *Delete*. Each notification has a dismiss button you can reach by keyboard. Thanks to @sraizada42.
 - **Import and export themes** — ⌘K → *Import theme…* reads an iTerm2, Alacritty or TermDeck JSON theme and gives it readable dashboard colours; *Export theme…* saves yours as JSON. Imported themes stay in this browser and travel with exported settings. Thanks to @sraizada42.
