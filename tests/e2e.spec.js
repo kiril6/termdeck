@@ -876,6 +876,24 @@ test.describe('search all output (#228)', () => {
     }
   });
 
+  test('changing the search leaves no old hit for ArrowDown while waiting for new results', async ({ page }) => {
+    await boot(page, '/?demo');
+    await print(page, 0, 'needle first\r\nneedle second\r\n');
+    await page.evaluate('openOutputSearch()');
+    const dialog = dialogOf(page), input = dialog.getByRole('textbox'), hit = dialog.locator('.os-hit .os-line');
+    await input.fill('needle first');
+    await expect(hit).toHaveText('needle first');
+    await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+    await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
+    await input.fill('needle second');
+    await page.keyboard.press('ArrowDown');
+    await page.clock.runFor(200);
+    await expect(hit).toHaveText('needle second');
+    await expect(input).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(dialog.locator('.os-hit')).toBeFocused();
+  });
+
   test('match case, regex, and a pattern that never ends', async ({ page, browserName }) => {
     await boot(page, '/?demo');
     await print(page, 0, 'Error 42\r\nerror 7\r\na.b literal\r\naxb other\r\n' + 'a'.repeat(60) + '\r\n<img src=x onerror="window.pwned=1">\r\n' + lines(30, (i) => 'many ' + i));

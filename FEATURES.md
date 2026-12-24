@@ -80,6 +80,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
 - 🖥️🔌 **Search all output (#228)** — palette → *Search all output…*, or *Search output* in the Live overview: finds text in the history of
   **every open terminal**, in all projects, minimized windows and log panels included. Results are grouped by project and tab, newest first, each with
   the line after it (20 per tab, with a count of the older ones). *Match case* and *Regex* are optional. `↑` `↓` move through the results.
+  Editing the query clears the previous results immediately, so ↓ cannot move focus to a stale match.
   A result opens its terminal, scrolled to the line with the match selected. A line the browser no longer holds opens in the dialog
   instead, with 100 lines around it and *Go to terminal*. Tabs under the privacy shield are not searched, and covering one hides its results.
   The history is read once, when the dialog opens. *How:* with tmux the browser holds only the rows on screen, so the server asks tmux
