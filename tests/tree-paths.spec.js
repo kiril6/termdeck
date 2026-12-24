@@ -80,7 +80,8 @@ for (const [cwd, root] of [
     await expect.poll(() => page.evaluate(() => treeHome)).toBe('C:\\Users\\sam');
     await page.evaluate((dir) => {
       setProjectRoot('C:\\other');
-      activeTab(sessions.get(focusedId)).cwd = dir;
+      // The server reports the shell's real folder a moment later; it must not replace the fake one.
+      Object.defineProperty(activeTab(sessions.get(focusedId)), 'cwd', { get: () => dir, set() {} });
       toggleFollow();
     }, cwd);
     await expect(page.locator('#sb-title')).toHaveAttribute('title', root);
