@@ -19,11 +19,15 @@ const OV_RANK={approval:0,waiting:1,working:2,run:3,idle:4,exited:5};   // most 
 const OV_FILTER_STORE="td.ovFilter.v1";
 let ovFilterPref=null;   // "all" | "active" once the user picks; null = auto (Active while anything is running, else All)
 try{const v=localStorage.getItem(OV_FILTER_STORE); if(v==="all"||v==="active") ovFilterPref=v;}catch{}
-// Rebuilds the tiles; keep keyboard focus on the same tile header across the rebuild (#312).
+// Urgency can reorder the tiles on any refresh. Keep Enter on the same tab, not the same grid position.
+const ovHeaderTab=new WeakMap();
 function renderOverview(){
-  const hs=()=>[...ovBody.querySelectorAll(".ov-tile-h")], i=hs().indexOf(document.activeElement);
+  const tab=ovHeaderTab.get(document.activeElement);
   buildOverview();
-  if(i>=0) (hs()[i]||hs()[hs().length-1])?.focus();
+  if(tab){
+    const head=[...ovBody.querySelectorAll(".ov-tile-h")].find((h)=>ovHeaderTab.get(h)===tab);
+    (head||document.querySelector('#ov-filter [aria-pressed="true"]')).focus();
+  }
 }
 function buildOverview(){
   const q=new Map(getAgentQueue().map((x)=>[x.tab,x.state]));
@@ -50,6 +54,7 @@ function buildOverview(){
       // (label in name), since the output preview shows text the label can't carry. A click anywhere still jumps.
       const tile=el("div","ov-tile "+st);
       const hd=el("button","ov-tile-h"), dot=el("span","ov-dot"), nm=el("span","ov-name"), sl=el("span","ov-state");
+      ovHeaderTab.set(hd,tab);
       nm.textContent=(s.name||"session")+" \u00b7 "+tabName(tab);
       sl.textContent=st==="approval"?"needs approval":st==="run"?"running":st;
       const go=el("span","ov-go"); go.textContent="Open \u21b5"; go.setAttribute("aria-hidden","true");
