@@ -9,6 +9,20 @@ async function openTree(page, url) {
   await page.locator('#sb-btn').click();
 }
 
+test('the tree search shortcut waits until the dialog closes (#310)', async ({ page }) => {
+  await openTree(page, '/?demo');
+  const find = page.locator('#tf-input');
+  const help = page.locator('#sc-btn');
+  await help.press('Enter');
+  await expect(page.locator('#sc-close')).toBeFocused();
+  await page.keyboard.press('/');
+  await expect(page.locator('#sc-close')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(help).toBeFocused();
+  await page.keyboard.press('/');
+  await expect(find).toBeFocused();
+});
+
 test('Tab reaches tree names and search results, Enter and Space activate them', async ({ page }) => {
   await openTree(page, '/?demo');
   const find = page.locator('#tf-input');

@@ -556,9 +556,9 @@ tfInput.addEventListener("keydown",(e)=>{
   if(e.key==="Escape"){e.preventDefault(); e.stopPropagation(); findClear(true);}
   else if(e.key==="Enter"){const first=treeResEl.querySelector(".tn"); if(first){e.preventDefault(); first.click();}}
 });
-// "/" jumps to the box unless focus is in a terminal or any text field
+// "/" jumps to the box unless a dialog is open or focus is in a terminal or text field
 document.addEventListener("keydown",(e)=>{
-  if(e.key!=="/"||e.metaKey||e.ctrlKey||e.altKey||!sidebarOpen) return;
+  if(e.key!=="/"||e.metaKey||e.ctrlKey||e.altKey||!sidebarOpen||topModal()) return;
   const a=document.activeElement;
   if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a&&a.isContentEditable) return;   // typing somewhere (a terminal is a textarea)
   e.preventDefault(); tfInput.focus(); tfInput.select();
