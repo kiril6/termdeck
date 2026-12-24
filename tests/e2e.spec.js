@@ -2323,6 +2323,27 @@ test.describe('live backend', () => {
     fs.writeFileSync(path.join(dir, 'run.sh'), 'echo hi');
     expect((await request.post('/api/open', { data: { path: path.join(dir, 'run.sh') } })).status()).toBe(403);   // executables are never launched
   });
+  test('Restore layout keeps focus when a slow deletion removes the focused row (#310)', async ({ page }) => {
+    await page.route('**/api/layouts', (r) => r.fulfill({ json: ['Desk', 'Spare'].map((name) => ({ id: name, name, savedAt: 1, windows: 1, projects: 1 })) }));
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    await page.route('**/api/layouts/Desk', async (r) => { await held; await r.fulfill({ json: { ok: true } }); });
+    await boot(page, '/');
+    await openPalette(page);
+    await page.locator('#pal-input').fill('restore layout');
+    await page.keyboard.press('Enter');
+    const layouts = page.getByRole('dialog', { name: 'Restore layout' });
+    const del = layouts.getByRole('button', { name: 'Delete layout Desk', exact: true });
+    await del.press('Enter');
+    await page.getByRole('button', { name: 'Delete', exact: true }).press('Enter');
+    await expect(del).toBeFocused();   // confirmation closed before the server replied
+    release();
+    await expect(del).toHaveCount(0);
+    await expect(layouts).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(layouts.locator('.lay-row')).toBeFocused();
+  });
+
   test('named layouts: save, restore (replaces windows), delete; /api/layouts is guarded', async ({ page, request }) => {
     await boot(page, '/');
     await page.locator('#new').click(); await page.locator('#new').click();
