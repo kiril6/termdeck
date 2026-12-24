@@ -242,7 +242,7 @@ function pushCwd(s, cwd) {                              // keep latest so reatta
  * live: id -> { term, buffer, ws, killTimer, cwd, shellName, isLog, tmuxName }
  * approvals: { pending, settle } from agent-api.js
  */
-function createSessions({ pty, live, approvals, secret, home, logDir, safeDir }) {
+function createSessions({ pty, live, approvals, secret, home, logDir, expandDir, safeDir }) {
   let AGENT_URL = '';
   const agentEnv = (id, base) => ({ ...base, TD_ID: id, TD_URL: AGENT_URL, TD_HOOK: AGENT_HOOK, TD_HOOK_AUTH: access.hookAuth(secret, id) });
   // Opt-in audit trail: with TD_LOG_DIR set, each shell's buffered output (ANSI stripped, last
@@ -298,7 +298,7 @@ function createSessions({ pty, live, approvals, secret, home, logDir, safeDir })
     }
     // Two ids that differ only by '-' share a tmux name: never let a second one attach to the first one's shell.
     if (TMUX_OK && [...live.values()].some((s) => s.tmuxName === tmuxSessionName(id))) return ws.close(1008, 'terminal id in use');
-    let cwd = q.cwd ? String(q.cwd) : home;
+    let cwd = expandDir(q.cwd);   // "~/x" as the folder popover accepts it
     if (!safeDir(cwd)) cwd = home;
     const wantShell = shellCandidates().includes(String(q.shell)) ? String(q.shell) : null;   // allowlist only — never an arbitrary executable
     const cmd = q.cmd ? String(q.cmd) : null;   // optional command to run once, on a freshly-created shell (e.g. `ssh host`, `npm run dev`)

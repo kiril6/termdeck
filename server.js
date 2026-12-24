@@ -203,7 +203,7 @@ process.on('unhandledRejection', (e) => console.error('  [error] unhandled rejec
 const server = http.createServer(app);
 // maxPayload: ws defaults to 100 MB per message; 16 MB still fits a very large native paste (one message).
 const wss    = new WebSocketServer({ server, maxPayload: 16 * 1024 * 1024, verifyClient: security.verifyClient });
-const sessions = createSessions({ pty, live, approvals: agent.approvals, secret: security.SECRET, home: HOME, logDir: LOG_DIR, safeDir });
+const sessions = createSessions({ pty, live, approvals: agent.approvals, secret: security.SECRET, home: HOME, logDir: LOG_DIR, expandDir, safeDir });
 wss.on('connection', sessions.handleConnection);
 app.use(sessionsApi({ apiGuard, sessions }));
 
