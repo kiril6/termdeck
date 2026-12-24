@@ -738,7 +738,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   Tab stays in the dialog, and a palette already under an editor keeps its search when the editor closes.
   Enter in a background terminal or session search can’t accept a pending prompt or send a command to the terminal.
   Escape closes only the top prompt and returns focus to the underlying dialog (for example, back to the Delete button
-  in Restore layout).
+  in Restore layout). If deleting a layout removes the focused row, focus stays on the dialog until you Tab to another layout.
   While a dialog such as New snippet, Plan limits or Restore layout is on top, the Dir, Theme, Open file and
   mini-game shortcuts leave focus there. The other shortcuts that change the desktop are ignored too: new terminal,
   log, tab or project, closing, minimizing, maximizing, tiling or switching windows, tabs and projects, Cast, the

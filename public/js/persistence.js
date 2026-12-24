@@ -201,7 +201,13 @@ async function openLayouts(){
     const meta=el("span","lay-meta"); meta.textContent=m.projects+" project"+(m.projects===1?"":"s")+" · "+m.windows+" window"+(m.windows===1?"":"s")+" · "+new Date(m.savedAt).toLocaleString([],{dateStyle:"medium",timeStyle:"short"});
     const del=el("button","lay-del"); del.innerHTML=ICON.x; del.title="Delete layout"; del.setAttribute("aria-label","Delete layout "+m.name);
     del.addEventListener("click",async(e)=>{e.stopPropagation(); if(!(await confirmModal("Delete the saved layout “"+m.name+"”?","Delete",true)))return;
-      try{await layoutsApi.del(m.id); row.remove(); if(!card.querySelector(".lay-row")) close();}catch(err){toast(ICON.warn,"Couldn't delete",err.message,3000);}});
+      try{await layoutsApi.del(m.id);}catch(err){toast(ICON.warn,"Couldn't delete",err.message,3000);return;}
+      // A slow reply can arrive after the confirmation has already returned focus to this row.
+      const held=row.contains(document.activeElement);
+      row.remove();
+      if(!card.querySelector(".lay-row")) close();
+      else if(held){o.tabIndex=-1; o.focus();}   // match dialogClosed: Enter must not restore a different layout
+    });
     row.addEventListener("click",()=>{close(); restoreLayout(m.id);});
     row.tabIndex=0; row.setAttribute("role","button");   // keyboard: Tab to a layout, Enter/Space restores it
     row.addEventListener("keydown",(e)=>{if((e.key==="Enter"||e.key===" ")&&e.target===row){e.preventDefault(); row.click();}});
