@@ -482,7 +482,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   sheet (hidden in the hosted demo). Help → *What's new* renders the bundled `CHANGELOG.md` (served by
   `/api/changelog`, works offline; rendered with the escaping Markdown renderer). When the version differs from the
   last one seen (`td.seenVersion.v1` in `localStorage`) a one-time *Updated to vX* toast opens it; first visit
-  stays quiet. Help → *Check for updates* is **click-only**: the server (never the browser) asks the npm registry
+  stays quiet. Help → *Check for updates* runs **only on request** (click, Enter or Space). The server asks the npm registry
   via `GET /api/update-check` (5 s timeout, successes cached 6 h, `TD_UPDATE_URL` overrides the source) and the
   result line says *up to date* / *vX is available — run `npx @kiril6/termdeck@latest`* / *couldn't reach npm*.
   No background network calls.
