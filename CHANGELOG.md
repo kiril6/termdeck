@@ -2,6 +2,10 @@
 
 User-facing changes per release, newest first. Shown in the app under Help → What's new.
 
+## 1.38.2
+- **Fixed: `/` behind a dialog** — with the file tree open, `/` no longer moves the keyboard to *Find files* behind an open dialog. Thanks to @sraizada42.
+- **Fixed: Search all output** — changing the query clears the old results at once, so `↓` can no longer move to a result that is about to disappear. Thanks to @sraizada42.
+
 ## 1.38.1
 - **Fixed: shortcuts behind a dialog** — while a dialog such as *New snippet* or *Plan limits* is open, shortcuts for a new terminal, log, project, snippet or agent task, closing, minimizing, tiling or switching windows, tabs and projects, and the sidebar now wait until you close it. The privacy shield shortcut still works over a dialog. Thanks to @sraizada42.
 - **Fixed: first-run tour** no longer takes the keyboard while you type in session search or the Dir or Theme popover. Thanks to @sraizada42.
