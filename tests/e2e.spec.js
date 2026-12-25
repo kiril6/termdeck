@@ -221,6 +221,42 @@ test.describe('demo mode (no backend)', () => {
     await expect(page.locator('.toast', { hasText: 'not a termdeck settings file' })).toBeVisible();
   });
 
+  test('settings import rolls back earlier writes when the browser refuses a later one', async ({ page }) => {
+    await boot(page, '/?demo');
+    await page.evaluate(() => {
+      localStorage.setItem('td.treeFollow.v1', '1');
+      localStorage.removeItem('td.font.v1');
+      const set = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k, v) {
+        if (k === 'td.snippets.v1') throw new DOMException('Full', 'QuotaExceededError');
+        return set.call(this, k, v);
+      };
+    });
+    const settings = { 'td.treeFollow.v1': '0', 'td.font.v1': '{"size":15}', 'td.snippets.v1': '[]' };
+    const attempt = async () => {
+      const chooser = page.waitForEvent('filechooser');
+      await openPalette(page); await page.locator('#pal-input').fill('Import settings'); await page.keyboard.press('Enter');
+      await (await chooser).setFiles({ name: 'settings.json', mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify({ termdeck: 'settings', version: 1, settings })) });
+      await page.getByRole('dialog', { name: /Import 3 settings/ }).getByRole('button', { name: 'Import' }).click();
+    };
+    await attempt();
+    await expect(page.locator('.toast', { hasText: 'Settings not imported' })).toBeVisible();
+    expect(await page.evaluate(() => [localStorage.getItem('td.treeFollow.v1'), localStorage.getItem('td.font.v1')])).toEqual(['1', null]);
+
+    // If even removing the new font fails, still try to restore the tree setting and warn.
+    await page.evaluate(() => {
+      const remove = Storage.prototype.removeItem;
+      Storage.prototype.removeItem = function (k) {
+        if (k === 'td.font.v1') throw new DOMException('Denied', 'SecurityError');
+        return remove.call(this, k);
+      };
+    });
+    await attempt();
+    await expect(page.locator('.toast', { hasText: 'Some settings may have changed' })).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('td.treeFollow.v1'))).toBe('1');
+  });
+
   test('site storage denied outright (every localStorage access throws): still boots, no errors', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
