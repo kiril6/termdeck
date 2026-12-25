@@ -403,7 +403,8 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   as **one** message through the *Send to agent* picker below, with the same safety: numbered, each with
   `path:from-to`, the lines in a `diff` fence and `Comment: …`. The message says the quoted lines are data and the
   comments are the reviewer's. Sent comments stay, marked *sent*, and are not sent again unless you edit them (the text
-  is only typed, so it can still be lost before Enter); *Remove sent* clears them. A comment whose lines changed or
+  is only typed, so it can still be lost before Enter); *Remove sent* clears them. An edit made in another tab while
+  the picker is open stays unsent if the picker sends the earlier wording. A comment whose lines changed or
   moved since is marked *outdated* and keeps the lines it was about: it is never re-anchored by guess, and if you send
   it the message says so. Kept per worktree in this browser (`td.reviewcomments.v1`) until removed, or until *Finish
   agent task* removes the worktree. Lines of untracked files aren't in the diff, so they can't be commented on.
