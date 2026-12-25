@@ -22,6 +22,19 @@ async function importFile(page, data, name = 'Night.toml') {
   await expect(page.locator('#theme-pop')).toHaveClass(/open/);
 }
 
+for (const [scope, opener, key] of [['dashboard', '#theme-btn', 'Enter'], ['terminal', '[title="Terminal theme…"]', 'Space']]) {
+  test(`choosing a ${scope} theme keeps focus on its card`, async ({ page }) => {
+    await page.locator(opener).click();
+    await expect(page.locator('#theme-search')).toBeFocused();
+    const cards = page.locator('#theme-grid .tcard');
+    await cards.nth(1).press(key);
+    await expect(cards.nth(1)).toHaveAttribute('aria-pressed', 'true');
+    await expect(cards.nth(1)).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(cards.nth(2)).toBeFocused();
+  });
+}
+
 test('export a dashboard theme and import it by content, preserving terminal colours', async ({ page }) => {
   const download = page.waitForEvent('download');
   await command(page, 'Export theme');

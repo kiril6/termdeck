@@ -511,7 +511,11 @@ function renderThemeGrid(filter){
     const nm=el("div","tname");const nt=el("span");nt.textContent=t.name;const chk=el("span","tcheck");chk.textContent="\u2713";nm.append(nt,chk);
     const sw=el("div","tswatch");sw.style.background=t.dots[0];t.dots.slice(1).forEach((c)=>{const d=el("span","tdot");d.style.background=c;sw.append(d);});
     card.append(nm,sw);
-    card.addEventListener("click",()=>{if(sc)setSessionTheme(sc,id);else setGlobalTheme(id);});
+    card.addEventListener("click",()=>{
+      const held=document.activeElement===card;
+      if(sc)setSessionTheme(sc,id);else setGlobalTheme(id);
+      if(held) themeGrid.querySelector(".tcard.current")?.focus();   // applying a theme rebuilds the cards
+    });
     if(!installedThemes[id]){themeGrid.append(card);return;}
     card.title="Custom theme: "+t.name; card.setAttribute("aria-label",card.title);
     const wrap=el("div","tcustom"), del=el("button","tdelete");

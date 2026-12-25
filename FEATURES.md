@@ -734,7 +734,8 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   UI text is never dimmed with opacity (a minimized dock chip is dashed + muted instead of faded).
 - 🖥️ **Accessibility** — the ⌘K palette is a combobox + grid (`aria-activedescendant` follows the highlighted row, so
   screen readers announce it while focus stays in the input); theme cards are buttons (Tab + Enter picks a theme,
-  `aria-pressed` marks the current one); every button, link and tab shows a focus ring when reached by keyboard.
+  `aria-pressed` marks the current one). Picking a dashboard or terminal theme with the keyboard keeps focus on
+  the chosen card so Tab continues to the next one. Every button, link and tab shows a focus ring when reached by keyboard.
   **Dialogs** (palette, help, file viewer, live overview, game, confirm / prompt, restore layout, the tour) are
   `role="dialog"` + `aria-modal`: opening one moves focus into it, Tab / Shift+Tab stay inside, and closing it gives focus
   back to where it was — unless the action that closed it focused something itself (a new terminal keeps focus). Their
