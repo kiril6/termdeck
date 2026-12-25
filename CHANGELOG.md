@@ -2,6 +2,13 @@
 
 User-facing changes per release, newest first. Shown in the app under Help → What's new.
 
+## 1.38.3
+- **Fixed: old tab blinking** — opening a new tab no longer makes the previous one flash as unread, and an idle tab no longer pulses a green *working* dot.
+- **Fixed: review comments** — a comment edited in another tab while the send picker is open stays unsent, so *Remove sent* can't delete a draft the agent never saw. Thanks to @sraizada42.
+- **Fixed: settings import** — if the browser refuses a write, your previous settings are restored, and you are warned if some could not be. Thanks to @sraizada42.
+- **Fixed: mini-game keys** — a prompt opened over the game gets all your typing, and `Space` on *Close game* closes it. Thanks to @sraizada42.
+- **Fixed: theme picker** — picking a theme with the keyboard keeps focus on its card. Thanks to @sraizada42.
+
 ## 1.38.2
 - **Fixed: `/` behind a dialog** — with the file tree open, `/` no longer moves the keyboard to *Find files* behind an open dialog. Thanks to @sraizada42.
 - **Fixed: Search all output** — changing the query clears the old results at once, so `↓` can no longer move to a result that is about to disappear. Thanks to @sraizada42.
