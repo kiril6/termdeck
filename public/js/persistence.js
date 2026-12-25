@@ -99,8 +99,24 @@ function importSettings(){
     catch(e){ toast(ICON.warn,"Settings not imported",f.name+": "+(e instanceof SyntaxError?"not valid JSON":e.message),5000); return; }
     const ok=await confirmModal("Import "+entries.length+" setting"+(entries.length===1?"":"s")+" from \u201c"+f.name+"\u201d, replacing the same ones in this browser? Snippets and AI CLI presets run commands when you use them \u2014 import only a file you trust. The page then reloads; your terminals reconnect.","Import");
     if(!ok) return;
-    try{ for(const [k,v] of entries) localStorage.setItem(k,v); localStorage.removeItem("td.themevars.v1"); }   // the colour cache belongs to the old theme
-    catch(e){ toast(ICON.warn,"Settings not imported","This browser refused to store them ("+(e.name||"error")+").",5000); return; }
+    const undo=[];
+    try{
+      for(const [k,v] of entries){
+        const old=localStorage.getItem(k);
+        localStorage.setItem(k,v);
+        undo.push([k,old]);
+      }
+      localStorage.removeItem("td.themevars.v1");   // the colour cache belongs to the old theme
+    }catch(e){
+      // Undo successful writes in reverse so each previous value fits the same storage quota.
+      let restored=true;
+      for(const [k,old] of undo.reverse()){
+        try{ if(old===null)localStorage.removeItem(k); else localStorage.setItem(k,old); }
+        catch{restored=false;}
+      }
+      toast(ICON.warn,restored?"Settings not imported":"Some settings may have changed","This browser refused to store them ("+(e.name||"error")+").",5000);
+      return;
+    }
     selfReload=true; location.reload();
   });
   inp.click();
