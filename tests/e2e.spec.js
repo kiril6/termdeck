@@ -1451,12 +1451,20 @@ test.describe('live backend', () => {
     await dialog.fill('Still upper case'); await dialog.press('Enter');
     await capture();
     await bar.getByRole('button', { name: 'Send 1 comment to agent…' }).click();
+    // Another tab edits the same comment while the picker is open.
+    await page.evaluate((dir) => {
+      const all = JSON.parse(localStorage.getItem('td.reviewcomments.v1'));
+      all[dir].find((c) => c.p === 'a.js').note = 'Newer edit';
+      localStorage.setItem('td.reviewcomments.v1', JSON.stringify(all));
+    }, tree);
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect.poll(() => page.evaluate(() => window.sentOut[0] || '')).toContain('a.js:2 (outdated: these lines have changed since)');
+    expect(await page.evaluate(() => window.sentOut[0])).toContain('Comment: Still upper case');
     await open();
-    await bar.getByRole('button', { name: 'Remove comment on a.js:2' }).click();
-    await expect(rows).toHaveCount(1);
     await bar.getByRole('button', { name: 'Remove sent' }).click();
+    await expect(rows).toHaveCount(1);
+    expect(await stored()).toEqual([{ note: 'Newer edit', sent: false }]);
+    await bar.getByRole('button', { name: 'Remove comment on a.js:2' }).click();
     await expect(rows).toHaveCount(0);
     expect(await stored()).toEqual([]);
 
