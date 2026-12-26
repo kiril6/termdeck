@@ -1487,12 +1487,12 @@ test.describe('live backend', () => {
     await dialog.fill('Still upper case'); await dialog.press('Enter');
     await capture();
     await bar.getByRole('button', { name: 'Send 1 comment to agent…' }).click();
-    // Another tab edits the same comment while the picker is open.
-    await page.evaluate((dir) => {
+    const editElsewhere = (note) => page.evaluate(({ dir, note }) => {
       const all = JSON.parse(localStorage.getItem('td.reviewcomments.v1'));
-      all[dir].find((c) => c.p === 'a.js').note = 'Newer edit';
+      all[dir].find((c) => c.p === 'a.js').note = note;
       localStorage.setItem('td.reviewcomments.v1', JSON.stringify(all));
-    }, tree);
+    }, { dir: tree, note });
+    await editElsewhere('Newer edit');   // while the picker is open
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect.poll(() => page.evaluate(() => window.sentOut[0] || '')).toContain('a.js:2 (outdated: these lines have changed since)');
     expect(await page.evaluate(() => window.sentOut[0])).toContain('Comment: Still upper case');
@@ -1500,7 +1500,21 @@ test.describe('live backend', () => {
     await bar.getByRole('button', { name: 'Remove sent' }).click();
     await expect(rows).toHaveCount(1);
     expect(await stored()).toEqual([{ note: 'Newer edit', sent: false }]);
-    await bar.getByRole('button', { name: 'Remove comment on a.js:2' }).click();
+
+    // A stale dialog or Remove button must not overwrite an unseen edit.
+    await bar.getByRole('button', { name: 'Edit comment on a.js:2' }).click();
+    await dialog.fill('Local draft');
+    await editElsewhere('Updated while editing');
+    await dialog.press('Enter');
+    expect(await stored()).toEqual([{ note: 'Updated while editing', sent: false }]);
+    await expect(rows.locator('.rv-note')).toHaveText('Updated while editing');
+    await expect(page.getByText('Comment changed in another tab', { exact: true }).first()).toBeVisible();
+    await editElsewhere('Updated before removal');
+    const remove = bar.getByRole('button', { name: 'Remove comment on a.js:2' });
+    await remove.click();
+    expect(await stored()).toEqual([{ note: 'Updated before removal', sent: false }]);
+    await expect(rows.locator('.rv-note')).toHaveText('Updated before removal');
+    await remove.click();
     await expect(rows).toHaveCount(0);
     expect(await stored()).toEqual([]);
 

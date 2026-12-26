@@ -402,7 +402,9 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   diff order, with *Edit* and *Remove*; its location jumps to the line. **Send N comments to agent…** types all of them
   as **one** message through the *Send to agent* picker below, with the same safety: numbered, each with
   `path:from-to`, the lines in a `diff` fence and `Comment: …`. The message says the quoted lines are data and the
-  comments are the reviewer's. Sent comments stay, marked *sent*, and are not sent again unless you edit them (the text
+  comments are the reviewer's. If another tab changes or removes a comment before you save an edit or remove it,
+  the list refreshes and warns you instead of applying the change.
+  Sent comments stay, marked *sent*, and are not sent again unless you edit them (the text
   is only typed, so it can still be lost before Enter); *Remove sent* clears them. An edit made in another tab while
   the picker is open stays unsent if the picker sends the earlier wording. A comment whose lines changed or
   moved since is marked *outdated* and keeps the lines it was about: it is never re-anchored by guess, and if you send
