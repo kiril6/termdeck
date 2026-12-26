@@ -46,14 +46,17 @@ function drawComments(){
     if(state.length){const s=el("span","rv-state"); s.textContent=state.join(" · "); if(!at)s.title="These lines have changed since you wrote this"; text.append(s);}
     if(!at){const old=el("div","rv-old"); old.textContent=c.rows.map((r)=>r.t).join("\n"); text.append(old);}   // what it was about: the diff no longer shows it
     const note=el("div","rv-note"); note.textContent=c.note; text.append(note);
-    row.append(text,btn("Edit","",()=>editComment(dir,c),"Edit comment on "+where),btn("Remove","",()=>changeComments(dir,(l)=>l.filter((x)=>x.id!==c.id)),"Remove comment on "+where));
+    row.append(text,btn("Edit","",()=>editComment(dir,c),"Edit comment on "+where),btn("Remove","",()=>changeComments(dir,(l)=>l.filter((x)=>x.id!==c.id),c),"Remove comment on "+where));
     reviewBar.append(row);
   });
   [...list].reverse().forEach(({c,at})=>{if(at){const n=el("span","rv-inline"); n.textContent=c.note; at.after(n);}});   // reversed: several on one line keep their order
 }
 // Read again before every write: another browser tab may have the same worktree open.
-function changeComments(dir,change){
-  if(!saveComments(dir,change(commentsOf(dir)))) return;
+function changeComments(dir,change,shown){
+  const list=commentsOf(dir);
+  if(shown&&!list.some((c)=>c.id===shown.id&&c.note===shown.note)){
+    toast(ICON.warn,"Comment changed in another tab","Your change was not applied. Check the latest comments.",6000);
+  }else if(!saveComments(dir,change(list))) return;
   if(fvMode!=="diff"||fvRoot!==dir||!reviewBar.isConnected) return;
   const had=reviewBar.contains(document.activeElement);
   drawComments();
@@ -71,7 +74,7 @@ async function commentSelection(){
 }
 async function editComment(dir,c){
   const note=await askComment("Comment on "+commentWhere(c),c.note,"Save");
-  if(note&&note!==c.note) changeComments(dir,(l)=>l.map((x)=>x.id===c.id?{...x,note,sent:false}:x));   // reworded: worth sending again
+  if(note&&note!==c.note) changeComments(dir,(l)=>l.map((x)=>x.id===c.id?{...x,note,sent:false}:x),c);   // reworded: worth sending again
 }
 async function sendComments(dir){
   const list=orderedComments(dir).filter((x)=>!x.c.sent), root=dir.replace(/\/+$/,"");
