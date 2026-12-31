@@ -94,6 +94,28 @@ cwdInput.addEventListener("input",syncCwdClear);
 cwdClear.addEventListener("click",()=>{cwdInput.value="";syncCwdClear();acUpdate();cwdInput.focus();});
 
 // ── path autocomplete + live validity for the Dir popover (uses /api/ls) ──
+async function importProjects(){
+  if(!LIVE){toast(ICON.warn,"No backend","Run TermDeck locally to import projects.");return;}
+  const choice=await inputModal("Import projects from folder",[{key:"dir",label:"Parent directory",value:curCwd()||"~",complete:async(v)=>{
+    const {parent,frag}=acSplit(v);const d=await apiLs(parent);
+    return d.entries.filter((e)=>e.dir&&e.name.toLowerCase().startsWith(frag.toLowerCase())).slice(0,10).map((e)=>joinPath(d.dir,e.name)+"/");
+  }}],"Scan",async(v)=>{if(!v.dir)return "Enter a parent directory";});
+  if(!choice)return;
+  let data;try{const response=await fetch("/api/projects/scan?dir="+encodeURIComponent(choice.dir));data=await response.json();if(!response.ok)throw Error(data.error||"Scan failed");}
+  catch(e){toast(ICON.warn,"Could not scan folder",e.message);return;}
+  if(!data.projects.length){toast(ICON.folderPlus,"No projects found","No immediate child contains .git or package.json.");return;}
+  const o=el("div");o.style.cssText="position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;background:rgba(4,7,11,.6);padding:24px";
+  const card=el("div");card.style.cssText="max-width:480px;width:100%;max-height:80vh;display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;color:var(--text)";
+  const title=el("h2");title.textContent="Choose projects";const note=el("p");note.textContent="Select up to "+Math.max(0,MAX_PROJECTS-projectOrder.length)+" projects. Maximum "+MAX_PROJECTS+" projects total."+(data.truncated?" Results are limited; narrow the folder.":"");
+  const list=el("div");list.style.cssText="overflow:auto;max-height:50vh";const boxes=[];
+  data.projects.forEach((p)=>{const label=el("label");label.style.cssText="display:block;padding:5px";const box=el("input");box.type="checkbox";boxes.push({box,p});label.append(box,document.createTextNode(" "+p.name));list.append(label);});
+  const error=el("div");error.setAttribute("role","alert");error.style.color="var(--dead)";const row=el("div");row.style.cssText="display:flex;justify-content:flex-end;gap:10px;margin-top:16px";
+  const cancel=el("button","cm-btn cm-cancel");cancel.textContent="Cancel";const open=el("button","cm-btn cm-ok");open.textContent="Open selected";
+  const close=()=>{unbind();o.remove();};const submit=()=>{const selected=boxes.filter((x)=>x.box.checked);if(selected.length>MAX_PROJECTS-projectOrder.length){error.textContent="Select no more than "+Math.max(0,MAX_PROJECTS-projectOrder.length)+" projects.";return;}
+    close();selected.forEach(({p})=>{const project=addProject(p.name);if(project){setCwd(p.path);createSession({cwd:p.path,project:project.id});}});scheduleSave();};
+  const unbind=promptKeys(o,close,submit);cancel.addEventListener("click",close);open.addEventListener("click",submit);o.addEventListener("mousedown",(e)=>{if(e.target===o)close();});
+  row.append(cancel,open);card.append(title,note,list,error,row);o.append(card);asDialog(o,"Choose projects");document.body.append(o);(boxes[0]?.box||cancel).focus();
+}
 const cwdAc=document.getElementById("cwd-ac");
 let acItems=[], acSel=-1, acTimer=null, acSeq=0;
 function acClose(){cwdAc.classList.remove("open");cwdAc.innerHTML="";acItems=[];acSel=-1;}

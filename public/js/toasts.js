@@ -206,6 +206,9 @@ function inputModal(title, fields, okLabel="Save", check=null){
       if(f.type==="select"){(f.options||[]).forEach((o)=>{const op=el("option");op.value=o.value;op.textContent=o.label;inp.append(op);}); if(f.value) inp.value=f.value;}
       else{if(f.type==="textarea") inp.rows=4; else inp.type="text"; inp.spellcheck=false; inp.placeholder=f.placeholder||""; inp.value=f.value||"";
         if(f.suggest?.length){const dl=el("datalist"); dl.id=newId("dl"); f.suggest.forEach((v)=>{const op=el("option");op.value=v;dl.append(op);}); inp.setAttribute("list",dl.id); card.append(dl);}}
+      if(f.complete){const dl=el("datalist");dl.id=newId("dl");inp.setAttribute("list",dl.id);card.append(dl);let seq=0;
+        inp.addEventListener("input",async()=>{const current=++seq;let values=[];try{values=await f.complete(inp.value);}catch{}if(current!==seq)return;
+          dl.replaceChildren(...values.map((v)=>{const op=el("option");op.value=v;return op;}));});}
       inp.style.cssText="width:100%;background:var(--bg);border:1px solid var(--line);border-radius:6px;color:var(--text);font:13px ui-monospace,monospace;padding:8px 10px;outline:none";
       lab.htmlFor=inp.id=newId("in"); inputs[f.key]=inp; card.append(lab,inp);
     });

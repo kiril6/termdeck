@@ -11,6 +11,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
 
 ## Terminals & windows
 - 🖥️ Floating, draggable, resizable terminal windows; minimize, maximize, tile into a grid. Resize from any of the four edges or four corners (dragging the top/left edge keeps the opposite edge anchored); the dragged edge snaps to neighbouring windows' edges (with an alignment guide) and stays within the desktop bounds. Move and resize work with touch as well as mouse (pointer events).
+- 🖥️ **Import projects from a folder** — choose immediate Git or Node project folders from the command palette. Worktree folders and symlinks are skipped, and the 10-project limit applies.
 - 🖥️ **Glue two windows (🔒)** — drag a window against another (the edge-snap already lines them up) and a
   small lock appears on the shared edge when you hover it. Click to **lock the pair**: they then move together
   and dragging the shared edge grows one window while shrinking the other; click again to unlock. Pairs only
