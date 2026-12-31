@@ -242,7 +242,7 @@ function pushCwd(s, cwd) {                              // keep latest so reatta
  * live: id -> { term, buffer, ws, killTimer, cwd, shellName, isLog, tmuxName }
  * approvals: { pending, settle } from agent-api.js
  */
-function createSessions({ pty, live, approvals, secret, home, logDir, expandDir, safeDir }) {
+function createSessions({ pty, live, approvals, keepAwake, secret, home, logDir, expandDir, safeDir }) {
   let AGENT_URL = '';
   const agentEnv = (id, base) => ({ ...base, TD_ID: id, TD_URL: AGENT_URL, TD_HOOK: AGENT_HOOK, TD_HOOK_AUTH: access.hookAuth(secret, id) });
   // Opt-in audit trail: with TD_LOG_DIR set, each shell's buffered output (ANSI stripped, last
@@ -385,6 +385,7 @@ function createSessions({ pty, live, approvals, secret, home, logDir, expandDir,
       } catch (e) { console.error('  [pty] exit handling failed for ' + id + ':', e.message); }
       clearTimeout(sess.killTimer);
       live.delete(id);
+      if (!sess.tmuxName || sess.ws) keepAwake.forget(id);   // else only the tmux client went: its agent may still be working
     });
 
     send(ws, { type:'attach', id, shell:sess.shellName, cwd, resumed:false });
@@ -431,6 +432,7 @@ function createSessions({ pty, live, approvals, secret, home, logDir, expandDir,
         // Typing in the terminal = you're handling the prompt there; stop holding the hook (Codex blocks on it
         // before showing its prompt). Terminal-generated replies (cursor/device reports, focus) don't count.
         if (approvals.pending.has(id) && !/^\x1b(\[[\x30-\x3f]*[\x20-\x2f]*[cRnIOty$]|\]|P)/.test(String(m.data))) approvals.settle(id, null, 'terminal', undefined, (p) => p.ev.type !== 'ask');   // a script's question has no prompt in the terminal
+        if (!m.data.startsWith('\x1b') && /[\r\n1-9any]/i.test(m.data)) keepAwake.resume(id);   // a prompt answered in the terminal (#281)
         s.term.write(m.data);
       }
       else if (m.type === 'approve' && !s.isLog) {
@@ -454,6 +456,7 @@ function createSessions({ pty, live, approvals, secret, home, logDir, expandDir,
     try { s.term.kill(); } catch {}
     clearTimeout(s.killTimer); live.delete(id);
     removeDrops(id);
+    keepAwake.forget(id);
   }
   // Close a terminal without its socket (#302): the window was closed while reconnecting, with the server briefly
   // unreachable, or after "opened elsewhere" — no `kill` message could go out, and the tmux session would live on.
@@ -462,6 +465,7 @@ function createSessions({ pty, live, approvals, secret, home, logDir, expandDir,
     const s = live.get(id);
     if (s) { killLive(s, id); return true; }
     removeDrops(id);
+    keepAwake.forget(id);
     if (!TMUX_OK) return false;
     const name = tmuxSessionName(id);
     if ([...live.values()].some((x) => x.tmuxName === name)) return false;   // another live terminal owns that name
@@ -540,4 +544,4 @@ function createSessions({ pty, live, approvals, secret, home, logDir, expandDir,
   };
 }
 
-module.exports = { createSessions, maybePromptTmux, shellCandidates, baseName, send, tmuxTarget, positiveEnvNumber };
+module.exports = { createSessions, maybePromptTmux, shellCandidates, baseName, send, tmuxTarget, positiveEnvNumber, VALID_ID };

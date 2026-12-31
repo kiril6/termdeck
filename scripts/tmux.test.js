@@ -33,7 +33,7 @@ setTimeout(() => { console.error('tmux.test: timed out'); cleanup(1); }, 60000).
 
 (async () => {
   const port = await free(), id = 'tmuxtest' + Date.now();
-  const start = () => { srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...env, PORT: String(port) }, stdio: 'ignore' }); };
+  const start = (extra) => { srv = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...env, ...extra, PORT: String(port) }, stdio: 'ignore' }); };
   const connect = async (cid = id) => {
     for (let i = 0; i < 100; i++) {
       let secret = ''; try { secret = fs.readFileSync(path.join(home, '.termdeck', 'token'), 'utf8').trim(); } catch {}
@@ -200,6 +200,25 @@ setTimeout(() => { console.error('tmux.test: timed out'); cleanup(1); }, 60000).
     const ka = await open(id + 'att');                                  // attached: owned by a live terminal, never listed
     assert.ok(!(await api('GET', '/api/orphans')).names.includes('td_' + id + 'att'), 'an attached session is not an orphan');
     ka.ws.send(JSON.stringify({ type: 'kill' }));
+
+    // #281: the browser is gone and the grace period has dropped the terminal, but its agent in tmux is still working.
+    await new Promise((r) => { srv.once('exit', r); srv.kill('SIGKILL'); });
+    start({ TD_GRACE_MS: '300' });
+    const away = id + 'away', kw = await open(away);
+    const hookEvent = async (type, auth = { 'x-td-hook-auth': require('./access').hookAuth(secret, away) }) => (await fetch(`http://127.0.0.1:${port}/api/agent-events`, { method: 'POST',
+      body: JSON.stringify({ id: away, type, agent: 'claude' }), headers: { Origin: `http://127.0.0.1:${port}`, 'Content-Type': 'application/json', ...auth } })).status;
+    const working = async () => (await api('GET', '/api/keep-awake')).count;
+    assert.strictEqual(await hookEvent('tool_start'), 204);
+    kw.ws.close(); await sleep(1500);
+    assert.strictEqual(await working(), 1, 'dropping the terminal does not stop it counting');
+    assert.strictEqual(await hookEvent('stop'), 404, 'the server no longer holds the terminal');
+    assert.strictEqual(await working(), 0, 'but its events still count');
+    assert.strictEqual(await hookEvent('tool_start', { Cookie: 'td_token=' + secret }), 404);
+    assert.strictEqual(await working(), 0, 'the sign-in cookie alone adds no terminal');
+    assert.strictEqual(await hookEvent('tool_start'), 404);
+    assert.strictEqual(await working(), 1);
+    await api('POST', '/api/session-kill', { id: away });
+    assert.strictEqual(await working(), 0, 'closing it ends that');
 
     // A new id asks tmux first (async, #304): input sent right at 'open' is held, and two sockets racing share one shell.
     const early = id + 'early';

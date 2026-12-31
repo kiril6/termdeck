@@ -124,6 +124,7 @@ const PAL_CMDS=[
   {icon:ICON.bellOff,label:"Snooze notifications until I turn them on",sub:"Stays off until you resume — also after a reload",run:()=>{closePalette();snoozeFor(0);}},
   {icon:ICON.bell,label:"Enable desktop notifications",sub:"Be told by your system when termdeck is in the background",run:()=>{closePalette();enableNotify();}},
   {icon:ICON.bell,label:"Resume notifications",sub:"End the snooze and see what happened meanwhile",run:()=>{closePalette();snoozeResume();}},
+  {icon:ICON.coffee,label:"Keep awake while agents work",get sub(){return (awakeOn?awakeWhy?"On, but not working: "+awakeWhy:"On":"Off")+" \u2014 no idle sleep while an agent works; the display may still turn off";},run:()=>{closePalette();toggleAwake();}},
   {icon:ICON.gauge,label:"Plan limits\u2026",sub:"How much of your agent plan's 5-hour and weekly limits is used, as the CLI reports it",run:()=>{closePalette();openLimits();}},
   {icon:ICON.terminal,label:"Reset usage",sub:"Clear the token totals shown in the agent queue and project tabs",run:()=>{closePalette();resetUsage();}},
   {icon:ICON.terminal,label:"Reset agent order",sub:"Forget which agents you use most — back to the default order",run:()=>{closePalette();resetAiOrder();}},

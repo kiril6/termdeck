@@ -103,6 +103,8 @@ tailscale serve --bg 3000
 
 Needs the [agent hooks](docs/agent-hooks.md) for Approve and the exact state. Alerts leave out the command unless `TD_NOTIFY_DETAIL=1`. Full steps: [remote access](docs/remote-access.md).
 
+Leaving a long run behind? Turn on **Keep awake while agents work** (`⌘K`, off by default) and the computer running termdeck won't idle-sleep while a hooked agent is working (macOS and Linux; closing the lid still sleeps it). An agent waiting for your approval is not working, so the computer may sleep 5 minutes after it asks.
+
 ---
 
 ## Security model

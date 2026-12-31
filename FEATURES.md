@@ -701,6 +701,20 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   - No toast while you watch that tab (the history still lists it), for a replayed buffer, or in a tab whose agent reports through hooks.
     `OSC 9;4` progress and other numbered `OSC 9` commands are ignored. Not sent to the phone webhook.
 - 🖥️ Attention indicators on tabs/dock chips for background output. Only output that changes the screen or rings the bell counts, so a tmux repaint (opening another tab causes one) marks nothing.
+- 🔌 **Keep awake while agents work (#281)** — palette: *Keep awake while agents work*, **off by default**. While a terminal
+  has an agent working, the server stops the computer it runs on from idle-sleeping: `caffeinate -i` on macOS,
+  `systemd-inhibit --what=idle` on Linux (desktop environments that run their own automatic suspend may ignore it). The
+  display may still turn off; lid close, choosing Sleep and low battery behave as usual. Not available on Windows. A cup
+  with the number of working agents shows in the header while the computer is held awake. It is released 5 minutes after
+  the last agent stops, when you switch it off, and when the server exits.
+  *Working* comes only from the [agent hooks](docs/agent-hooks.md), never from the output guess: an agent waiting for
+  approval, finished or failed does not count (answering its prompt makes it count again), so the computer may sleep 5
+  minutes after an agent asks. If the tool stops or cannot start, a toast and the palette row say why. Terminals still count with the
+  browser closed, as long as their tmux session reports events. A terminal with no event and no output for 30 minutes (an
+  interrupted or crashed agent sends no stop) no longer counts, and one hold lasts 8 hours at most, after which it is
+  only taken again once every agent has been idle. The setting is stored on the server (`~/.termdeck/keep-awake.json`), so
+  it applies to every browser and survives restarts; it is not part of exported settings. `termdeck doctor` shows whether
+  the tool is there.
 - 🖥️ **Snooze notifications (#284)** — palette: *Snooze notifications 30 min / 1 h / until I turn them on*, *Resume
   notifications*. While snoozed there are no *Done*, *Failed*, *Waiting on you*, *Needs approval* or *Still working* toasts, no native
   notifications, and no phone webhook posts (#84: the browser tells the server the end time; if it can't, the webhook just
@@ -1031,7 +1045,8 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   (`~/.termdeck/last-port`), else 3000, and it says which (`17300 (last run)`); a pinned `PORT` that's busy is a
   failure, otherwise a warning (the last run's port busy = termdeck may already run there; 3000 busy = the server
   will move) — network exposure / token state, wildcard `TD_ALLOWED_HOSTS`, `TD_*` numbers that would
-  silently fall back to defaults, and `TD_LOG_DIR` writability. Each problem prints its fix. Exit 0 = all good,
+  silently fall back to defaults, `TD_LOG_DIR` writability, and the keep-awake tool (#281; a warning only when the setting is on
+  and the tool is missing). Each problem prints its fix. Exit 0 = all good,
   1 = any warning/failure. No network calls; plain text when piped or `NO_COLOR` is set.
 - 🖥️ **Layout presets + Alt+N (#51)** — the toolbar Tile **▾** menu or palette commands *Layout 1×1 / 2×1 / 1×2 / 2×2 / 3×2* (columns × rows) arrange the active
   project's windows in a fixed grid with no overlap (*Tile windows* still picks a grid automatically; floating stays the

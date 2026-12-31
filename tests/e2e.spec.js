@@ -1882,6 +1882,33 @@ test.describe('live backend', () => {
     await expect(page.locator('.agent-row')).toHaveCount(1);
   });
 
+  test('keep awake (#281): the palette switches the server setting, and the header shows a hold', async ({ page }) => {
+    await boot(page, '/');
+    const setting = async () => (await (await page.request.get('/api/keep-awake')).json()).enabled;
+    const run = async () => { await openPalette(page); await page.keyboard.type('keep awake'); await page.keyboard.press('Enter'); };
+    expect(await setting()).toBe(false);
+    const row = async (text) => { await openPalette(page); await page.keyboard.type('keep awake'); await expect(palette(page)).toContainText(text); await page.keyboard.press('Escape'); };
+    try {
+      await row('Off — no idle sleep');
+      await run(); await expect.poll(setting).toBe(true);
+      await row(/On( —|, but not working)/);   // CI may have no inhibitor
+      await run(); await expect.poll(setting).toBe(false);
+    } finally { await page.request.post('/api/keep-awake', { data: { enabled: false } }); }
+    const cup = page.locator('#awake-ind');
+    await expect(cup).toBeHidden();
+    await page.evaluate('drawAwake({enabled:true,holding:true,count:2})');   // no real hold here: CI may have no inhibitor
+    await expect(cup).toBeVisible();
+    await expect(cup).toHaveText('2');
+    await expect(cup).toHaveAttribute('aria-label', /2 agents working/);
+    for (const width of [1000, 375]) { await page.setViewportSize({ width, height: 700 }); await expect(cup).toBeInViewport(); }   // the toolbar collapses; this stays
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.evaluate("drawAwake({enabled:true,holding:false,available:true,why:'caffeinate was stopped (SIGKILL)',count:1})");
+    await expect(cup).toBeHidden();
+    await expect(page.locator('#toasts .toast', { hasText: 'not working' })).toContainText('caffeinate was stopped (SIGKILL). Switch it off and on');
+    await row('On, but not working: caffeinate was stopped (SIGKILL)');
+    expect(await axeIssues(page, 'keep awake')).toEqual([]);
+  });
+
   test('#t=<id> deep link focuses that terminal', async ({ page }) => {
     const ids = [];
     page.on('websocket', (ws) => { const m = /[?&]id=([^&]+)/.exec(ws.url()); if (m) ids.push(decodeURIComponent(m[1])); });

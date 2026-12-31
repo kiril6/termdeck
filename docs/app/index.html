@@ -24,6 +24,7 @@
   <div class="brand" role="heading" aria-level="1"><span class="dot"><svg viewBox="0 0 6 10" aria-hidden="true"><g><rect width="3" height="5"/><rect x="3" y="5" width="3" height="5"/></g></svg></span> TermDeck <small id="mode">·</small></div>
   <div class="spacer"></div>
   <button class="btn ico shield-ind" id="shield-ind" type="button" hidden title="Privacy shield is on — click to turn it off (⌘⌥X)" aria-label="Privacy shield is on, turn it off"></button>
+  <span id="awake-ind" role="status" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2v2"/><path d="M14 2v2"/><path d="M6 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/></svg><span class="aw-n"></span></span>
   <div class="status" id="conn"><span class="led"></span><span id="conn-text">connecting…</span></div>
   <button class="kbdhint" id="pal-btn">⌘ K</button>
   <div class="bar-actions" id="bar-actions">
@@ -292,6 +293,7 @@
 <script src="js/agents.js"></script>
 <script src="js/script-events.js"></script>
 <script src="js/limits.js"></script>
+<script src="js/awake.js"></script>
 <script src="js/windows.js"></script>
 <script src="js/tree.js"></script>
 <script src="js/drops.js"></script>
