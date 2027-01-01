@@ -23,6 +23,14 @@ test('project scan is guarded, shallow, bounded and skips links and worktrees', 
   assert.equal((await fetch(url)).status, 403);
   let response = await fetch(url, { headers:{ 'x-test':'yes' } }); let data = await response.json();
   assert.deepEqual(data.projects.map((p) => p.name), ['git-file', 'git-repo', 'node-repo']); assert.equal(data.truncated, false);
+  if (process.platform !== 'win32' && process.getuid() !== 0) {   // chmod can't lock a folder on Windows or against root
+    const locked = path.join(root, 'locked'); fs.mkdirSync(locked); fs.writeFileSync(path.join(locked, 'package.json'), '{}');
+    fs.chmodSync(locked, 0);
+    try {
+      response = await fetch(url, { headers:{ 'x-test':'yes' } }); assert.equal(response.status, 200);
+      assert.deepEqual((await response.json()).projects.map((p) => p.name), ['git-file', 'git-repo', 'node-repo']);
+    } finally { fs.chmodSync(locked, 0o700); fs.rmSync(locked, { recursive:true }); }
+  }
   for (let i = 0; i < 97; i++) { const dir = path.join(root, 'p' + i); fs.mkdirSync(dir); fs.writeFileSync(path.join(dir, 'package.json'), '{}'); }
   response = await fetch(url, { headers:{ 'x-test':'yes' } }); data = await response.json(); assert.equal(data.projects.length, 100); assert.equal(data.truncated, false);
   fs.mkdirSync(path.join(root, 'extra')); fs.writeFileSync(path.join(root, 'extra', 'package.json'), '{}');

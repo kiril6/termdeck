@@ -48,7 +48,7 @@ module.exports = function fsApi({ apiGuard, expandDir, safeDir }) {
               else projects.push({ name:entry.name, path:child });
               break;
             }
-          } catch (err) { if (err.code !== 'ENOENT' && err.code !== 'ENOTDIR') throw err; }
+          } catch { /* no marker, or a folder we may not read: skip it, never fail the whole scan */ }
         }
         if (truncated) break;
       }
