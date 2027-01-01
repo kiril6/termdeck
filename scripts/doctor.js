@@ -80,6 +80,12 @@ async function portFree(port, host) {
   if (git) add('pass', 'git', git);
   else add('warn', 'git', 'not found — New agent task and Review changes need it', 'install git');
 
+  // Keep awake while agents work (#281): off by default, so a missing tool matters only when it is switched on
+  const awake = require('./keep-awake').toolStatus();
+  let wanted = false; try { wanted = JSON.parse(fs.readFileSync(path.join(os.homedir(), '.termdeck', 'keep-awake.json'), 'utf8')).enabled === true; } catch {}
+  if (awake.ok) add(wanted ? 'pass' : 'info', 'Keep awake', `${wanted ? 'on' : 'off'} — uses ${awake.tool}`);
+  else add(wanted ? 'warn' : 'info', 'Keep awake', `${wanted ? 'on, but ' : ''}${awake.why}`);
+
   // Port
   const host = process.env.HOST || '127.0.0.1';
   const pinned = process.env.PORT != null && process.env.PORT !== '';

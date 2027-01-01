@@ -1032,6 +1032,10 @@ html.td-shield-titles :is(.wt-name,.cname,.badge.label,.ov-label,.badge.cwd,.bad
 #snooze-btn{color:var(--warn,#e0a030)}
 /* Plan limits (#282). Colour sits on the border and the bar, never as a dot: dots mean waiting / needs approval. */
 #limits-btn[hidden]{display:none}
+/* keep awake (#281): shown only while the server holds the computer awake; outside .bar-actions, so it stays visible when that collapses */
+#awake-ind{display:inline-flex;align-items:center;gap:4px;color:var(--accent-text);font-size:11px}
+#awake-ind[hidden]{display:none}
+#awake-ind svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 [data-level="pace"]{--st:#e0a030} [data-level="high"]{--st:var(--dead)}
 #limits-btn:is([data-level="pace"],[data-level="high"]){border-color:var(--st);background:color-mix(in srgb,var(--st) 14%,transparent);color:var(--text)}
 .lim-overlay{position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;background:rgba(4,7,11,.6);backdrop-filter:blur(3px);padding:24px;}

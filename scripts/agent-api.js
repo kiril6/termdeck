@@ -1,5 +1,5 @@
 // /api/agent-events — structured agent state from CLI hooks (#40), the Approve / Deny queue (#44) with its opt-in
-// allow-rules, and "Stop server" for a port a terminal opened. Returns the routes and the held approvals, which
+// allow-rules, keep-awake while agents work (#281), and "Stop server" for a port a terminal opened. Returns the routes and the held approvals, which
 // sessions.js settles when you type in the terminal or click in the browser.
 const express = require('express');
 const crypto = require('crypto');
@@ -11,13 +11,15 @@ const access = require('./access');
 const { redact } = require('./redact');
 const rules = require('./approval-rules');
 const { createStore } = require('./json-store');
+const { createKeepAwake } = require('./keep-awake');
 const { tokenEq } = require('./http-security');
 const { gitP } = require('./git-api');
-const { send, tmuxTarget, positiveEnvNumber } = require('./sessions');
+const { send, tmuxTarget, positiveEnvNumber, VALID_ID } = require('./sessions');
 
 const isWindows = process.platform === 'win32';
 // Events are UNTRUSTED data: whitelisted fields, length caps, per-terminal rate limit, unknown ids
-// ignored. They only ever flow to that terminal's own browser socket — nothing here writes to a PTY.
+// ignored (except by keep-awake, #281, and only with that terminal's own hook token). They only ever flow to that
+// terminal's own browser socket — nothing here writes to a PTY.
 const AGENT_EVT_TYPES = new Set(['prompt_submit', 'tool_start', 'tool_end', 'permission_request', 'stop', 'error']);
 // From a script in the terminal (#224, scripts/report.js): label the window, notify, ask for a yes/no. Never agent state.
 const SCRIPT_EVT_TYPES = new Set(['status', 'notify', 'ask']);
@@ -80,6 +82,13 @@ module.exports = function agentApi({ apiGuard, hasAuthCookie, secret, live, logD
     try { return n.createNotifier(n.configFrom(process.env)); }
     catch (e) { console.error(`  TD_NOTIFY_URL ignored: ${e.message}`); return () => {}; }
   })();
+  const keepStore = createStore(path.join(os.homedir(), '.termdeck', 'keep-awake.json'), { parse: (j) => ({ enabled: j.enabled === true }), serialize: (v) => v, version: 1 });
+  const keepAwake = createKeepAwake({
+    enabled: () => keepStore.load().enabled,
+    lastOutput: (id) => live.get(id)?.outAt || 0,
+    onChange: (state) => { for (const t of live.values()) if (t.ws) send(t.ws, { type: 'awake', ...state }); },
+  });
+  process.on('exit', keepAwake.release);
   let snoozeUntil = 0;   // #284: the browser's notification snooze, so the webhook pauses too; lost on restart = notifies as before
   const pendingApprovals = new Map();   // terminal id -> Map(reqId -> { reqId, res, ev, timer }): several per terminal, e.g. parallel sub-agents (#286)
   const approvalAudit = [];             // newest last, capped; also appended to TD_LOG_DIR/approvals.jsonl when set
@@ -100,6 +109,7 @@ module.exports = function agentApi({ apiGuard, hasAuthCookie, secret, live, logD
     recordApproval({ ts: Date.now(), id, agent: p.ev.agent, tool: p.ev.tool, detail: p.ev.detail, files: p.ev.files, cwd: p.ev.cwd, decision, ...(isAsk(p) ? { source: 'ask', by: source } : { source }), ...(answered ? { answer: answered.chosen } : {}) });
     if (!p.res.writableEnded) { if (decision) p.res.json({ decision, ...(answered ? { answers: answered.answers } : {}) }); else p.res.status(204).end(); }
     const s = live.get(id); if (s?.ws) send(s.ws, { type: 'approval', reqId: p.reqId, done: true, decision, source });
+    if (!isAsk(p) && source !== 'timeout') keepAwake.resume(id, p.ev.sub || '');   // answered: the agent is working again
   }
   // decision: 'allow' | 'deny' | null (= no decision, CLI asks as usual); answered: { answers, chosen } for a question (#280).
   // only: a reqId, or a predicate over the held request; omitted = every request held for this terminal (#286).
@@ -210,14 +220,18 @@ module.exports = function agentApi({ apiGuard, hasAuthCookie, secret, live, logD
     const b = req.body;
     if (!b || typeof b !== 'object' || typeof b.id !== 'string' || !(AGENT_EVT_TYPES.has(b.type) || SCRIPT_EVT_TYPES.has(b.type) || b.type === 'limits')) return res.status(400).end();
     const s = live.get(b.id);
+    // Trusted = this terminal's own hook (TD_HOOK_AUTH) or the browser. Untrusted = shells started before TD_HOOK_AUTH
+    // existed (still show working / waiting / needs approval), or any other local program: display only — never held
+    // for a click, never answered by a rule, never settles or supersedes a real held request, never keeps the machine awake.
+    const ownHook = tokenEq(req.get('x-td-hook-auth') || '', access.hookAuth(secret, b.id));
+    const trusted = hasAuthCookie(req) || ownHook;
+    // #281: a tmux agent goes on working with its browser closed, when the terminal is no longer in `live`. Its own hook
+    // only: a signed-in caller could otherwise invent terminals that hold the machine awake.
+    if (!s && ownHook && AGENT_EVT_TYPES.has(b.type) && VALID_ID.test(b.id)) keepAwake.event(b.id, { type: b.type, sub: cap(b.sub, 64) });
     if (!s || s.isLog) return res.status(404).end();
     const now = Date.now();
     if (now - (s.evtWin || 0) > 1000) { s.evtWin = now; s.evtCount = 0; }
     if (++s.evtCount > 30) return res.status(429).end();           // 30 events/s per terminal
-    // Trusted = this terminal's own hook (TD_HOOK_AUTH) or the browser. Untrusted = shells started before TD_HOOK_AUTH
-    // existed (still show working / waiting / needs approval), or any other local program: display only — never held
-    // for a click, never answered by a rule, never settles or supersedes a real held request.
-    const trusted = hasAuthCookie(req) || tokenEq(req.get('x-td-hook-auth') || '', access.hookAuth(secret, b.id));
     if (SCRIPT_EVT_TYPES.has(b.type)) return trusted ? scriptEvent(req, res, s) : res.status(403).json({ error: "this terminal's own TD_HOOK_AUTH is missing or wrong" });
     if (b.type === 'limits') return trusted ? limitsEvent(req, res, s) : res.status(403).end();
     if (!trusted && pendingApprovals.has(b.id)) return res.status(204).end();   // can't clear or hide a request awaiting your click
@@ -261,6 +275,7 @@ module.exports = function agentApi({ apiGuard, hasAuthCookie, secret, live, logD
       hold(b.id, ev, res);
     }
     s.agentEvt = ev;                                                // replayed to a reattaching browser
+    if (trusted) keepAwake.event(b.id, ev);
     webhook(req, s, b.id, ev);
     if (s.ws) send(s.ws, { type: 'agent', event: ev });
     if (!held) res.status(204).end();
@@ -271,6 +286,14 @@ module.exports = function agentApi({ apiGuard, hasAuthCookie, secret, live, logD
     snoozeUntil = u; res.status(204).end();
   });
   api.get('/api/limits', apiGuard, (req, res) => res.json([...limits.values()]));
+  api.get('/api/keep-awake', apiGuard, (req, res) => res.json(keepAwake.state()));
+  api.post('/api/keep-awake', apiGuard, (req, res) => {   // #281: for this machine, whichever browser asks
+    if (typeof req.body?.enabled !== 'boolean') return res.status(400).json({ error: 'enabled must be true or false' });
+    try { keepStore.update((v) => { v.enabled = req.body.enabled; return true; }); }
+    catch (e) { console.error('  [keep-awake] save failed:', e.message); return res.status(500).json({ error: 'could not save the setting' }); }
+    keepAwake.changed();
+    res.json(keepAwake.state());
+  });
   api.get('/api/approvals', apiGuard, (req, res) => res.json(approvalAudit.slice(-50).reverse()));
 
   api.get('/api/approval-rules', apiGuard, (req, res) => res.json(rulesFile.load()));
@@ -308,7 +331,7 @@ module.exports = function agentApi({ apiGuard, hasAuthCookie, secret, live, logD
     updateRules((store) => { store.enabled = req.body?.enabled === true; return true; });
     res.json(rulesFile.load());
   });
-  return { router: api, approvals: { pending: pendingApprovals, settle: settleApproval, answer(id, picks, reqId) {   // a click on a question card
+  return { router: api, keepAwake, approvals: { pending: pendingApprovals, settle: settleApproval, answer(id, picks, reqId) {   // a click on a question card
     const p = pendingApprovals.get(id)?.get(reqId), a = p && answersFrom(p.ev.ask, picks);
     return !!a && settleApproval(id, 'allow', 'click', a, reqId);
   } } };

@@ -332,6 +332,7 @@ function openTabWS(s,tab){
     }else if(m.type==="agent"){
       agentEvent(s,tab,m.event);
     }else if(m.type==="limits"){ setLimits(m.reading);
+    }else if(m.type==="awake"){ drawAwake(m);
     }else if(m.type==="labels"){ setLabels(s,tab,{label:m.label,phase:m.phase});
     }else if(m.type==="notify"){ scriptNotify(s,tab,m);
     }else if(m.type==="ask"){ scriptAsk(s,tab,m.event);

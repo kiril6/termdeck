@@ -47,6 +47,7 @@
     "scripts/hooks.js",
     "scripts/http-security.js",
     "scripts/json-store.js",
+    "scripts/keep-awake.js",
     "scripts/layouts-api.js",
     "scripts/notify.js",
     "scripts/open-browser.js",
