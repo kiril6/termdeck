@@ -1902,9 +1902,12 @@ test.describe('live backend', () => {
     await expect(cup).toHaveAttribute('aria-label', /2 agents working/);
     for (const width of [1000, 375]) { await page.setViewportSize({ width, height: 700 }); await expect(cup).toBeInViewport(); }   // the toolbar collapses; this stays
     await page.setViewportSize({ width: 1280, height: 720 });
+    await page.evaluate("drawAwake({enabled:true,holding:false,available:false,why:'no inhibitor on this host',count:1})");
     await page.evaluate("drawAwake({enabled:true,holding:false,available:true,why:'caffeinate was stopped (SIGKILL)',count:1})");
     await expect(cup).toBeHidden();
-    await expect(page.locator('#toasts .toast', { hasText: 'not working' })).toContainText('caffeinate was stopped (SIGKILL). Switch it off and on');
+    // filtered by this reason: a host with no inhibitor (Linux CI) still shows the real "not working" toast from switching it on
+    await expect(page.locator('#toasts .toast', { hasText: 'SIGKILL' })).toContainText('Keep awake is on but not working');
+    await expect(page.locator('#toasts .toast', { hasText: 'SIGKILL' })).toContainText('caffeinate was stopped (SIGKILL). Switch it off and on');
     await row('On, but not working: caffeinate was stopped (SIGKILL)');
     expect(await axeIssues(page, 'keep awake')).toEqual([]);
   });
