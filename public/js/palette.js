@@ -109,6 +109,7 @@ const PAL_CMDS=[
   {icon:ICON.folder,label:"Import settings\u2026",sub:"Load a file made by Export settings \u2014 replaces those settings here, then reloads",run:()=>{closePalette();importSettings();}},
   {icon:ICON.grid,label:"Restore layout\u2026",sub:"Pick a saved layout \u2014 replaces the open windows with new shells in the saved folders",run:()=>{closePalette();openLayouts();}},
   {icon:ICON.folderPlus,label:"New project",sub:"Add a project tab",kbd:"\u2318\u21e7M",run:()=>addProject()},
+  {icon:ICON.folderPlus,label:"Import projects from folder…",sub:"Choose repositories to open as projects",run:()=>{closePalette();importProjects();}},
   {icon:ICON.keyboard,label:"Keyboard shortcuts",sub:"Show all shortcuts",kbd:"?",run:openShortcuts},
 {icon:ICON.eye,label:"Take the tour",sub:"A short walkthrough of the main features",run:()=>{closePalette();takeTour();}},
   {icon:ICON.log,label:"Open file\u2026",sub:"Peek a file \u2014 text, Markdown, CSV, images, PDF, audio and video",kbd:"\u2318\u2325O",run:()=>{closePalette();openFilePrompt();}},
@@ -137,7 +138,7 @@ const PAL_CMDS=[
 // Category of each built-in command; unlisted ones fall under Settings (theme, font, scrollback). Snippets/SSH → Terminals, AI presets → Agents, sessions → Sessions.
 const PAL_CATS=["All","Terminals","Agents","Sessions","Layout","Settings","Help","Fun"];
 const PAL_CAT_OF={"New terminal":"Terminals","New log panel":"Terminals","Add SSH host\u2026":"Terminals","Save snippet\u2026":"Terminals",
-  "Open file\u2026":"Terminals","Open directory\u2026":"Terminals","New project":"Terminals",
+  "Open file\u2026":"Terminals","Open directory\u2026":"Terminals","New project":"Terminals","Import projects from folder…":"Terminals",
   "New agent task\u2026":"Agents","Finish agent task\u2026":"Agents","Review agent changes\u2026":"Agents","Add AI CLI preset\u2026":"Agents",
   "Plan limits\u2026":"Agents","Reset usage":"Agents","Reset agent order":"Agents",
   "Live overview":"Sessions","Kill orphaned tmux sessions\u2026":"Sessions","Search sessions":"Sessions","Search all output\u2026":"Sessions",

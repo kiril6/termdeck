@@ -28,6 +28,34 @@ const EDITOR = process.env.TD_EDITOR || 'code';     // fixed by config, never by
 
 module.exports = function fsApi({ apiGuard, expandDir, safeDir }) {
   const r = express.Router();
+  // Inspect immediate directories only. Symlinks are never traversed, including marker files.
+  r.get('/api/projects/scan', apiGuard, async (req, res) => {
+    const dir = expandDir(req.query.dir);
+    if (!safeDir(dir)) return res.status(404).json({ error:'not a directory' });
+    const projects = [];
+    let scanned = 0, truncated = false;
+    try {
+      const stream = await fs.promises.opendir(dir);
+      for await (const entry of stream) {
+        if (!entry.isDirectory() || entry.name.startsWith('.') || entry.name === 'node_modules' || entry.name.endsWith('-worktrees')) continue;
+        if (++scanned > 1000) { truncated = true; break; }
+        const child = path.join(dir, entry.name);
+        for (const marker of ['.git', 'package.json']) {
+          try {
+            const stat = await fs.promises.lstat(path.join(child, marker));
+            if (stat.isFile() || (marker === '.git' && stat.isDirectory())) {
+              if (projects.length >= 100) truncated = true;
+              else projects.push({ name:entry.name, path:child });
+              break;
+            }
+          } catch { /* no marker, or a folder we may not read: skip it, never fail the whole scan */ }
+        }
+        if (truncated) break;
+      }
+      projects.sort((a, b) => a.name.localeCompare(b.name));
+      res.json({ dir, projects, truncated });
+    } catch (e) { res.status(403).json({ error:e.code || 'read failed' }); }
+  });
   r.get('/api/ls', apiGuard, async (req, res) => {
     const dir = expandDir(req.query.dir);
     if (!safeDir(dir)) return res.status(404).json({ error:'not a directory', dir });
