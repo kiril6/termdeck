@@ -446,7 +446,7 @@ function addTab(s, opts){
   const tab={id:tid,pane,term,fit,search,ser,wt,wtDot,wtName,pick,name:wtName.textContent,
     conn:null,status:"pending",exited:false,closedByUser:false,
     reconnecting:false,retries:0,reconnectTimer:null,
-    cwd:opts.cwd||s.cwd||"",shellName:"",cmd:opts.cmd||"",shell:opts.shell||"",resume:opts.resume||"",rtpl:opts.rtpl||"",agent:!!opts.agent,waiting:false,shield:!!opts.shield,noVeil:!!opts.noVeil};
+    cwd:opts.cwd||s.cwd||"",shellName:"",cmd:opts.cmd||"",shell:opts.shell||"",resume:opts.resume||"",rtpl:opts.rtpl||"",agent:!!opts.agent,waiting:false,typed:!!opts.id,shield:!!opts.shield,noVeil:!!opts.noVeil};
   s.tabs.push(tab);
   if(tab.agent) updateAgentOverview();
   if(LIVE) registerPathLinks(term,tab);
@@ -515,7 +515,7 @@ function addTab(s, opts){
     const items=[{label:"Copy",key:kbd("⌘","C"),disabled:!sel,run:()=>{try{navigator.clipboard.writeText(sel);}catch{}}}];
     if(!s.isLog) items.push({label:"Paste",key:kbd("⌘","V"),run:()=>pasteClipboard(s,tab)});
     if(sel) items.push({label:"Send selection to agent…",run:()=>sendToAgent({text:sel,build:()=>"Output from \u201c"+s.name+"\u201d:\n"+fenceOf(cleanSel(sel)),prefProject:s.project,exclude:tab})});
-    items.push({sep:true},
+    items.push(...loopMenu(s,tab),{sep:true},
       {label:"Find…",key:kbd("⌘","F"),run:()=>openFind(s,tab)},
       {label:"Select all",run:()=>term.selectAll()},
       {label:"Clear",run:()=>term.clear()},
@@ -594,7 +594,7 @@ function closeTab(s,tid){
   const idx=s.tabs.findIndex((t)=>t.id===tid);
   const tab=s.tabs[idx];
   if(findTarget===tab) closeFind();
-  tab.closedByUser=true; clearTimeout(tab.reconnectTimer); stopAgentIdle(s,tab); clearRunning(s,tab);
+  tab.closedByUser=true; loopEnd(s,tab); clearTimeout(tab.reconnectTimer); stopAgentIdle(s,tab); clearRunning(s,tab);
   killTabShell(s,tab); tabNoticesRead(s,tab);   // closed = dealt with: nothing left to jump to
   glDetach(tab); try{tab.term.dispose();}catch{}
   tab.wt.remove(); tab.pane.remove();

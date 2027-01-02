@@ -1843,6 +1843,238 @@ test.describe('live backend', () => {
     await expect(toast).toHaveCount(1);
   });
 
+  // ── Loops (#233) ── a fake agent: a program in the foreground that takes bracketed pastes and writes down what it is sent.
+  async function loopAgent(page, { start = true } = {}) {
+    const ids = [];
+    page.on('websocket', (ws) => { const m = /[?&]id=([^&]+)/.exec(ws.url()); if (m) ids.push(decodeURIComponent(m[1])); });
+    await page.addInitScript(() => { document.hasFocus = () => false; });           // not watching: a finished turn raises its toast
+    await boot(page, '/');
+    await expect.poll(() => ids.length).toBe(1);
+    const id = ids[0], dir = fs.mkdtempSync(path.join(process.env.TD_E2E_HOME, 'loop-')), log = path.join(dir, 'in.log');
+    fs.writeFileSync(log, '');
+    fs.writeFileSync(path.join(dir, 'agent.js'), `process.stdout.write('\\x1b[?2004hAGENT UP'); process.stdin.setRawMode(true);
+      process.stdin.on('data', (d) => { if (String(d) === '\\x04') { process.stdout.write('\\x1b[?2004l'); process.exit(); } require('fs').appendFileSync(${JSON.stringify(log)}, d); });`);
+    const a = {
+      id,
+      tab: (js) => page.evaluate(`{ const s=[...sessions.values()][0], t=s.tabs[0]; ${js} }`),
+      post: (data) => page.request.post('/api/agent-events', { data: { id, agent: 'claude', session: 's', ...data } }),
+      // What the agent got since the last call, without the paste marks: "go⏎" = the prompt and its Enter.
+      got: () => { const t = fs.readFileSync(log, 'utf8'); return t.replace(/\x1b\[20[01]~/g, '').replace(/\r/g, '⏎'); },
+      raw: () => fs.readFileSync(log, 'utf8'),
+      clear: () => fs.writeFileSync(log, ''),
+      loop: (o) => a.tab(`startLoop(s,t,${JSON.stringify({ prompt: 'go', max: 3, wait: 0.2, ...o })}); 0`),
+      badge: page.locator('.wtab .loop-badge'),
+      menu: async (item) => { await a.badge.click(); await page.locator('.ctxmenu .ctx-lbl', { hasText: item }).click(); },
+      turn: async () => { await a.post({ type: 'prompt_submit' }); await a.post({ type: 'stop' }); },
+      // Long enough for a wait of 0.2 s, the look at the foreground and the Enter: nothing must have been typed.
+      quiet: async () => { await page.waitForTimeout(1200); expect(a.raw()).toBe(''); },
+      up: async () => {
+        await a.tab(`t.conn.send(${JSON.stringify(`node ${path.join(dir, 'agent.js')}\r`)}); 0`);
+        await expect.poll(() => a.tab('t.atShell'), { timeout: 10000 }).toBe(false);
+        await expect.poll(() => a.tab('t.term.modes.bracketedPasteMode')).toBe(true);
+      },
+    };
+    if (start) { await a.up(); await a.turn(); await expect.poll(() => a.tab('promptBlock(s,t)')).toBe(null); }
+    return a;
+  }
+
+  test('a loop (#233): one prompt per finished turn, up to its maximum, and not one more for a replayed stop', async ({ page }) => {
+    const a = await loopAgent(page);
+    // The dialog: what it refuses, and what it starts.
+    await a.tab('addLoop(s,t); 0');
+    const dlg = page.getByRole('dialog').filter({ hasText: 'Max runs' }), start = dlg.getByRole('button', { name: 'Start' });
+    await start.click();
+    await expect(dlg).toContainText('Write the prompt to repeat');
+    await dlg.locator('textarea').fill('line one\nline two');
+    const [max, wait] = [dlg.locator('input').nth(0), dlg.locator('input').nth(1)];
+    for (const v of ['0', '51', 'x']) { await max.fill(v); await start.click(); await expect(dlg).toContainText('from 1 to 50'); }
+    await max.fill('2');
+    for (const v of ['9s', '61m', 'soon']) { await wait.fill(v); await start.click(); await expect(dlg).toContainText('between 10 seconds and 60 minutes, e.g.'); }
+    await wait.fill('10s'); await start.click();
+    await expect(dlg).toHaveCount(0);
+    await expect.poll(a.got).toBe('line one\nline two⏎');
+    expect(a.raw()).toBe('\x1b[200~line one\nline two\x1b[201~\r');                   // a real paste, its Enter on its own
+    await expect(a.badge).toHaveText('1/2');
+    await a.menu('Stop loop');
+    await expect(a.badge).toHaveCount(0);
+
+    await a.turn(); a.clear();
+    await a.loop({ max: 2 });
+    await expect.poll(a.got).toBe('go⏎');
+    await expect(a.badge).toHaveClass(/running/);
+    // The turn before this run, replayed: the agent has not taken the prompt yet, so it must not count as its end.
+    await a.post({ type: 'stop' });
+    await page.waitForTimeout(1000);
+    expect(a.got()).toBe('go⏎');
+    await a.turn();
+    await expect.poll(a.got).toBe('go⏎go⏎');
+    await expect(a.badge).toHaveText('2/2');
+    await a.turn();
+    await expect(page.locator('.toast', { hasText: 'Loop finished' })).toContainText('2 of 2 runs done');
+    await expect(a.badge).toHaveCount(0);
+
+    // A reconnect replays the last event. During the wait and after the run it sends nothing twice.
+    a.clear(); await a.loop({ max: 5 });
+    await expect.poll(a.got).toBe('go⏎');
+    await a.post({ type: 'prompt_submit' });
+    const again = () => a.tab('window.was=t.ws; t.conn.close(); 0').then(() => expect.poll(() => a.tab('t.status==="live"&&t.attached&&t.ws!==window.was'), { timeout: 10000 }).toBe(true));
+    await again();
+    await page.waitForTimeout(1000);
+    expect(a.got()).toBe('go⏎');
+    await a.post({ type: 'stop' });
+    await expect.poll(a.got).toBe('go⏎go⏎');
+    await again();
+    await page.waitForTimeout(1500);
+    expect(a.got()).toBe('go⏎go⏎');
+  });
+
+  test('a loop types nothing into a permission prompt, over your text, or while sub-agents run (#233)', async ({ page }) => {
+    test.setTimeout(60000);
+    const a = await loopAgent(page);
+    const fresh = async () => { await a.tab('loopEnd(s,t); 0'); await a.turn(); await a.tab('t.typed=false; 0'); a.clear(); await a.loop({ max: 9 }); await expect.poll(a.got).toBe('go⏎'); await a.post({ type: 'prompt_submit' }); a.clear(); };
+    const why = (text) => expect(a.badge).toHaveAttribute('title', text);
+
+    // A request held for your click: the turn can't be over, whatever the next event says.
+    await fresh();
+    const held = a.post({ type: 'permission_request', tool: 'Bash', detail: 'x', wait: true });
+    await expect.poll(() => a.tab('t.asks.length')).toBe(1);
+    await a.tab('loopTry(s,t); 0');
+    await a.quiet(); await why(/the agent needs your answer/);
+    await page.locator('#agent-btn').click();
+    await page.locator('.agent-row-btns .agent-btn.allow', { hasText: 'Approve' }).click();
+    await held; await page.keyboard.press('Escape');
+
+    // Looked at but not answered: the red mark is gone, the prompt is not.
+    await fresh();
+    await a.post({ type: 'permission_request', tool: 'Bash' });
+    await expect.poll(() => a.tab('t.openReqs.size')).toBe(1);
+    await a.tab('setWaiting(s,t,false); loopTry(s,t); 0');
+    await a.quiet(); await why(/the agent needs your answer/);
+
+    // The same from a sub-agent, and the main agent's `stop` after it.
+    await fresh();
+    await a.post({ type: 'permission_request', tool: 'Bash', sub: 'a1' });
+    await expect.poll(() => a.tab('t.openReqs.size')).toBe(1);
+    await a.tab('setWaiting(s,t,false); 0');
+    await a.post({ type: 'stop' });
+    await a.quiet(); await why(/the agent needs your answer/);
+    await a.menu('Resume loop');                                                      // your word that it is answered
+    await expect.poll(a.got).toBe('go⏎');
+
+    // Your text, also when the CLI starts a turn of its own while it is still in the box.
+    await fresh();
+    await a.tab("t.conn.send('hal'); 0");
+    await a.post({ type: 'prompt_submit' }); await a.post({ type: 'stop' });
+    await expect.poll(a.got).toBe('hal'); a.clear();
+    await a.quiet(); await why(/you typed in this terminal/);
+    await a.menu('Resume loop');
+    await expect.poll(a.got).toBe('go⏎');
+    await a.post({ type: 'prompt_submit' }); a.clear();
+    await a.tab("t.conn.send('mine'); t.conn.send('\\r'); 0");                         // sent, and taken: the loop goes on by itself
+    await expect.poll(a.got).toBe('mine⏎'); a.clear();
+    await a.turn();
+    await expect.poll(a.got).toBe('go⏎');
+
+    // Keys that answer a permission prompt are not text; what you type after the answer is (Esc and "No" send no event).
+    for (const answer of ['\x1b', '3', '\r']) {
+      await fresh();
+      await a.post({ type: 'permission_request', tool: 'Bash' });
+      await expect.poll(() => a.tab('t.hookEvt.type')).toBe('permission_request');
+      await a.tab(`t.conn.send('\\x1b[B'); t.conn.send(${JSON.stringify(answer)}); 0`);
+      expect(await a.tab('t.typed')).toBe(false);
+      await a.tab("t.conn.send('hal'); 0");
+      await expect.poll(a.raw).toContain('hal'); a.clear();
+      await a.turn();
+      await a.quiet(); await why(/you typed in this terminal/);
+    }
+
+    // Sub-agents still run: the turn is not over.
+    await fresh();
+    await a.post({ type: 'stop', subs: [{ id: 'a1', type: 'Explore', desc: 'd' }] });
+    await a.quiet();
+    await a.post({ type: 'stop', subs: [] });
+    await expect.poll(a.got).toBe('go⏎');
+    await page.waitForTimeout(1000);
+    expect(a.got()).toBe('go⏎');
+  });
+
+  test('a loop pauses when the agent is gone or silent, and ends by hand, by termdeck notify or with the page (#233)', async ({ page }) => {
+    test.setTimeout(90000);
+    const a = await loopAgent(page, { start: false });
+    const toast = (text) => page.locator('.toast', { hasText: text });
+    // No hooks: refused, with what to do. An event without credentials is not a hook.
+    await a.up();
+    await a.tab('t.agent=true; 0');
+    const stranger = async () => { for (const type of ['prompt_submit', 'stop']) expect((await fetch(new URL('/api/agent-events', page.url()), { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: a.id, agent: 'claude', type }) })).status).toBe(204); };
+    await stranger();
+    await page.waitForTimeout(300);
+    await a.tab('addLoop(s,t); 0');
+    await expect(page.getByRole('dialog').filter({ hasText: 'termdeck hooks install' })).toBeVisible();
+    await page.getByRole('dialog').getByRole('button', { name: 'OK' }).click();
+
+    await a.turn(); await expect.poll(() => a.tab('promptBlock(s,t)')).toBe(null); a.clear();
+    await a.loop({ max: 9 });
+    await expect.poll(a.got).toBe('go⏎');
+    await a.post({ type: 'prompt_submit' }); a.clear();
+    await stranger();
+    await a.quiet();
+
+    // Pause by hand: a finished turn sends nothing until Resume.
+    await a.menu('Pause loop');
+    await a.post({ type: 'stop' });
+    await a.quiet();
+    await expect(a.badge).toHaveClass(/paused/);
+    await a.menu('Resume loop');
+    await expect.poll(a.got).toBe('go⏎');
+    await a.post({ type: 'prompt_submit' });
+
+    // The Agents panel says the same as the badge.
+    await page.locator('#agent-btn').click();
+    await expect(page.locator('.agent-row .loop-badge')).toHaveText('2/9');
+    await expect(page.locator('.agent-row')).toContainText('run 2 of 9, the agent is working');
+    await page.locator('.agent-row .loop-badge').click();
+    await page.locator('.ctxmenu .ctx-lbl', { hasText: 'Pause loop' }).click();
+    await expect(a.badge).toHaveClass(/paused/);
+    await a.menu('Resume loop');                                                      // mid-run: back to waiting for the end of this turn
+    await expect(a.badge).toHaveClass(/running/);
+    await page.keyboard.press('Escape');
+
+    // The agent exited right after its turn: the last poll still calls it running, the look before sending does not.
+    a.clear();
+    await a.tab("t.conn.send('\\x04',true); 0");
+    await a.post({ type: 'stop' });
+    await expect(toast('Loop paused')).toContainText('the agent is no longer running', { timeout: 10000 });
+    await expect(a.badge).toHaveClass(/paused/);
+    expect(a.raw()).toBe('');
+    expect(await a.tab("[...Array(t.term.buffer.active.length).keys()].map((i)=>t.term.buffer.active.getLine(i)?.translateToString(true)).join('\\n')")).not.toMatch(/go$|not found/m);
+
+    // Back again; the program itself says it is done.
+    await a.up(); await a.turn(); await expect.poll(() => a.tab('promptBlock(s,t)')).toBe(null);
+    await a.menu('Resume loop');
+    await expect.poll(a.got).toBe('go⏎');
+    await a.post({ type: 'prompt_submit' });
+    await a.post({ type: 'notify', level: 'done', message: 'all green' });
+    await expect(a.badge).toHaveCount(0);
+    await expect(toast('loop ended')).toContainText('all green');
+    a.clear(); await a.post({ type: 'stop' }); await a.quiet();
+
+    // It did not take the prompt.
+    await a.turn();
+    await a.loop({}); await expect.poll(a.got).toBe('go⏎');
+    await expect.poll(() => a.tab('!!t.loop.sendT&&t.loop.n')).toBe(1);
+    await expect(toast('did not take the prompt')).toBeVisible({ timeout: 32000 });
+    await expect(a.badge).toHaveClass(/paused/);
+
+    // A reload leaves no loop.
+    await page.reload();
+    await expect(page.locator('.win')).toHaveCount(1);
+    await expect.poll(() => a.tab('t.status')).toBe('live');
+    a.clear(); await a.turn();
+    await expect(a.badge).toHaveCount(0);
+    await a.quiet();
+  });
+
   test('a tab shield hides its approval log lines, and the auto-allow toast drops the command (#307)', async ({ page }) => {
     const ids = [];
     page.on('websocket', (ws) => { const m = /[?&]id=([^&]+)/.exec(ws.url()); if (m) ids.push(decodeURIComponent(m[1])); });

@@ -137,8 +137,9 @@ function agentEvent(s,tab,ev){
   }
   recordUsage(s,tab,ev);
   armAgentIdle(s,tab,true);
+  const looped=ev.trusted===true&&hookEvent(s,tab,ev);   // loops.js: what the page knows about the input box, and the tab's loop (#233)
   if(ev.type==="stop"&&tab.subs?.length){ if(!tab.approval) setWaiting(s,tab,false); }   // #230: its sub-agents still run and will wake it; a prompt one of them waits on stays red
-  else if(ev.type==="stop"||ev.type==="error") agentWaiting(s,tab);
+  else if(ev.type==="stop"||ev.type==="error"){ if(!looped) agentWaiting(s,tab); }
   else if(ev.type==="permission_request"){
     // reqId = the hook is held open for a click (#44): the queue row offers Approve / Deny. No reqId = display-only.
     // Several requests can wait at once (parallel sub-agents, #286): tab.asks holds them all, tab.ask is the one shown.
@@ -221,7 +222,7 @@ function evtSummary(tab){
 function stopAgentIdle(s,tab){const k=s.id+tab.id,cur=agentIdle.get(k);if(cur){clearTimeout(cur.timer);agentIdle.delete(k);}}
 function agentWaiting(s,tab){
   const cur=agentIdle.get(s.id+tab.id); if(!cur||cur.notified)return;
-  if(tab.exited||tab.status!=="live")return;
+  if(tab.exited||tab.status!=="live"||tab.loop?.timer)return;   // a loop waiting for its next run needs nobody (#233)
   cur.notified=true;
   const watching=watchingTab(s,tab);
   setWaiting(s,tab,true,tab.approval);   // dock/tab pulse marks the queue even while you watch; preserve a red approval flag, never downgrade it

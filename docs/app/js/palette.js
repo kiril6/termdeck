@@ -121,6 +121,7 @@ const PAL_CMDS=[
   {icon:ICON.folderPlus,label:"New agent task\u2026",sub:"Cut a git worktree for a branch and launch an agent in it \u2014 isolated from your other agents",kbd:"\u2318\u2325R",run:()=>{closePalette();newAgentTask();}},
   {icon:ICON.check,label:"Finish agent task\u2026",sub:"Merge or open a PR for this worktree, then optionally remove it \u2014 never auto-commits, never forces",run:()=>{closePalette();finishAgentTask();}},
   {icon:ICON.eye,label:"Review agent changes\u2026",sub:"Read-only diff of this project's worktree against the commit it was cut from",kbd:"\u2318\u2325D",run:()=>{closePalette();openAgentDiff();}},
+  {icon:ICON.repeat,label:"Add loop\u2026",keys:"repeat again",sub:"Send the same prompt each time the focused terminal's agent finishes a turn, up to a set number of runs",run:()=>{const s=sessions.get(focusedId); closePalette(); if(s) addLoop(s,activeTab(s)); else toast(ICON.warn,"No window focused","Click the agent's window first",2800);}},
   {icon:ICON.terminal,label:"Add AI CLI preset\u2026",sub:"Save an agent command \u2014 launch it in one click; pings you when it needs input",run:()=>{closePalette();addAiCli();}},
   {icon:ICON.bellOff,label:"Snooze notifications 30 min",sub:"No toasts, native notifications or webhook posts — the agent queue and dots keep working",run:()=>{closePalette();snoozeFor(30);}},
   {icon:ICON.bellOff,label:"Snooze notifications 1 h",sub:"No toasts, native notifications or webhook posts — the agent queue and dots keep working",run:()=>{closePalette();snoozeFor(60);}},
@@ -141,7 +142,7 @@ const PAL_CMDS=[
 const PAL_CATS=["All","Terminals","Agents","Sessions","Layout","Settings","Help","Fun"];
 const PAL_CAT_OF={"New terminal":"Terminals","New log panel":"Terminals","Add SSH host\u2026":"Terminals","Save snippet\u2026":"Terminals",
   "Open file\u2026":"Terminals","Open directory\u2026":"Terminals","New project":"Terminals","Import projects from folder…":"Terminals",
-  "New agent task\u2026":"Agents","Finish agent task\u2026":"Agents","Review agent changes\u2026":"Agents","Add AI CLI preset\u2026":"Agents",
+  "New agent task\u2026":"Agents","Finish agent task\u2026":"Agents","Review agent changes\u2026":"Agents","Add AI CLI preset\u2026":"Agents","Add loop\u2026":"Agents",
   "Plan limits\u2026":"Agents","Reset usage":"Agents","Reset agent order":"Agents",
   "Live overview":"Sessions","Kill orphaned tmux sessions\u2026":"Sessions","Search sessions":"Sessions","Search all output\u2026":"Sessions",
   "Toggle directory tree":"Layout","Move or resize window":"Layout","Reopen closed window":"Layout","Save layout as\u2026":"Layout","Restore layout\u2026":"Layout",

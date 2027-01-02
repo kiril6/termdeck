@@ -11,7 +11,8 @@ function setLabels(s,tab,labels){
 }
 function scriptNotify(s,tab,m){
   const [kind,icon,title]=m.level==="done"?["done",ICON.check,"Done"]:["waiting",ICON.bell,m.level==="failed"?"Failed":"Waiting on you"];   // the snooze summary counts a failure as waiting on you
-  notifyToast(kind,icon,title,"\""+s.name+"\""+(tabShielded(s,tab)?"":": "+m.message),6000,()=>revealTab(s,tab),{s,tab,note:m.message});
+  const ends=m.level==="done"&&tab.loop; if(ends) loopEnd(s,tab);   // #233
+  notifyToast(kind,icon,ends?"Done, loop ended":title,"\""+s.name+"\""+(tabShielded(s,tab)?"":": "+m.message),6000,()=>revealTab(s,tab),{s,tab,note:m.message});
 }
 // The terminal shows no prompt for it, so unlike an agent's request it is announced even while you watch the tab, it stays
 // red when you look at the tab (clearTabAttn), and the toast leads to the queue, where the buttons are.

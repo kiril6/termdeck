@@ -813,6 +813,15 @@ body.win-dragging,body.win-dragging *{cursor:grabbing!important;}
 .wtab .wt-x{width:24px;height:24px;padding:0;border:0;background:transparent;cursor:pointer;border-radius:3px;display:grid;place-items:center;
   font-size:11px;flex:0 0 auto;color:var(--muted);}
 .wtab .wt-x:hover{background:#3a1a1c;color:#ff9b93;}
+/* a loop on this tab (#233): runs so far / the most it will do */
+.loop-badge{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;height:24px;min-width:24px;padding:0 5px;border:0;border-radius:4px;
+  background:transparent;color:var(--accent-text);font:inherit;font-size:11px;font-variant-numeric:tabular-nums;cursor:pointer;}
+.loop-badge:hover{background:var(--btn-bg);}
+.loop-badge.waiting{color:var(--muted);}
+.loop-badge.paused{color:#e6a23c;}
+.loop-badge svg{width:1.1em;height:1.1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+.wtab:has(.loop-badge){max-width:200px;}
+.agent-row-loop{display:flex;align-items:center;gap:4px;margin-left:-5px;font-size:11px;color:var(--muted);}
 .wtab-add{flex:0 0 auto;width:24px;height:24px;border:0;border-radius:4px;background:transparent;
   color:var(--muted);cursor:pointer;font-size:15px;display:grid;place-items:center;line-height:1;}
 .wtab-add:hover{color:var(--accent-text);}

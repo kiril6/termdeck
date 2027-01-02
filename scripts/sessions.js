@@ -244,6 +244,16 @@ function readCwdsDarwin(pids) {
 const readCwds = process.platform === 'linux'  ? readCwdsLinux
                : process.platform === 'darwin' ? readCwdsDarwin
                : null;
+// ── is a shell in the foreground? (#233) ──
+// After an agent exits nothing says so, and a prompt typed by a loop would run as a command. true / false, or null when we
+// can't tell: inside another multiplexer, or on Windows, where this poll doesn't run. A CLI that is itself a shell script counts as a shell.
+const SHELL_RE = /^-?(?:sh|bash|zsh|fish|dash|ash|ksh|mksh|csh|tcsh|nu|pwsh|xonsh|elvish)$/;
+const atShell = (command) => { const name = baseName(command || ''); return !name || /^(?:tmux|screen|zellij)/.test(name) ? null : SHELL_RE.test(name); };
+function pushForeground(s, command) {
+  const shell = atShell(command);
+  if (s.ws?.readyState !== 1 || shell === s.fgSent) return;
+  s.fgSent = shell; send(s.ws, { type: 'fg', shell });
+}
 function pushCwd(s, cwd) {                              // keep latest so reattach's `attach` is current
   if (!s || !cwd || cwd === s.cwd) return;
   s.cwd = cwd;
@@ -286,7 +296,7 @@ function createSessions({ pty, live, approvals, keepAwake, secret, home, logDir,
       existing.killTimer = null;
       // Opened on another device / browser: close the old socket so it can't keep typing into a screen it no longer sees.
       const prev = existing.ws;
-      existing.ws = ws; existing.gitSent = undefined;   // this browser hasn't got the git badge yet
+      existing.ws = ws; existing.gitSent = existing.fgSent = undefined;   // this browser hasn't got them yet
       if (prev && prev !== ws) { send(prev, { type:'taken' }); prev.close(4001, 'opened elsewhere'); }
       replayTo(existing, ws, id);
       const heldReqs = approvals.pending.get(id);   // every request still waiting for a click (#286), not only the last event
@@ -381,7 +391,7 @@ function createSessions({ pty, live, approvals, keepAwake, secret, home, logDir,
       return;
     }
 
-    const sess = { term, buffer:'', pend:'', flushT:null, behind:false, ws, killTimer:null, cwd, shellName:baseName(usedShell), isLog, tmuxName, outAt:0, gitSent:undefined };   // agent-api.js adds evtWin/evtCount, agentEvt, labels and subs
+    const sess = { term, buffer:'', pend:'', flushT:null, behind:false, ws, killTimer:null, cwd, shellName:baseName(usedShell), isLog, tmuxName, outAt:0, gitSent:undefined, fgSent:undefined };   // agent-api.js adds evtWin/evtCount, agentEvt, labels and subs
     live.set(id, sess);
     console.log('  [+]', usedShell, tmuxName ? '(tmux '+tmuxName+')' : '', 'pid='+term.pid, 'id='+id);
 
@@ -460,7 +470,8 @@ function createSessions({ pty, live, approvals, keepAwake, secret, home, logDir,
         }
       }
       else if (m.type === 'resize') { try { s.term.resize(clampInt(m.cols,80,MAX_COLS), clampInt(m.rows,24,MAX_ROWS)); } catch {} }
-      else if (m.type === 'cwd') cwdHint ||= setTimeout(() => { cwdHint = null; pollCwds(); }, 50);   // the shell said it changed folder (OSC 7): look now, once for all terminals. Its own word isn't taken, any output can print that
+      else if (m.type === 'cwd') { s.fgSent = undefined; cwdHint ||= setTimeout(() => { cwdHint = null; pollCwds(); }, 50);   // the shell said it changed folder (OSC 7): look now, once for all terminals. Its own word isn't taken, any output can print that. A loop asks too, and waits for the `fg` that follows
+      }
       else if (m.type === 'kill')   {
         // tmux: killing the pty only detaches the client — the session would live on and
         // reattach as a "dead" terminal. Kill the session so the shell actually ends.
@@ -528,7 +539,7 @@ function createSessions({ pty, live, approvals, keepAwake, secret, home, logDir,
   const pollCwds = async () => {
     // Raw shells: OS pid → cwd. tmux sessions have the wrong pid (the tmux client), so ask tmux.
     const rawByPid = new Map();
-    for (const s of live.values()) if (!s.tmuxName && s.term?.pid) rawByPid.set(s.term.pid, s);
+    for (const s of live.values()) if (!s.tmuxName && s.term?.pid) { rawByPid.set(s.term.pid, s); pushForeground(s, s.term.process); }
     if (readCwds && rawByPid.size) {
       let map; try { map = await readCwds([...rawByPid.keys()]); } catch { map = new Map(); }
       for (const [pid, cwd] of map) pushCwd(rawByPid.get(pid), cwd);
@@ -537,15 +548,15 @@ function createSessions({ pty, live, approvals, keepAwake, secret, home, logDir,
     const byName = new Map();
     for (const s of live.values()) if (s.tmuxName) byName.set(s.tmuxName, s);
     if (!byName.size) gitWatch.tick();
-    else execFile('tmux', ['-u', 'list-panes', '-a', '-F', '#{window_active}#{pane_active} #{session_name} #{alternate_on} #{pane_current_path}//#{pane_title}'],   // -u: without a UTF-8 locale tmux prints "é" as "_"
+    else execFile('tmux', ['-u', 'list-panes', '-a', '-F', '#{window_active}#{pane_active} #{session_name} #{alternate_on} #{pane_current_command} #{pane_current_path}//#{pane_title}'],   // -u: without a UTF-8 locale tmux prints "é" as "_"
       { timeout: CWD_POLL_MS }, (e, out) => {
         for (const line of e ? [] : out.split('\n')) {
-          const m = /^11 (\S+) ([01]) (.+?)\/\/(.*)$/.exec(line);   // tmux may print a tab as "_": split on spaces (names have none), and on the first "//", which no real path contains
+          const m = /^11 (\S+) ([01]) (.*?) (\/.*?)\/\/(.*)$/.exec(line);   // tmux may print a tab as "_": split on spaces (session names have none), on the path's first "/" and on the first "//", which no real path contains
           if (!m) continue;
-          const s = byName.get(m[1]); pushCwd(s, m[3]);
+          const s = byName.get(m[1]); pushCwd(s, m[4]); if (s) pushForeground(s, m[3]);
           // tmux itself draws on the alternate screen, so the browser can't tell vim from the shell: say it here, every poll (#22, #309).
           // It also keeps the terminal title for itself (#285).
-          if (s?.ws?.readyState === 1) send(s.ws, { type: 'alt', on: m[2] === '1', title: m[4].slice(0, 300) });
+          if (s?.ws?.readyState === 1) send(s.ws, { type: 'alt', on: m[2] === '1', title: m[5].slice(0, 300) });
         }
         gitWatch.tick();
       });
