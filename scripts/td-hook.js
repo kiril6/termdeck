@@ -7,6 +7,7 @@
 // a PermissionRequest is held until you click Approve/Deny in termdeck (or ~2 min / you answer in the
 // terminal), and only then prints the decision. No click = no output = the CLI's normal prompt.
 const fs = require('fs');
+const path = require('path');
 const { postEvent } = require('./td-post');
 const { TD_ID, TD_URL } = process.env;
 if (!TD_ID || !TD_URL) process.exit(0);
@@ -21,6 +22,7 @@ const EVENTS = {
   PermissionRequest: 'permission_request',
   Stop: 'stop',                      AfterAgent: 'stop',
   StopFailure: 'error',              PostToolUseFailure: 'error',
+  SubagentStop: 'sub_stop',
 };
 
 function toEvent(h, agent) {
@@ -29,7 +31,7 @@ function toEvent(h, agent) {
   }
   let type = EVENTS[h.hook_event_name];
   if (h.hook_event_name === 'Notification' && /permission/i.test(h.notification_type || h.message || '')) type = 'permission_request';
-  if (!type) return null;
+  if (!type || (type === 'sub_stop' && (agent !== 'claude' || typeof h.agent_id !== 'string'))) return null;
   const input = h.tool_input && typeof h.tool_input === 'object' ? h.tool_input : {};
   const file = input.file_path || input.path || input.notebook_path;
   let detail = input.command || input.pattern || input.url || h.message;
@@ -49,6 +51,12 @@ function toEvent(h, agent) {
     else if (h.tool_name === 'ExitPlanMode' && typeof input.plan === 'string') ev.ask = { plan: input.plan.slice(0, 15000) };
   }
   if (typeof h.agent_id === 'string') ev.sub = h.agent_id.slice(0, 64);   // set only inside a sub-agent: its events must not settle the main agent's held request (#286)
+  if (agent === 'claude') {   // #230: which sub-agents run. The server caps and cleans the text.
+    if (ev.sub && typeof h.agent_type === 'string' && h.agent_type) ev.subType = h.agent_type.slice(0, 64);   // without agent_id it names the main agent (`claude --agent`)
+    // Not from SubagentStop: its list still holds the one that just ended.
+    if (type === 'stop' && Array.isArray(h.background_tasks)) ev.subs = h.background_tasks.filter((t) => t?.type === 'subagent').slice(0, 20).map((t) => ({ id: t.id, type: t.agent_type, desc: t.description }));
+    if (type === 'tool_end' && h.tool_name === 'Agent' && h.tool_response?.status === 'async_launched') ev.launched = { id: h.tool_response.agentId, type: input.subagent_type, desc: input.description };
+  }
   if (typeof h.session_id === 'string') ev.session = h.session_id.slice(0, 64);   // the CLI's own session id: lets termdeck resume exactly this conversation
   // The full command + cwd let the server match opt-in allow-rules (#44 phase 2). Bash only — never a patch body.
   if (ev.wait && h.tool_name === 'Bash' && typeof input.command === 'string') { ev.command = input.command.slice(0, 4000); if (typeof h.cwd === 'string') ev.cwd = h.cwd.slice(0, 500); }
@@ -59,13 +67,39 @@ function toEvent(h, agent) {
 // "tokens" = new input + cache writes + output; cache READS are reported separately (they dominate the volume
 // and are repeats, so counting them as tokens would make every number meaningless).
 //  Claude Code: the transcript repeats one message once per streamed block, so sum per message id (last wins) —
-//    a naive sum double-counts (measured ~2x). Main conversation only; sub-agent runs are not in this file.
+//    a naive sum double-counts (measured ~2x). Sub-agents (#230) have a file each and their own counters, so `tokens` stays the main
+//    conversation: 0 = there were none, missing = not known (over budget, unreadable).
 //  Codex: the last cumulative `token_count` event. Anything unreadable / oversized / unknown CLI → nothing sent.
 const MAX_TRANSCRIPT = 48 << 20;
+const num = (n) => (Number.isFinite(n) && n > 0 ? n : 0);
+function claudeUsage(file, byId, skip) {                       // message id -> usage; skip: ids already counted elsewhere
+  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    if (!line.includes('"output_tokens"')) continue;            // cheap filter: most lines carry no usage
+    let r; try { r = JSON.parse(line); } catch { continue; }
+    const u = r.type === 'assistant' && r.message?.usage, id = r.message?.id;
+    if (u && typeof id === 'string' && !skip?.has(id)) byId.set(id, u);
+  }
+  return byId;
+}
+function claudeSum(byId) {
+  let tokens = 0, cacheTokens = 0;
+  for (const u of byId.values()) { tokens += num(u.input_tokens) + num(u.cache_creation_input_tokens) + num(u.output_tokens); cacheTokens += num(u.cache_read_input_tokens); }
+  return { tokens, cacheTokens };
+}
+function subUsage(transcript, main) {
+  const dir = path.join(transcript.slice(0, -'.jsonl'.length), 'subagents'), byId = new Map();
+  try {
+    let names; try { names = fs.readdirSync(dir); } catch (e) { if (e.code !== 'ENOENT') throw e; names = []; }
+    const files = names.filter((n) => /^agent-.+\.jsonl$/.test(n)).map((n) => path.join(dir, n));
+    if (files.reduce((sum, f) => sum + fs.statSync(f).size, 0) > MAX_TRANSCRIPT) return null;   // a budget of their own
+    for (const f of files) claudeUsage(f, byId, main);
+  } catch { return null; }
+  const { tokens, cacheTokens } = claudeSum(byId);
+  return { subTokens: tokens, subCacheTokens: cacheTokens };
+}
 function usageFrom(h, agent) {
   const f = h.transcript_path;
   if (typeof f !== 'string' || !f.endsWith('.jsonl') || (agent !== 'claude' && agent !== 'codex')) return null;
-  const num = (n) => (Number.isFinite(n) && n > 0 ? n : 0);
   try {
     const size = fs.statSync(f).size;
     if (size > MAX_TRANSCRIPT) return null;
@@ -82,16 +116,8 @@ function usageFrom(h, agent) {
       }
       return null;
     }
-    const byId = new Map();
-    for (const line of fs.readFileSync(f, 'utf8').split('\n')) {
-      if (!line.includes('"output_tokens"')) continue;          // cheap filter: most lines carry no usage
-      let r; try { r = JSON.parse(line); } catch { continue; }
-      const u = r.type === 'assistant' && r.message?.usage;
-      if (u && typeof r.message.id === 'string') byId.set(r.message.id, u);
-    }
-    let tokens = 0, cacheTokens = 0;
-    for (const u of byId.values()) { tokens += num(u.input_tokens) + num(u.cache_creation_input_tokens) + num(u.output_tokens); cacheTokens += num(u.cache_read_input_tokens); }
-    return tokens ? { tokens, cacheTokens } : null;
+    const byId = claudeUsage(f, new Map()), main = claudeSum(byId);
+    return { ...(main.tokens ? main : {}), ...subUsage(f, byId) };
   } catch { return null; }
 }
 

@@ -222,7 +222,7 @@ function mxShieldSync(){
   sessions.forEach((s)=>{
     s.tabs.forEach((t)=>{
       const on=tabShielded(s,t);
-      t.pane.classList.toggle("mx-lock",on);
+      t.pane.classList.toggle("mx-lock",on); setTabTip(s,t);
       document.querySelectorAll('[data-term="'+CSS.escape(s.id+"-"+t.id)+'"]').forEach((n)=>n.classList.toggle("shielded",on));   // its queue and audit rows
       t.pane.classList.toggle("mx-through",!on&&wideShielded(s));
       const rain=on&&mxShieldStyle()==="rain";

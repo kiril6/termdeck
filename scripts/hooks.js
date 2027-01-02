@@ -11,7 +11,7 @@ const readline = require('readline');
 
 // One table drives install, uninstall and the docs check (scripts/check-hooks-docs.js).
 const CLIS = {
-  claude: { dir: '.claude', file: 'settings.json', events: ['UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PermissionRequest', 'Notification', 'Stop'] },
+  claude: { dir: '.claude', file: 'settings.json', events: ['UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PermissionRequest', 'Notification', 'Stop', 'SubagentStop'] },
   gemini: { dir: '.gemini', file: 'settings.json', events: ['BeforeAgent', 'BeforeTool', 'AfterTool', 'Notification', 'AfterAgent'] },
   codex:  { dir: '.codex',  file: 'hooks.json',    events: ['UserPromptSubmit', 'PreToolUse', 'PostToolUse', 'PermissionRequest', 'Stop'] },
   // Copilot CLI (#139): its own file under ~/.copilot/hooks (every *.json there is loaded), flat entries, PascalCase keys = Claude-style payloads.

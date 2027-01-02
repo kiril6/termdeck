@@ -1,0 +1,30 @@
+{
+  "session_id": "00000000-0000-0000-0000-000000000000",
+  "transcript_path": "/home/user/.claude/transcript.jsonl",
+  "cwd": "/home/user/project/work",
+  "prompt_id": "00000000-0000-0000-0000-000000000000",
+  "permission_mode": "default",
+  "agent_id": "a0000000000000009",
+  "agent_type": "",
+  "hook_event_name": "SubagentStop",
+  "stop_hook_active": false,
+  "background_tasks": [
+    {
+      "id": "a0000000000000001",
+      "type": "subagent",
+      "status": "running",
+      "description": "sleepy",
+      "agent_type": "general-purpose"
+    },
+    {
+      "id": "a0000000000000002",
+      "type": "subagent",
+      "status": "running",
+      "description": "toucher",
+      "agent_type": "general-purpose"
+    }
+  ],
+  "session_crons": [],
+  "agent_transcript_path": "/home/user/.claude/transcript/subagents/agent-a0000000000000009.jsonl",
+  "last_assistant_message": "(omitted)"
+}

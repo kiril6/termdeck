@@ -58,14 +58,18 @@ function createKeepAwake({ enabled, lastOutput = () => 0, onChange = () => {}, a
     else if (!child && count && available.ok && !error) acquire();
     publish();
   }
-  // ev: { type, sub } from the terminal's own hook.
+  // ev: { type, sub, subs } from the terminal's own hook. subs: ids still running in the background after the main agent's stop (#230).
   function event(id, ev) {
     const a = agents.get(id) || { busy: new Set(), waiting: new Set(), at: 0 };
     const who = ev.sub || '';
     if (WORKING.has(ev.type)) { a.busy.add(who); a.waiting.delete(who); }
     else if (ev.type === 'permission_request') { a.busy.delete(who); a.waiting.add(who); }
     else if (who) { a.busy.delete(who); a.waiting.delete(who); }
-    else { a.busy.clear(); a.waiting.clear(); }                 // the main agent's stop / error ends the turn
+    else {                                                      // the main agent's stop / error ends the turn
+      const subs = ev.subs || [];
+      a.waiting = new Set(subs.filter((w) => a.waiting.has(w)));
+      a.busy = new Set(subs.filter((w) => !a.waiting.has(w)));
+    }
     a.at = now(); agents.set(id, a); tick();
   }
   // A prompt was answered. The CLI sends nothing until the approved command ends, so it counts as working from here.

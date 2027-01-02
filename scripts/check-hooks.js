@@ -9,7 +9,7 @@ const { spawn } = require('child_process');
 
 const ROOT = path.join(__dirname, 'fixtures', 'hooks');
 const HOOK = path.join(__dirname, 'td-hook.js');
-const KEYS = ['type', 'tool', 'detail', 'files'];
+const KEYS = ['type', 'tool', 'detail', 'files', 'sub', 'subType', 'subs', 'launched'];
 
 function runHook(cli, payload, env) {
   return new Promise((resolve) => {
