@@ -47,7 +47,7 @@ Payloads were captured from real sessions and are replayed through the helper in
 
 | CLI | Version tested | Status |
 |---|---|---|
-| Claude Code | 2.1.296 | ✅ every event in the snippet; `"$TD_HOOK"` expands; silent and error-free outside termdeck |
+| Claude Code | 2.1.296, sub-agents 2.1.358 | ✅ every event in the snippet; `"$TD_HOOK"` expands; silent and error-free outside termdeck |
 | Codex | codex-cli 0.160.0 | ✅ with one setting (below): all events incl. approval; `apply_patch` files are read from the patch text (it arrives in `tool_input.command`). No `Notification` hook exists |
 | GitHub Copilot CLI | 1.0.93 | ✅ every event in the snippet, incl. Approve / Deny (decision verified: allowed and blocked a real command). `PermissionRequest` arrives camelCase without `hook_event_name`; only a top-level `{"behavior":…}` answer is honoured |
 | Gemini CLI | 0.63.0 | ✅ `BeforeAgent`, `BeforeTool`, `AfterTool` and `AfterAgent` captured from a real model turn (`gemini -p`, API-key login) and replayed in CI (`scripts/fixtures/hooks/gemini/`). The shell tool is named `run_shell_command`. ⚠️ `Notification` (interactive TUI only) is **not verified**. `SessionStart` / `SessionEnd` fire but are ignored. Project-level hooks load only in a trusted folder; the personal Google sign-in is rejected by the CLI (use an API key, Vertex or Workspace login) |
@@ -70,7 +70,10 @@ never estimated, and **no dollar figure** (neither transcript has one; termdeck 
 - `tokens` = new input + cache writes + output; `cacheTokens` = cache reads, shown separately because they are ~98 % of
   the volume (measured: 18.6 M cache reads vs 0.33 M real tokens in one session) and are repeats.
 - **Claude Code** repeats one message once per streamed block in the transcript; a naive sum **double-counts (~2×)**, so
-  the helper sums per message id. Main conversation only — sub-agent runs are not in that file. `scripts/check-usage.js` pins this in CI.
+  the helper sums per message id. `scripts/check-usage.js` pins this in CI.
+- **Claude Code sub-agents** each have a transcript of their own, `<transcript without .jsonl>/subagents/agent-<id>.jsonl`. They are summed
+  the same way into `subTokens` and `subCacheTokens`, so `tokens` stays the main conversation (48 MB for all of them together; over it, or
+  unreadable, the two are left out). `0` means there were none. Checked against the per-model usage of `claude -p --output-format json`.
 - **Codex** `token_count` is cumulative: the helper takes the last one (input − cached input + output).
 - **Copilot CLI / Gemini CLI**: not read, show nothing. (Gemini records per-message counts as `tokens: {input, output, cached, …}` in its session `.jsonl` transcript — not read yet.) Unreadable / missing / oversized transcripts show nothing (never a `0`).
 
@@ -103,10 +106,28 @@ hand? The snippets below are exactly what it writes.
     "PostToolUse":      [{ "hooks": [{ "type": "command", "command": "[ -z \"$TD_HOOK\" ] || node \"$TD_HOOK\" claude" }] }],
     "PermissionRequest":[{ "hooks": [{ "type": "command", "command": "[ -z \"$TD_HOOK\" ] || node \"$TD_HOOK\" claude" }] }],
     "Notification":     [{ "hooks": [{ "type": "command", "command": "[ -z \"$TD_HOOK\" ] || node \"$TD_HOOK\" claude" }] }],
-    "Stop":             [{ "hooks": [{ "type": "command", "command": "[ -z \"$TD_HOOK\" ] || node \"$TD_HOOK\" claude" }] }]
+    "Stop":             [{ "hooks": [{ "type": "command", "command": "[ -z \"$TD_HOOK\" ] || node \"$TD_HOOK\" claude" }] }],
+    "SubagentStop":     [{ "hooks": [{ "type": "command", "command": "[ -z \"$TD_HOOK\" ] || node \"$TD_HOOK\" claude" }] }]
   }
 }
 ```
+
+### Sub-agents
+
+Claude Code runs sub-agents in the background by default: the main agent stops, and is woken again as each one ends. termdeck
+follows them, so the tab stays *working* until the last one is done, and shows how many run.
+
+- **Installed the hooks before?** Run `termdeck hooks install` again to add `SubagentStop`. Without it, a finished sub-agent stays
+  in the count until the main agent's next stop.
+- **Where it comes from:** the result of the `Agent` tool (`status: "async_launched"`) and every tool call or permission request with an `agent_id` add one.
+  `SubagentStop` removes it. A tool result never adds one: a sub-agent's last result can arrive after its `SubagentStop`. The main agent's `Stop` carries `background_tasks`, and its `subagent` entries replace the whole list,
+  which also catches the ones you stopped by hand (no `SubagentStop` was sent for those). An older Claude Code that
+  sends no `background_tasks` shows *waiting* at every stop, as before.
+- **Ignored:** a `SubagentStop` with an unknown id. Claude Code also sends it for helper runs of its own, with an empty `agent_type`.
+- **Not reported:** whether a sub-agent succeeded.
+
+Checked on Claude Code 2.1.358. Other CLIs: not followed. Codex 0.180.0 and Copilot CLI 1.0.126 have sub-agent hooks according
+to their source or help text, but no payload was captured yet. Gemini CLI 0.74.1 has none.
 
 ### Plan limits
 
@@ -309,13 +330,15 @@ So `if termdeck ask …` goes ahead only on a click on **Approve**.
 | Field | |
 |---|---|
 | `id` | required — `$TD_ID` |
-| `type` | required — `prompt_submit`, `tool_start`, `tool_end`, `permission_request`, `stop`, `error`; from scripts: `status`, `notify`, `ask`; from the status line: `limits` (these four need a valid `X-TD-Hook-Auth`, else 403) |
+| `type` | required — `prompt_submit`, `tool_start`, `tool_end`, `permission_request`, `stop`, `error`, `sub_stop` (a sub-agent ended; needs `sub`); from scripts: `status`, `notify`, `ask`; from the status line: `limits` (these four need a valid `X-TD-Hook-Auth`, else 403) |
 | `agent`, `tool`, `detail`, `files` | optional display strings (capped; `files` ≤ 10) |
+| `sub`, `subType` | the sub-agent an event comes from: its id and type. Leave them out for the main agent |
+| `subs`, `launched` | Claude Code only. `type: "stop"`: the sub-agents still running, `[{"id", "type", "desc"}]` (≤ 20). `type: "tool_end"`: one that was just started, same shape |
 | `label`, `phase` | `type: "status"`: display strings; an empty one clears it |
 | `level`, `message` | `type: "notify"`: `waiting`, `failed` or `done`, and the text |
 | `message` | `type: "ask"`: the question. The request stays open and returns `{"decision": "allow"}` or `"deny"`; an empty 204 or `null` means no answer |
 | `account`, `windows`, `seq` | `type: "limits"`: the account's config folder; up to 4 of `{"minutes": 300, "used": 62.4, "resetsAt": <epoch seconds>}`; a counter, and the same one again from a terminal is ignored. Never changes the agent's state |
-| `tokens`, `cacheTokens`, `cost` | optional numbers (the helper sends the first two on `stop`; `cost` only if an agent supplies one), shown only if present |
+| `tokens`, `cacheTokens`, `subTokens`, `subCacheTokens`, `cost` | optional numbers (the helper sends the token counts on `stop`; `cost` only if an agent supplies one), shown only if present |
 
-`permission_request` → red *needs approval*; `stop`/`error` → amber *waiting*; the rest → *working*.
+`permission_request` → red *needs approval*; `stop`/`error` → amber *waiting* (a `stop` while sub-agents run → *working*); the rest → *working*.
 Unknown ids return 404, malformed events 400, more than 30 events/s per terminal 429.

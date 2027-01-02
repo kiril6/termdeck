@@ -1778,6 +1778,71 @@ test.describe('live backend', () => {
     expect(await (await first).json()).toEqual({ decision: 'allow' });
   });
 
+  test('running sub-agents (#230): the tab stays working, and says how many run until the last one ends', async ({ page }) => {
+    const ids = [];
+    page.on('websocket', (ws) => { const m = /[?&]id=([^&]+)/.exec(ws.url()); if (m) ids.push(decodeURIComponent(m[1])); });
+    await page.addInitScript(() => { document.hasFocus = () => false; });           // not watching: a finished turn raises its toast
+    await boot(page, '/');
+    await expect.poll(() => ids.length).toBe(1);
+    const id = ids[0], badge = page.locator('#agent-badge'), toast = page.locator('.toast', { hasText: 'Waiting on you' });
+    const post = (data) => page.request.post('/api/agent-events', { data: { id, agent: 'claude', session: 's', ...data } });
+    const subs = [{ id: 'a1', type: 'Explore', desc: 'find SECRETWORD' }, { id: 'a2', type: 'Plan', desc: 'plan it' }];
+    const row = page.locator('.agent-row'), count = row.locator('.agent-row-evt', { hasText: 'running' }), tab = page.locator('.wt-name');
+
+    await post({ type: 'tool_start', tool: 'Agent' });
+    await page.locator('#agent-btn').click();
+    await expect(row).toHaveCount(1);
+    await expect(count).toHaveCount(0);                                              // never a 0
+    await post({ type: 'stop', subs, tokens: 120000, cacheTokens: 5, subTokens: 240000, subCacheTokens: 5 });
+    await expect(count).toHaveText(' · 2 sub-agents running');
+    await post({ type: 'tool_start', tool: 'Bash', sub: 'a1', subType: 'Explore' });
+    await expect(count).toHaveAttribute('title', 'Explore · find SECRETWORD · Bash\nPlan · plan it');
+    await expect(tab).toHaveAttribute('title', 'Double-click to rename\n2 sub-agents running\nExplore · find SECRETWORD · Bash\nPlan · plan it');
+    await expect(row.locator('.agent-row-evt', { hasText: 'tok' })).toHaveText(' · 360k tok');
+    await expect(row.locator('.agent-row-evt', { hasText: 'tok' })).toHaveAttribute('title', /main 120k · sub-agents 240k · 10 cache reads/);
+    await expect(page.locator('#agent-pop-count')).toContainText('360k tok');
+    await post({ type: 'stop', subs, session: 's', subTokens: 250000 });             // half a report keeps the other half
+    await expect(row.locator('.agent-row-evt', { hasText: 'tok' })).toHaveText(' · 370k tok');
+    await expect(badge).toHaveClass(/(^|\s)working(\s|$)/);
+
+    // A sub-agent asks: red, with its type, and the main agent's stop leaves it red.
+    const held = post({ type: 'permission_request', tool: 'Bash', detail: 'npm test', wait: true, sub: 'a1', subType: 'Explore' });
+    await expect(page.locator('.agent-row-ask')).toHaveText('Explore sub-agent · Bash npm test');
+    await post({ type: 'stop', subs });
+    await expect(badge).toHaveClass(/(^|\s)approval(\s|$)/);
+    await page.locator('.agent-row-btns .agent-btn.allow', { hasText: 'Approve' }).click();
+    expect(await (await held).json()).toEqual({ decision: 'allow' });
+    await post({ type: 'tool_end', tool: 'Bash', sub: 'a1' });
+    await expect(badge).toHaveClass(/(^|\s)working(\s|$)/);
+
+    // The overview tile; a shielded tab keeps the count and drops what they do, also in the tooltip it already had.
+    await page.evaluate('openOverview()');
+    const tile = page.locator('.ov-subs');
+    await expect(tile).toHaveText('2 sub-agents running');
+    await expect(tile).toHaveAttribute('title', /SECRETWORD/);
+    await page.evaluate('{ const s = [...sessions.values()][0]; toggleTabShield(s, s.tabs[0]); renderOverview(); }');
+    await expect(tile).toHaveText('2 sub-agents running');
+    await expect(tile).not.toHaveAttribute('title', /./);
+    await expect(tab).toHaveAttribute('title', 'Double-click to rename\n2 sub-agents running');
+    await page.evaluate('{ const s = [...sessions.values()][0]; toggleTabShield(s, s.tabs[0]); closeOverview(); }');
+    await expect(tab).toHaveAttribute('title', /SECRETWORD/);
+
+    // A reload after the main agent stopped: still working, still two.
+    await post({ type: 'stop', subs });
+    await page.reload();
+    await expect(tab).toHaveAttribute('title', /2 sub-agents running/);
+    await expect(badge).toHaveClass(/(^|\s)working(\s|$)/);
+    await expect(toast).toHaveCount(0);
+
+    await post({ type: 'sub_stop', sub: 'a1' });
+    await expect(tab).toHaveAttribute('title', /\n1 sub-agent running\nPlan · plan it$/);
+    await post({ type: 'sub_stop', sub: 'a2' });
+    await expect(tab).toHaveAttribute('title', 'Double-click to rename');
+    await post({ type: 'stop', subs: [] });
+    await expect(badge).toHaveClass(/(^|\s)waiting(\s|$)/);
+    await expect(toast).toHaveCount(1);
+  });
+
   test('a tab shield hides its approval log lines, and the auto-allow toast drops the command (#307)', async ({ page }) => {
     const ids = [];
     page.on('websocket', (ws) => { const m = /[?&]id=([^&]+)/.exec(ws.url()); if (m) ids.push(decodeURIComponent(m[1])); });

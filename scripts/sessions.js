@@ -291,6 +291,7 @@ function createSessions({ pty, live, approvals, keepAwake, secret, home, logDir,
       replayTo(existing, ws, id);
       const heldReqs = approvals.pending.get(id);   // every request still waiting for a click (#286), not only the last event
       const last = existing.agentEvt;
+      if (existing.subs?.size) send(ws, { type:'subs', list: [...existing.subs.values()] });   // before the events: a replayed `stop` asks whether any are left (#230)
       for (const p of heldReqs?.values() || []) if (p.ev !== last) send(ws, { type: p.ev.type === 'ask' ? 'ask' : 'agent', event: p.ev });
       if (existing.labels) send(ws, { type:'labels', ...existing.labels });
       if (last) {   // a replayed request is only answerable while its hook is still held; settled ones lose the reqId
@@ -380,7 +381,7 @@ function createSessions({ pty, live, approvals, keepAwake, secret, home, logDir,
       return;
     }
 
-    const sess = { term, buffer:'', pend:'', flushT:null, behind:false, ws, killTimer:null, cwd, shellName:baseName(usedShell), isLog, tmuxName, outAt:0, gitSent:undefined };   // agent-api.js adds evtWin/evtCount, agentEvt and labels
+    const sess = { term, buffer:'', pend:'', flushT:null, behind:false, ws, killTimer:null, cwd, shellName:baseName(usedShell), isLog, tmuxName, outAt:0, gitSent:undefined };   // agent-api.js adds evtWin/evtCount, agentEvt, labels and subs
     live.set(id, sess);
     console.log('  [+]', usedShell, tmuxName ? '(tmux '+tmuxName+')' : '', 'pid='+term.pid, 'id='+id);
 

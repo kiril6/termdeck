@@ -61,6 +61,22 @@ test('a sub-agent asking or ending leaves the others working', () => {
   assert.strictEqual(t.ka.state().count, 1);
 });
 
+test('the main agent stops while sub-agents run in the background (#230): still working until they end', () => {
+  const t = setup();
+  const stop = (subs) => t.ka.event('a', { type: 'stop', subs });
+  t.ev('tool_start'); t.ev('tool_start', 's1'); t.ev('permission_request', 's2'); t.ev('tool_start', 's3');
+  stop(['s1', 's2']);                          // s3 is gone: stopped by hand, no event of its own
+  t.ev('sub_stop', 's1');
+  assert.strictEqual(t.ka.state().count, 0, 's2 waits for an answer');
+  t.ka.resume('a', 's2');
+  assert.strictEqual(t.ka.state().count, 1);
+  stop(['s2', 's4']); t.ev('sub_stop', 's2');  // s4: launched, no event yet
+  t.wait(GRACE_MS);
+  assert.strictEqual(t.holding(), true);
+  t.ev('sub_stop', 's4'); stop([]); t.wait(GRACE_MS);
+  assert.strictEqual(t.holding(), false);
+});
+
 test('silent terminal goes stale; output keeps it working', () => {
   const t = setup();
   t.ev('tool_start');

@@ -5,5 +5,11 @@
   "post-tool-use-read":      { "type": "tool_end", "tool": "Read", "files": ["/home/user/project/work/f.txt"] },
   "permission-request-bash": { "type": "permission_request", "tool": "Bash", "detail": "touch made2.txt" },
   "notification-permission": { "type": "permission_request", "detail": "Claude needs your permission" },
-  "stop":                    { "type": "stop" }
+  "stop":                    { "type": "stop", "subs": [] },
+  "pre-tool-use-subagent":        { "type": "tool_start", "tool": "Bash", "detail": "touch made-by-sub.txt", "sub": "a0000000000000002", "subType": "general-purpose" },
+  "permission-request-subagent":  { "type": "permission_request", "tool": "Bash", "detail": "touch made-by-sub.txt", "sub": "a0000000000000002", "subType": "general-purpose" },
+  "post-tool-use-agent-launched": { "type": "tool_end", "tool": "Agent", "launched": { "id": "a0000000000000001", "type": "general-purpose", "desc": "sleepy" } },
+  "stop-subagents-running":       { "type": "stop", "subs": [{ "id": "a0000000000000001", "type": "general-purpose", "desc": "sleepy" }, { "id": "a0000000000000002", "type": "general-purpose", "desc": "toucher" }] },
+  "subagent-stop":                { "type": "sub_stop", "sub": "a0000000000000002", "subType": "general-purpose" },
+  "subagent-stop-helper":         { "type": "sub_stop", "sub": "a0000000000000009" }
 }

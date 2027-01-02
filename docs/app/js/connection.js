@@ -137,12 +137,13 @@ function agentEvent(s,tab,ev){
   }
   recordUsage(s,tab,ev);
   armAgentIdle(s,tab,true);
-  if(ev.type==="stop"||ev.type==="error") agentWaiting(s,tab);
+  if(ev.type==="stop"&&tab.subs?.length){ if(!tab.approval) setWaiting(s,tab,false); }   // #230: its sub-agents still run and will wake it; a prompt one of them waits on stays red
+  else if(ev.type==="stop"||ev.type==="error") agentWaiting(s,tab);
   else if(ev.type==="permission_request"){
     // reqId = the hook is held open for a click (#44): the queue row offers Approve / Deny. No reqId = display-only.
     // Several requests can wait at once (parallel sub-agents, #286): tab.asks holds them all, tab.ask is the one shown.
     if(ev.reqId){
-      const a={reqId:ev.reqId,text:(ev.sub?"sub-agent \u00b7 ":"")+[ev.tool,ev.files?.[0]||ev.detail].filter(Boolean).join(" "),cmd:ev.detail||"",risk:ev.risk||"",cwd:ev.cwd||"",canRule:ev.tool==="Bash"&&!ev.risk&&!!ev.cwd&&!!ev.detail,ask:ev.ask||null};
+      const a={reqId:ev.reqId,text:(ev.sub?(ev.subType?ev.subType+" ":"")+"sub-agent \u00b7 ":"")+[ev.tool,ev.files?.[0]||ev.detail].filter(Boolean).join(" "),cmd:ev.detail||"",risk:ev.risk||"",cwd:ev.cwd||"",canRule:ev.tool==="Bash"&&!ev.risk&&!!ev.cwd&&!!ev.detail,ask:ev.ask||null};
       const asks=tab.asks||(tab.asks=[]), i=asks.findIndex((x)=>x.reqId===a.reqId);
       if(i<0) asks.push(a); else{ a.ui=asks[i].ui; asks[i]=a; }   // a replay keeps the half-made answer
     }
@@ -152,6 +153,14 @@ function agentEvent(s,tab,ev){
   else if(!tab.asks?.length) setWaiting(s,tab,false);   // prompt/tool activity = working (also clears a red approval once you answered); a request still waiting keeps it red
   updateAgentOverview();
 }
+// ── Running sub-agents (#230) ───────────────────────────────────────────────
+// The server's list (agent-api.js), from Claude Code's hooks: [{id,type,desc,tool}]. No list = nothing is shown, never "0".
+// type, desc and tool are the agent's own text: textContent and title only.
+function setSubs(s,tab,list){
+  tab.subs=Array.isArray(list)?list:[]; setTabTip(s,tab); updateAgentOverview();
+}
+const subsText=(tab)=>{const n=tab.subs?.length||0; return n?n+" sub-agent"+(n===1?"":"s")+" running":"";};
+const subsTip=(tab)=>(tab.subs||[]).map((a)=>[a.type||"sub-agent",a.desc,a.tool].filter(Boolean).join(" \u00b7 ")).join("\n");
 // tab.ask = the request shown in the queue row: tab.asks[tab.askIdx] (#286).
 function syncAsk(tab){
   const n=tab.asks?.length||0;
@@ -163,7 +172,7 @@ function syncAsk(tab){
 // cache writes + output, `cache` = cache reads (shown separately — they dominate and are repeats). Each report
 // is the CONVERSATION total, so a tab's entry is replaced, not added to. Kept per tab in localStorage so a
 // reload keeps the totals (7-day prune); a project total is the sum of its tabs, closed ones included — they
-// still cost money. Main conversation only: Claude sub-agent runs are not in that transcript. No $ — neither
+// still cost money. Claude sub-agents (#230) are counted apart, `st` / `sc`, and added for display. No $ — neither
 // transcript carries one and termdeck ships no price table.
 const USAGE_STORE="td.usage.v1", USAGE_TTL=7*864e5;
 let usage=(()=>{try{const u=JSON.parse(localStorage.getItem(USAGE_STORE)||"{}"),now=Date.now(),t={};
@@ -171,14 +180,20 @@ let usage=(()=>{try{const u=JSON.parse(localStorage.getItem(USAGE_STORE)||"{}"),
 function saveUsage(){try{localStorage.setItem(USAGE_STORE,JSON.stringify(usage));}catch{}}
 const fmtTok=(n)=>n>=1e6?(n/1e6).toFixed(1)+"M":n>=1e3?(n/1e3).toFixed(n>=1e5?0:1)+"k":String(n);
 function usageSum(pid){   // pid omitted = every existing project
-  let t=0,c=0,n=0;
-  for(const k in usage.tabs){const e=usage.tabs[k]; if(!projects.has(e.p)||(pid&&e.p!==pid))continue; t+=e.t; c+=e.c||0; n++;}
-  return {tokens:t,cache:c,tabs:n};
+  const sum={tokens:0,cache:0,sub:0,tabs:0};
+  for(const k in usage.tabs){const e=usage.tabs[k]; if(!projects.has(e.p)||(pid&&e.p!==pid))continue; const u=usageOf(e); sum.tokens+=u.tokens; sum.cache+=u.cache; sum.sub+=u.sub; sum.tabs++;}
+  return sum;
 }
-const usageTip=(u)=>fmtTok(u.tokens)+" tokens (new input + cache writes + output)"+(u.cache?" · "+fmtTok(u.cache)+" cache reads":"")+" — as reported by the agent";
+const usageOf=(e)=>({tokens:e.t+(e.st||0),cache:(e.c||0)+(e.sc||0),sub:e.st||0});   // one tab's entry, sub-agents included
+const usageTip=(u)=>fmtTok(u.tokens)+" tokens (new input + cache writes + output)"+(u.sub?" · main "+fmtTok(u.tokens-u.sub)+" · sub-agents "+fmtTok(u.sub):"")+(u.cache?" · "+fmtTok(u.cache)+" cache reads":"")+" — as reported by the agent";
 function recordUsage(s,tab,ev){
-  if(!(ev.tokens>0))return;
-  usage.tabs[s.id+"-"+tab.id]={t:ev.tokens,c:Number.isFinite(ev.cache)?ev.cache:0,ts:Date.now(),p:s.project};
+  if(!(ev.tokens>0||ev.subTokens>0))return;
+  // A report can lack one half (the main total is still 0, or the sub-agent files were too big to read): keep what the same
+  // conversation said before. Another conversation starts from nothing.
+  const k=s.id+"-"+tab.id, was=ev.session&&usage.tabs[k]?.i===ev.session?usage.tabs[k]:{t:0};
+  const e=usage.tabs[k]={t:was.t,c:was.c||0,st:was.st||0,sc:was.sc||0,ts:Date.now(),p:s.project,i:ev.session};
+  if(ev.tokens>0){e.t=ev.tokens; e.c=ev.cache||0;}
+  if(Number.isFinite(ev.subTokens)){e.st=ev.subTokens; e.sc=ev.subCache||0;}
   saveUsage(); updateUsageViews();
 }
 function updateUsageViews(){

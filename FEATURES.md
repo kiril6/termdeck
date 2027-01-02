@@ -541,6 +541,17 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   (checkbox-style when several may be picked), an *Other…* field for a typed answer, keys **1–9** to pick and **Enter** to continue while the
   card has focus, and *Skip* (denies, the agent is told no). A plan row has *Review plan* (the plan in the read-only Markdown viewer),
   *Approve* and *Keep planning* (denies, so the agent stays in plan mode). The half-made answer survives the queue redrawing, and so do the card's keyboard focus, caret and the list's scroll position (focus follows *Next* / *Back* to the new question); a click on the card's text does not jump to the terminal. All agent text is shown as text, never markup.
+- 🖥️🔌 **Running sub-agents (#230)** — **Claude Code only**, read-only, with the [agent hooks](docs/agent-hooks.md#sub-agents). Claude Code runs
+  sub-agents in the background by default: the main agent stops and is woken as each one ends. The tab now stays **working** until the
+  last one is done, then turns amber with **one** toast; the `stop` phone webhook waits for it too, and so does *Keep awake*. A pending approval stays
+  red. **`2 sub-agents running`** shows on the queue row, the Live overview tile and in the window tab's tooltip; hovering lists them:
+  type, description, current tool. An approval names the type: `Explore sub-agent · Bash npm test`. Nothing running, or no
+  report → nothing shown, never `0`. The server keeps the list per terminal (at most 20) and sends it again after a reload. The text is the agent's own:
+  cleaned, capped and shown as text only. Under the privacy shield the count stays in the tile and the tab's tooltip, without what they do.
+  Hooks installed before this need `termdeck hooks install` once more; until then a finished one stays listed until the main agent's next stop.
+  **Known limits:** if the CLI dies while sub-agents run, the count stays until a new session starts or the tab closes; after 2 minutes
+  without any hook event (also during one long silent command) the tab turns amber as before. **Not covered:** stopping or steering
+  them, whether one succeeded (not reported), agent teams, other CLIs. Pinned by `scripts/sub-agents.test.js` and an e2e test.
 - 🖥️🔌 **Token totals (#85)** — what the agent itself reported, never estimated, labelled *as reported by the agent*.
   On `stop` the hook helper reads the CLI's transcript (**Claude Code, Codex**; Gemini shows nothing) and sends the
   conversation total; the browser keeps it **per tab** and shows it on the **queue row** (`361k tok`), the **queue
@@ -549,8 +560,11 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   they cost money. A window moved to another project takes its totals with it. Stored in `localStorage` `td.usage.v1` (7-day prune) so a reload keeps it; palette → **Reset
   usage** clears it. **What a "token" is:** new input + cache writes + output; **cache reads are shown separately**
   in the tooltip (≈98 % of the volume, and repeats). Claude's transcript repeats a message per streamed block, so
-  the helper sums per message id — a naive sum double-counts ~2× (`scripts/check-usage.js` pins it). **Not
-  covered:** Claude sub-agent runs (separate files), any dollar figure (no transcript has one; no price table),
+  the helper sums per message id — a naive sum double-counts ~2× (`scripts/check-usage.js` pins it). **Claude sub-agents
+  (#230)** have transcripts of their own: every total includes them, and the tooltip splits it (`main 120k · sub-agents 240k`). If those files
+  are unreadable or over 48 MB together, the last known sub-agent count of that conversation stays. Claude Code writes its last message shortly
+  after the stop, so a total can lag by one message until the next report. **Not
+  covered:** any dollar figure (no transcript has one; no price table),
   CLIs without a transcript. Verified against a real Claude Code transcript (matches an independent recount) and a
   real Codex rollout. No data → nothing shown, never `0`.
 - 🖥️🔌 **Plan limits (#282)** — how much of an agent plan's **5-hour and weekly limits** is used, as the CLI reports it, never
@@ -709,7 +723,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   with the number of working agents shows in the header while the computer is held awake. It is released 5 minutes after
   the last agent stops, when you switch it off, and when the server exits.
   *Working* comes only from the [agent hooks](docs/agent-hooks.md), never from the output guess: an agent waiting for
-  approval, finished or failed does not count (answering its prompt makes it count again), so the computer may sleep 5
+  approval, finished or failed does not count (answering its prompt makes it count again; sub-agents it left running do count), so the computer may sleep 5
   minutes after an agent asks. If the tool stops or cannot start, a toast and the palette row say why. Terminals still count with the
   browser closed, as long as their tmux session reports events. A terminal with no event and no output for 30 minutes (an
   interrupted or crashed agent sends no stop) no longer counts, and one hold lasts 8 hours at most, after which it is
@@ -1057,7 +1071,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   `⌘⌥/Ctrl+Alt+1–9` works everywhere, including inside a terminal. Matched by `e.code`, so macOS Option works. In the Help overlay.
 - 🔌 **Phone notifications webhook (#84)** — `TD_NOTIFY_URL=<http(s) url>` makes the server POST one short JSON body
   (`event, project, session, tool, detail, url`) when an agent hook event matches `TD_NOTIFY_EVENTS` (default
-  `permission_request`, which includes a script's `termdeck ask`; also `stop`, `error`, `notify`, …). Works with ntfy.sh (sends `Title`/`Click` headers, so a tap opens
+  `permission_request`, which includes a script's `termdeck ask`; also `stop` (not while sub-agents still run), `error`, `notify`, …). Works with ntfy.sh (sends `Title`/`Click` headers, so a tap opens
   termdeck), Slack/Discord/Home Assistant webhooks or any script. Node-core `http(s)`, no dependencies. Max one per terminal
   per event type per 60 s; 5 s timeout; fire-and-forget, one warning on failure, never affects the terminal. `detail` (the command / file
   path) is left out unless `TD_NOTIFY_DETAIL=1` (commands can hold secrets). Unset = no network calls. `termdeck doctor` validates the URL. The `url`
