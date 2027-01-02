@@ -180,7 +180,8 @@ app.get('/api/changelog', (_req, res) => res.type('text/plain').sendFile('CHANGE
 
 /** id -> { term, buffer, ws, killTimer, cwd, shellName, isLog, tmuxName } — the terminals, shared by sessions and the agent routes */
 const live = new Map();
-const agent = agentApi({ apiGuard, hasAuthCookie: security.hasAuthCookie, secret: security.SECRET, live, logDir: LOG_DIR });
+let baseUrl = '';   // this server's own address, known once it listens
+const agent = agentApi({ apiGuard, hasAuthCookie: security.hasAuthCookie, secret: security.SECRET, live, logDir: LOG_DIR, linkBase: () => security.remoteOrigin() || baseUrl });
 app.use(fsApi({ apiGuard, expandDir, safeDir }));
 app.use(layoutsApi({ apiGuard }));
 app.use(dropsApi({ apiGuard, live }));
@@ -249,7 +250,7 @@ function listenOn(port, triesLeft) {
     // localhost can resolve to ::1 (IPv6) first, so a browser could hit a *different* server
     // already on IPv6 :3000 (e.g. a Vite dev server) instead of us. 127.0.0.1 is unambiguous.
     const host = LOOPBACK ? '127.0.0.1' : HOST;
-    const base = `http://${host}:${actual}`;
+    const base = baseUrl = `http://${host}:${actual}`;
     sessions.setAgentUrl(base);
     // Shells kept alive by tmux across a restart still hold the OLD TD_URL; td-hook.js falls back to this file (#47).
     // No token in it: hooks authenticate with TD_HOOK_AUTH, which stays valid across restarts.

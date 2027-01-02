@@ -108,24 +108,26 @@ function createSecurity({ host, publicDir }) {
   // as the WS. Loopback bind already blocks remote reach; this blocks a cross-site page
   // from driving them. `ls` responses are also same-origin-protected by the browser.
   // Sec-Fetch-Site: a cross-site <img>/<script> sends no Origin header, so reject it explicitly (every route, one place).
+  // The Host header is a bare host[:port]: parsed as one, so "evil://127.0.0.1" isn't read as 127.0.0.1, and refused if it isn't one.
+  const hostOk = (v) => !v || (!/[/\\@?#]/.test(v) && ALLOWED_HOSTS.has(hostnameOf('http://' + v)));
   function apiGuard(req, res, next) {
-    const h      = hostnameOf(req.headers.host);
     const origin = hostnameOf(req.headers.origin);
-    if (h      && !ALLOWED_HOSTS.has(h))      return res.status(403).end();
+    if (!hostOk(req.headers.host))            return res.status(403).end();
     if (origin && !ALLOWED_HOSTS.has(origin)) return res.status(403).end();
     if (req.headers['sec-fetch-site'] === 'cross-site') return res.status(403).end();
     next();
   }
+  let remoteOrigin = '';   // the address a signed-in browser last used through a proxy: where a link opened on a phone works
   function verifyClient({ req }, done) {
-    const h      = hostnameOf(req.headers.host);       // always present (HTTP/1.1); rebind sets this to attacker domain
     const origin = hostnameOf(req.headers.origin);     // browsers always send it on WS; non-browser clients omit it
-    if (h && !ALLOWED_HOSTS.has(h)) return done(false, 403);           // DNS-rebind guard
+    if (!hostOk(req.headers.host)) return done(false, 403);            // DNS-rebind guard (Host is always present in HTTP/1.1; rebind sets it to the attacker's domain)
     if (origin && !ALLOWED_HOSTS.has(origin)) return done(false, 403); // cross-site CSRF guard
     if (!hasAuthCookie(req)) return done(false, 401);   // only the browser holds the cookie — not agents or other local users
+    if (EXTRA_HOSTS.has(origin) && /^https?:\/\//i.test(req.headers.origin)) remoteOrigin = new URL(req.headers.origin).origin;
     done(true);   // the terminal cap is enforced in the connection handler, so the client can be told WHY
   }
 
-  return { LOOPBACK, LOCAL_ONLY, EXTRA_HOSTS, SECRET, TOKEN, middleware: [headers, toLoopbackIp, signIn], hasAuthCookie, apiGuard, verifyClient };
+  return { LOOPBACK, LOCAL_ONLY, EXTRA_HOSTS, SECRET, TOKEN, middleware: [headers, toLoopbackIp, signIn], hasAuthCookie, apiGuard, verifyClient, remoteOrigin: () => remoteOrigin };
 }
 
 module.exports = { createSecurity, tokenEq };

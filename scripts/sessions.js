@@ -139,11 +139,23 @@ function onPath(name) {
 // Each PTY gets TD_ID/TD_URL/TD_HOOK/TD_HOOK_AUTH so an agent CLI's hook, running inside that
 // shell, can POST its lifecycle events back (scripts/td-hook.js). TD_URL is fixed at listen().
 const AGENT_HOOK = path.join(__dirname, 'td-hook.js');
-// tmux builds the session env from its server, not from our client, so pass it with -e (tmux >= 3.2).
+// tmux >= 3.2 takes -e. Only for values that are no secret: tmux keeps its arguments, and `ps` shows them to every user.
 const tmuxEnvFlags = (() => {
   try { const [, a, b] = /(\d+)\.(\d+)/.exec(execFileSync('tmux', ['-V']).toString()) || []; return +a > 3 || (+a === 3 && +b >= 2); }
   catch { return false; }
 })();
+
+// tmux builds a session's environment from its server, not from our client, except for the variables named in its
+// update-environment option. So name ours there for this one command and take them out again: the session gets its own
+// values, also on reattach, and your other tmux sessions never do. They leave the global environment first, where the
+// terminal that started the tmux server would otherwise hand its own to every session. One command list: tmux runs it
+// without another terminal's in between.
+// shortcut: a session your tmux.conf creates while termdeck starts the tmux server comes before the clean-up and inherits
+// that terminal's values; if that matters, start the tmux server from a clean environment first.
+const AGENT_VARS = ['TD_ID', 'TD_URL', 'TD_HOOK', 'TD_HOOK_AUTH'];
+const perVar = (fn) => AGENT_VARS.flatMap((v, i) => [...fn(v, `update-environment[${7300 + i}]`), ';']);
+const TMUX_ENV_BEFORE = [...perVar((v) => ['set-environment', '-gu', v]), ...perVar((v, opt) => ['set-option', '-g', opt, v])];
+const TMUX_ENV_AFTER = perVar((_v, opt) => ['set-option', '-gu', opt]);
 
 // A tmux server that is already running ignores the client's environment, so the locale goes by -e too, unless that
 // server has one of its own (the user's tmux, started from their terminal).
@@ -312,17 +324,20 @@ function createSessions({ pty, live, approvals, keepAwake, secret, home, logDir,
       const name = tmuxSessionName(id);
       // shortcut: tmux < 3.2 has no -e, so there only a tmux server that termdeck starts gets the fallback locale.
       const env  = agentEnv(id, tmuxEnvFlags ? process.env : { ...process.env, ...fallbackLocale }); delete env.TMUX;   // avoid nested-session warning if server runs inside tmux
+      // Older tmux: no agent hooks (as `termdeck doctor` says), rather than every session getting the first terminal's credential.
+      if (!tmuxEnvFlags) for (const v of AGENT_VARS) delete env[v];
       // `existed` decides if `cmd` should run: only on a fresh create, never on a reattach
       // (else the startup command re-fires every server restart).
       try {
         // -u: without a UTF-8 locale (a server started at login) tmux would draw every non-ASCII character as "_".
-        term = pty.spawn('tmux', ['-u', 'new-session', '-A', '-D', '-s', name, '-c', cwd,
-                                     ...(tmuxEnvFlags ? ['-e', 'TD_ID=' + id, '-e', 'TD_URL=' + AGENT_URL, '-e', 'TD_HOOK=' + AGENT_HOOK, '-e', 'TD_HOOK_AUTH=' + access.hookAuth(secret, id)] : []),
+        term = pty.spawn('tmux', ['-u', ...(tmuxEnvFlags ? TMUX_ENV_BEFORE : []),
+                                     'new-session', '-A', '-D', '-s', name, '-c', cwd,
                                      ...(tmuxEnvFlags && !existed ? tmuxLocaleFlags() : []),   // only a new session takes it: don't block every reattach
                                      ...(wantShell ? [wantShell] : []),    // trailing shell-command: only used when the session is created
+                                     ';', ...(tmuxEnvFlags ? TMUX_ENV_AFTER : []),
                                      // Hide tmux's status bar: the window chrome already shows name/shell/time, and its default
                                      // black-on-green is unreadable on light themes. This session only — the user's own tmux keeps its bar.
-                                     ';', 'set-option', '-t', name, 'status', 'off',
+                                     'set-option', '-t', name, 'status', 'off',
                                      // tmux drops escape sequences it doesn't know; let ones wrapped for it through (the OSC 7777 shield, #351).
                                      // -q: tmux < 3.3 has no such option.
                                      ';', 'set-option', '-wq', '-t', tmuxTarget(name, true), 'allow-passthrough', 'on'],

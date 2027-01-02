@@ -19,7 +19,11 @@ to you unless you prefer otherwise. Only the latest release gets fixes.
 - **Other programs on your computer.** The server listens on loopback (`127.0.0.1`), which other local programs can
   also reach (another OS user, or an agent running inside termdeck). So the browser signs in once with a secret
   kept in `~/.termdeck/token` (readable only by you) and holds it as an HttpOnly cookie. Terminals never see it:
-  each gets its own `TD_HOOK_AUTH`, which can only report events for that terminal.
+  each gets its own `TD_HOOK_AUTH`, which can only report events for that terminal. It is handed over in the
+  environment, never in a command's arguments, which `ps` shows to every user. Versions up to 1.38.3 did put it in tmux's
+  arguments, and a tmux server started by one keeps showing that terminal's value until it exits: close all tmux
+  sessions once after updating. The value itself changes only with a new `~/.termdeck/token` (delete the file and
+  restart termdeck; browsers then sign in again, and terminals already open are display only until reopened).
 - **Agents approving themselves.** A permission prompt is only answered by your click, or by an allow-rule you
   created for that repo (rules are off by default). A hard deny-list keeps the riskiest commands (recursive `rm`,
   `sudo`, force-push, piping downloads to a shell, reading secrets…) from ever being allowed automatically.
@@ -36,6 +40,8 @@ to you unless you prefer otherwise. Only the latest release gets fixes.
   authentication in front of it.
 - **Third-party services you configure.** A phone-alert webhook (`TD_NOTIFY_URL`) sends the event, project name, tool
   name, session id and a link back to termdeck to that service (the command too, only with `TD_NOTIFY_DETAIL=1`). ntfy.sh topics are public by name.
+  The link is always termdeck's own address, and an event without the terminal's `TD_HOOK_AUTH` adds no text of its own;
+  such an event can still trigger an alert.
 
 ## What termdeck stores
 
