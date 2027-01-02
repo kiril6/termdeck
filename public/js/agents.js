@@ -136,6 +136,7 @@ function renderAgentList(queue){
     const ue=usage.tabs[s.id+"-"+tab.id];
     if(ue){const u=usageOf(ue), x=el("span","agent-row-evt"); x.textContent=" \u00b7 "+fmtTok(u.tokens)+" tok"; x.title=usageTip(u); st.append(x);}
     info.append(path,st);
+    if(tab.loop){const l=el("div","agent-row-loop"), x=el("span"); x.textContent=loopText(tab.loop); l.append(loopBadge(s,tab),x); info.append(l);}
     if(state==="approval"&&tab.ask){   // exact request + one-click answer; textContent only — the command is untrusted
       if(tab.asks.length>1){   // #286: several requests wait for this terminal: step through them, each answered on its own
         const nav=el("div","agent-ask-nav"), n=tab.asks.length;
@@ -325,6 +326,7 @@ function openTabWS(s,tab){
     let m; try{m=JSON.parse(ev.data);}catch{return;}
     if(m.type==="attach"){
       tab.attached=true;
+      tab.atShell=undefined; if(!m.resumed) tab.hookEvt=null;   // #233: a new shell, or the server lost track of the agent in an old one
       tab.tmuxAlt=undefined;   // a restarted server may run without tmux; with it, the next poll says
       if(scriptAsking(tab)) setWaiting(s,tab,false);
       tab.asks=[]; setLabels(s,tab,null); setSubs(s,tab,null); syncAsk(tab);   // the server replays the requests still held (#286); ones that ended while we were away must not linger
@@ -334,6 +336,7 @@ function openTabWS(s,tab){
     }else if(m.type==="agent"){
       agentEvent(s,tab,m.event);
     }else if(m.type==="subs"){ setSubs(s,tab,m.list);
+    }else if(m.type==="fg"){ setForeground(s,tab,m.shell);
     }else if(m.type==="limits"){ setLimits(m.reading);
     }else if(m.type==="awake"){ drawAwake(m);
     }else if(m.type==="labels"){ setLabels(s,tab,{label:m.label,phase:m.phase});
@@ -344,7 +347,7 @@ function openTabWS(s,tab){
       loadAudit();
     }else if(m.type==="approval"){   // the held request ended (clicked, answered in the terminal, timed out)
       const i=tab.asks?tab.asks.findIndex((x)=>x.reqId===m.reqId):-1;
-      if(i>=0){const [a]=tab.asks.splice(i,1); syncAsk(tab); if(a.script&&!tab.asks.length) setWaiting(s,tab,false); updateAgentOverview(); loadAudit();}
+      if(i>=0){const [a]=tab.asks.splice(i,1); syncAsk(tab); if(a.script&&!tab.asks.length) setWaiting(s,tab,false); if(a.script&&tab.loop?.due) loopTry(s,tab); updateAgentOverview(); loadAudit();}   // a script's question ends without an agent event
     }else if(m.type==="output"){
       const before=watchingTab(s,tab)||tab.attn?null:screenText(tab.term);
       if(tab.replay){tab.muteReplies=true; tab.term.write(m.data,()=>{tab.muteReplies=false;});}   // see TERM_REPLY_RE
@@ -399,10 +402,10 @@ function openTabWS(s,tab){
     }else if(m.type==="taken"){
       // The same terminal was opened in another browser / device: the shell lives on there. Don't reconnect on our
       // own (the two would steal it back and forth); the window's ⟳ takes it back.
-      tab.exited=true; setTabStatus(s,tab,"dead");
+      tab.exited=true; tab.typed=true; setTabStatus(s,tab,"dead");   // typed: taken back later, nobody here knows what was typed there
       tab.term.write("\r\n\x1b[33m[opened on another device — click ⟳ to use it here]\x1b[0m\r\n");
     }else if(m.type==="exit"){
-      tab.exited=true; setTabStatus(s,tab,"dead"); setTabTitle(s,tab,""); setSubs(s,tab,null);
+      tab.exited=true; setTabStatus(s,tab,"dead"); setTabTitle(s,tab,""); setSubs(s,tab,null); tab.openReqs?.clear(); tab.typed=false;
       if(tab.agent) updateAgentOverview();
       tab.term.write("\r\n\x1b[2m[process exited \u2014 click \u27f3 to restart]\x1b[0m\r\n");
       announceExit(s,tab);   // coalesced: a burst (e.g. mass reattach after long away) becomes ONE toast
@@ -412,7 +415,7 @@ function openTabWS(s,tab){
   ws.onerror=()=>{};
   let sentC=0,sentR=0;   // #312: a refit that kept the same grid sends nothing
   tab.conn={
-    send:(d)=>ws.readyState===1&&ws.send(JSON.stringify({type:"input",data:d})),
+    send:(d,own)=>{if(ws.readyState!==1)return; if(!own) noteTyped(tab,d); ws.send(JSON.stringify({type:"input",data:d}));},   // own: typed by a loop (#233)
     cwd:()=>{if(ws.readyState===1) ws.send('{"type":"cwd"}');},
     resize:(c,r)=>{if(ws.readyState!==1||(c===sentC&&r===sentR))return; sentC=c; sentR=r; ws.send(JSON.stringify({type:"resize",cols:c,rows:r}));},
     kill:()=>ws.readyState===1&&(ws.send(JSON.stringify({type:"kill"})),true),   // true = sent
@@ -465,6 +468,7 @@ document.addEventListener("visibilitychange",()=>{
 });
 function setTabStatus(s,tab,status){
   tab.status=status;
+  if(status==="dead") loopEnd(s,tab,"Loop ended","the terminal closed, or was opened elsewhere");
   tab.wtDot.className="wt-dot "+status;
   // Window/chip LED summarizes ALL tabs (worst wins), not just the active one.
   const rank={dead:3,reconnecting:2,pending:1,live:0};
@@ -518,7 +522,7 @@ function closeSession(s,skipCount){
   s.closedByUser=true;
   s.tabs.forEach((tab)=>{
     if(findTarget===tab) closeFind();
-    tab.closedByUser=true; clearTimeout(tab.reconnectTimer); stopAgentIdle(s,tab); clearRunning(s,tab);
+    tab.closedByUser=true; loopEnd(s,tab); clearTimeout(tab.reconnectTimer); stopAgentIdle(s,tab); clearRunning(s,tab);
     killTabShell(s,tab); tabNoticesRead(s,tab);
     glDetach(tab); try{tab.term.dispose();}catch{}
   });

@@ -129,6 +129,17 @@ follows them, so the tab stays *working* until the last one is done, and shows h
 Checked on Claude Code 2.1.358. Other CLIs: not followed. Codex 0.180.0 and Copilot CLI 1.0.126 have sub-agent hooks according
 to their source or help text, but no payload was captured yet. Gemini CLI 0.74.1 has none.
 
+### Loops
+
+A loop sends the same prompt again each time the agent finishes a turn (palette → *Add loop…*). It acts only on hook events that carry
+the terminal's own credentials: `stop` from the main agent with no sub-agent left ends a turn, `prompt_submit` confirms that a prompt was taken.
+Every agent termdeck has hooks for sends both. Until the first event arrives, *Add loop…* says what to do instead.
+
+- **Let the agent end it.** Tell it to run `termdeck notify "done"` when nothing is left to do: level `done` (the default) ends the loop.
+- **It never answers a permission prompt**, and waits while one is open or while there may be unsent text in the terminal.
+- **Interrupted a turn?** Escape, denying a prompt in the terminal and a turn that fails (a rate limit) send no `stop`, so the loop holds and
+  still says that the agent is working. Send a prompt yourself: the loop goes on when that turn ends. Or press *Stop*.
+
 ### Plan limits
 
 Claude Code (Pro, Max and Ultra plans) reports how much of the 5-hour and weekly limits is used, but only to its

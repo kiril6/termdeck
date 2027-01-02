@@ -259,7 +259,7 @@ module.exports = function agentApi({ apiGuard, hasAuthCookie, secret, live, logD
     if (SCRIPT_EVT_TYPES.has(b.type)) return trusted ? scriptEvent(req, res, s) : res.status(403).json({ error: "this terminal's own TD_HOOK_AUTH is missing or wrong" });
     if (b.type === 'limits') return trusted ? limitsEvent(req, res, s) : res.status(403).end();
     if (!trusted && pendingApprovals.has(b.id)) return res.status(204).end();   // can't clear or hide a request awaiting your click
-    const ev = { type: b.type, agent: cap(b.agent, 32), tool: cap(b.tool, 64), detail: cap(b.detail, 200), session: cap(b.session, 64), ts: now };
+    const ev = { type: b.type, agent: cap(b.agent, 32), tool: cap(b.tool, 64), detail: cap(b.detail, 200), session: cap(b.session, 64), ts: now, trusted };   // trusted: loops in the browser act on no other event (#233)
     if (Array.isArray(b.files)) ev.files = b.files.slice(0, 10).map((f) => cap(f, 300)).filter(Boolean);
     if (Number.isFinite(b.tokens)) ev.tokens = b.tokens;
     if (Number.isFinite(b.cost))   ev.cost = b.cost;

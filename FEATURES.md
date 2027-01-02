@@ -66,7 +66,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   terminal keeps (default 8000, clamped 500–200000). Applies to new terminals and live to open ones;
   saved to `localStorage` (`td.scrollback.v1`). Bigger = long build/test logs survive; smaller = less
   RAM across many terminals.
-- 🖥️ Custom right-click menu on terminals: Copy, Paste, Find…, Select all, Clear, Save output…
+- 🖥️ Custom right-click menu on terminals: Copy, Paste, Add loop… (agents only, #233), Find…, Select all, Clear, Save output…
   (native browser menu preserved on chrome/inputs; Paste hidden on read-only log panels). *Paste* also takes an image (#283).
 - 🖥️ **Desktop right-click menu** — right-click the empty desktop (not a window, the tree or a control) for a launcher
   of the frequent actions instead of the browser's native menu: *New terminal · New agent task… · Open file… · Open
@@ -552,6 +552,22 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   **Known limits:** if the CLI dies while sub-agents run, the count stays until a new session starts or the tab closes; after 2 minutes
   without any hook event (also during one long silent command) the tab turns amber as before. **Not covered:** stopping or steering
   them, whether one succeeded (not reported), agent teams, other CLIs. Pinned by `scripts/sub-agents.test.js` and an e2e test.
+- 🖥️🔌 **Loops (#233)** — send an agent the same prompt again each time it finishes a turn, up to a set number of runs. Needs the
+  [agent hooks](docs/agent-hooks.md#loops). Palette → *Add loop…*, or the terminal's right-click menu. The dialog takes the prompt (sent exactly
+  as written), **Max runs** (default 5, at most 50) and the **wait** before each run (default 10 s, up to 60 min). The tab gets a badge with the runs so
+  far, `2/5`; hover it for what the loop is doing and the main conversation's tokens since it started, click it for *Pause*, *Resume* and *Stop*. The
+  Agents panel row shows the same. One loop per tab.
+  **A run is sent only when it is safe:** the main agent's own hook reported the end of its turn, no sub-agent runs, no permission prompt is open
+  (also one you looked at but did not answer, and a sub-agent's), a program other than a shell is in the foreground (looked up again right before sending), and you
+  have not typed anything that may still be unsent. Otherwise the loop waits and the badge says why; *Resume* is your word that the input box is empty
+  and no prompt is open. Output-based guesses, and events from a program without the terminal's credentials, never count.
+  **It ends** after the last run, on `termdeck notify` (level `done`, so the agent can end it itself), on *Stop*, and when the tab closes or is opened elsewhere. **It pauses** when
+  the agent exits to the shell, when no `prompt_submit` comes within 30 seconds, and for a prompt of several lines when the program takes no bracketed paste.
+  Each end or pause raises one toast, and *Waiting on you* stays quiet between two runs.
+  **Known limits:** a turn you interrupt with Escape, or that fails, reports no end: the loop holds until you send a prompt or press *Stop*. The loop lives in the page: a reload or a closed browser ends it, and a browser may run the timer of a hidden tab up to a minute late. The
+  `stop` phone webhook still fires once per run. With a wait over 5 minutes the computer may go to sleep, also with *Keep awake* on. Not on
+  Windows or in the demo (no foreground check there), and a CLI that is itself a shell script counts as a shell. **Not covered:** schedules, triggers on output, token budgets,
+  saved loops. Pinned by `scripts/foreground.test.js` and e2e tests.
 - 🖥️🔌 **Token totals (#85)** — what the agent itself reported, never estimated, labelled *as reported by the agent*.
   On `stop` the hook helper reads the CLI's transcript (**Claude Code, Codex**; Gemini shows nothing) and sends the
   conversation total; the browser keeps it **per tab** and shows it on the **queue row** (`361k tok`), the **queue
