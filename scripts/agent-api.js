@@ -20,7 +20,8 @@ const isWindows = process.platform === 'win32';
 // Events are UNTRUSTED data: whitelisted fields, length caps, per-terminal rate limit, unknown ids
 // ignored (except by keep-awake, #281, and only with that terminal's own hook token). They only ever flow to that
 // terminal's own browser socket — nothing here writes to a PTY.
-const AGENT_EVT_TYPES = new Set(['prompt_submit', 'tool_start', 'tool_end', 'permission_request', 'stop', 'error']);
+const AGENT_EVT_TYPES = new Set(['prompt_submit', 'tool_start', 'tool_end', 'permission_request', 'stop', 'error', 'sub_stop']);
+const MAX_SUBS = 20;                                          // running sub-agents kept per terminal (#230)
 // From a script in the terminal (#224, scripts/report.js): label the window, notify, ask for a yes/no. Never agent state.
 const SCRIPT_EVT_TYPES = new Set(['status', 'notify', 'ask']);
 const NOTIFY_LEVELS = new Set(['waiting', 'failed', 'done']);
@@ -28,6 +29,28 @@ const MAX_ACCOUNTS = 20;                                      // plan-limit read
 const LABEL_MAX = 60, NOTE_MAX = 200, QUESTION_MAX = 500;
 const oneLine = (v) => (typeof v === 'string' ? v.replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim() : undefined);   // no control or direction-changing characters
 const cap = (v, n) => typeof v === 'string' && v ? v.slice(0, n) : undefined;
+const line = (v, n) => cap(oneLine(v), n);
+// #230: the sub-agents running in a terminal, for Claude Code only (nothing would remove another CLI's). s.subs: id -> { id,
+// type, desc, tool }. A map and not a counter, because events get lost, repeat and overtake each other: each hook is its own process.
+const runningSubs = (b) => (b.type === 'stop' && !b.sub && b.agent === 'claude' && Array.isArray(b.subs) ? b.subs : [])
+  .map((x) => ({ id: cap(x?.id, 64), type: x?.type, desc: x?.desc })).filter((x) => x.id).slice(0, MAX_SUBS);
+function trackSubs(s, b, ev, running) {
+  const old = s.subs || new Map(), claude = ev.agent === 'claude';
+  // Another conversation or another CLI: whatever ran here before will never report its end.
+  const subs = s.subs = new Map(!claude || (ev.session && s.subsOf && ev.session !== s.subsOf) ? [] : old);
+  if (ev.session) s.subsOf = ev.session;
+  if (!claude) return;
+  const put = (id, type, desc, tool) => {
+    const was = subs.get(id);
+    if (id && (was || subs.size < MAX_SUBS)) subs.set(id, { id, type: line(type, 64) || was?.type, desc: line(desc, 120) || was?.desc, tool });
+  };
+  if (ev.type === 'sub_stop') subs.delete(ev.sub);
+  else if (ev.type === 'stop' && !ev.sub) { subs.clear(); for (const x of running) put(x.id, x.type, x.desc, old.get(x.id)?.tool); }
+  else if (ev.sub && (ev.type === 'tool_start' || ev.type === 'permission_request')) put(ev.sub, ev.subType, undefined, line(ev.tool, 64));
+  else if (ev.type === 'tool_end' && subs.has(ev.sub)) put(ev.sub, ev.subType);   // never adds one: it can arrive after that sub-agent's own end (seen on 2.1.358)
+  const l = ev.type === 'tool_end' && b.launched;                // its own first event may have been faster
+  if (l && typeof l === 'object') { const id = cap(l.id, 64); put(id, l.type, l.desc, subs.get(id)?.tool); }
+}
 // #280: what the queue shows for a question or a plan, rebuilt field by field from the hook's payload. A question's text and
 // option labels are the answer keys/values Claude Code matches on, so an over-long one rejects the whole ask (the row then
 // stays a plain Approve / Deny) instead of being cut. Free text is capped; it never goes into the audit log.
@@ -219,7 +242,8 @@ module.exports = function agentApi({ apiGuard, hasAuthCookie, secret, live, logD
   api.post('/api/agent-events', apiGuard, (req, res) => {
     const b = req.body;
     if (!b || typeof b !== 'object' || typeof b.id !== 'string' || !(AGENT_EVT_TYPES.has(b.type) || SCRIPT_EVT_TYPES.has(b.type) || b.type === 'limits')) return res.status(400).end();
-    const s = live.get(b.id);
+    if (b.type === 'sub_stop' && !cap(b.sub, 64)) return res.status(400).end();   // without an id it would read as the main agent's
+    const s = live.get(b.id), running = runningSubs(b);
     // Trusted = this terminal's own hook (TD_HOOK_AUTH) or the browser. Untrusted = shells started before TD_HOOK_AUTH
     // existed (still show working / waiting / needs approval), or any other local program: display only — never held
     // for a click, never answered by a rule, never settles or supersedes a real held request, never keeps the machine awake.
@@ -227,7 +251,7 @@ module.exports = function agentApi({ apiGuard, hasAuthCookie, secret, live, logD
     const trusted = hasAuthCookie(req) || ownHook;
     // #281: a tmux agent goes on working with its browser closed, when the terminal is no longer in `live`. Its own hook
     // only: a signed-in caller could otherwise invent terminals that hold the machine awake.
-    if (!s && ownHook && AGENT_EVT_TYPES.has(b.type) && VALID_ID.test(b.id)) keepAwake.event(b.id, { type: b.type, sub: cap(b.sub, 64) });
+    if (!s && ownHook && AGENT_EVT_TYPES.has(b.type) && VALID_ID.test(b.id)) keepAwake.event(b.id, { type: b.type, sub: cap(b.sub, 64), subs: running.map((x) => x.id) });
     if (!s || s.isLog) return res.status(404).end();
     const now = Date.now();
     if (now - (s.evtWin || 0) > 1000) { s.evtWin = now; s.evtCount = 0; }
@@ -240,10 +264,22 @@ module.exports = function agentApi({ apiGuard, hasAuthCookie, secret, live, logD
     if (Number.isFinite(b.tokens)) ev.tokens = b.tokens;
     if (Number.isFinite(b.cost))   ev.cost = b.cost;
     if (Number.isFinite(b.cacheTokens)) ev.cache = b.cacheTokens;   // cache reads, shown beside tokens (#85)
+    if (Number.isFinite(b.subTokens)) { ev.subTokens = b.subTokens; ev.subCache = Number.isFinite(b.subCacheTokens) ? b.subCacheTokens : 0; }   // sub-agents, apart from the main conversation (#230)
     // Any event other than the request itself means the agent moved on (you answered in the terminal) — that agent only:
     // a sub-agent's event must not release the main agent's request, or the other way round (#286).
     ev.sub = cap(b.sub, 64);
+    if (ev.sub) ev.subType = line(b.subType, 64);
     if (trusted && b.type !== 'permission_request') settleApproval(b.id, null, 'terminal', undefined, (p) => !isAsk(p) && (p.ev.sub || '') === (ev.sub || ''));
+    if (trusted) {
+      const before = JSON.stringify([...(s.subs?.values() || [])]);
+      trackSubs(s, b, ev, running);
+      const list = [...s.subs.values()];
+      if (s.ws && JSON.stringify(list) !== before) send(s.ws, { type: 'subs', list });   // before the event itself: on `stop` the browser asks whether any are left
+    }
+    if (b.type === 'sub_stop') {                                    // one sub-agent ended: not the state of the terminal's agent
+      if (trusted) keepAwake.event(b.id, ev);
+      return res.status(204).end();
+    }
     // #44 phase 2: an opt-in allow-rule answers on its own — visibly (audit entry + toast), never for a deny-list command.
     // #280: a question or plan is only ever answered by a click — it never takes the rule path below.
     const ask = trusted && b.type === 'permission_request' && b.wait === true ? cleanAsk(b.ask, ev.tool) : undefined;
@@ -275,8 +311,8 @@ module.exports = function agentApi({ apiGuard, hasAuthCookie, secret, live, logD
       hold(b.id, ev, res);
     }
     s.agentEvt = ev;                                                // replayed to a reattaching browser
-    if (trusted) keepAwake.event(b.id, ev);
-    webhook(req, s, b.id, ev);
+    if (trusted) keepAwake.event(b.id, { ...ev, subs: running.map((x) => x.id) });
+    if (ev.type !== 'stop' || !s.subs?.size) webhook(req, s, b.id, ev);   // its sub-agents still run: nobody is needed yet (#230)
     if (s.ws) send(s.ws, { type: 'agent', event: ev });
     if (!held) res.status(204).end();
   });

@@ -60,7 +60,9 @@ function buildOverview(){
       const go=el("span","ov-go"); go.textContent="Open \u21b5"; go.setAttribute("aria-hidden","true");
       hd.type="button"; hd.append(dot,nm); const lab=tabLabel(tab); if(lab){const l=el("span","ov-label"); l.textContent=l.title=lab; hd.append(l);} hd.append(go,sl);
       const pre=el("pre","ov-out"); if(tabShielded(s,tab)){pre.classList.add("mx-hid"); pre.textContent="Hidden by the privacy shield";} else pre.textContent=tabTail(tab,9);   // textContent only \u2014 output is untrusted; a shielded tab's tile stays empty
-      tile.append(hd); if(tab.git) tile.append(fillGit(el("div","ov-git"),tab.git)); tile.append(pre);
+      tile.append(hd); if(tab.git) tile.append(fillGit(el("div","ov-git"),tab.git));
+      const subs=subsText(tab); if(subs){const n=el("div","ov-git ov-subs"); n.textContent=subs; if(!tabShielded(s,tab)) n.title=subsTip(tab); tile.append(n);}
+      tile.append(pre);
       const jump=()=>{closeOverview(); revealWindow(s); switchTab(s,tab.id);};
       tile.addEventListener("click",jump);
       grid.append(tile);

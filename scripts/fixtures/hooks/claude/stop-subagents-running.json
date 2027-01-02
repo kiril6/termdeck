@@ -1,0 +1,34 @@
+{
+  "session_id": "00000000-0000-0000-0000-000000000000",
+  "transcript_path": "/home/user/.claude/transcript.jsonl",
+  "cwd": "/home/user/project/work",
+  "prompt_id": "00000000-0000-0000-0000-000000000000",
+  "permission_mode": "default",
+  "hook_event_name": "Stop",
+  "stop_hook_active": false,
+  "last_assistant_message": "launched",
+  "background_tasks": [
+    {
+      "id": "a0000000000000001",
+      "type": "subagent",
+      "status": "running",
+      "description": "sleepy",
+      "agent_type": "general-purpose"
+    },
+    {
+      "id": "a0000000000000002",
+      "type": "subagent",
+      "status": "running",
+      "description": "toucher",
+      "agent_type": "general-purpose"
+    },
+    {
+      "id": "task-001",
+      "type": "shell",
+      "status": "running",
+      "description": "tail logs",
+      "command": "tail -f x.log"
+    }
+  ],
+  "session_crons": []
+}

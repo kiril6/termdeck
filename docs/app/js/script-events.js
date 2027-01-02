@@ -51,8 +51,13 @@ function setTabTitle(s,tab,name){
 function showTabName(s,tab){
   const n=tabName(tab);
   if(!tab.wtName.isContentEditable) tab.wtName.textContent=n;
-  tab.wtName.title=n===tab.name?"Double-click to rename":n+" \u00b7 named by the agent \u00b7 double-click to rename";
+  setTabTip(s,tab);
   updTabEdges(s.wtabsTrack); showChipName(s); updateAgentOverview();
+}
+// A tab's tooltip: how to rename it, and the sub-agents running in it (#230). What they do is content: not under the shield.
+function setTabTip(s,tab){
+  const n=tabName(tab), subs=subsText(tab);
+  tab.wtName.title=(n===tab.name?"Double-click to rename":n+" \u00b7 named by the agent \u00b7 double-click to rename")+(subs?"\n"+subs+(tabShielded(s,tab)?"":"\n"+subsTip(tab)):"");
 }
 function showChipName(s){
   const t=activeTab(s), auto=!!t?.title&&tabName(t)===t.title;

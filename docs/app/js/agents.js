@@ -131,8 +131,10 @@ function renderAgentList(queue){
     if(extra){const x=el("span","agent-row-evt"); x.textContent=" · "+extra; st.append(x);}   // textContent only — event data is untrusted
     const lab=tabLabel(tab);
     if(lab){const x=el("span","agent-row-evt"); x.textContent=" \u00b7 "+lab; st.append(x);}
+    const subs=subsText(tab);
+    if(subs){const x=el("span","agent-row-evt"); x.textContent=" \u00b7 "+subs; x.title=subsTip(tab); st.append(x);}
     const ue=usage.tabs[s.id+"-"+tab.id];
-    if(ue){const x=el("span","agent-row-evt"); x.textContent=" \u00b7 "+fmtTok(ue.t)+" tok"; x.title=usageTip({tokens:ue.t,cache:ue.c}); st.append(x);}
+    if(ue){const u=usageOf(ue), x=el("span","agent-row-evt"); x.textContent=" \u00b7 "+fmtTok(u.tokens)+" tok"; x.title=usageTip(u); st.append(x);}
     info.append(path,st);
     if(state==="approval"&&tab.ask){   // exact request + one-click answer; textContent only — the command is untrusted
       if(tab.asks.length>1){   // #286: several requests wait for this terminal: step through them, each answered on its own
@@ -325,12 +327,13 @@ function openTabWS(s,tab){
       tab.attached=true;
       tab.tmuxAlt=undefined;   // a restarted server may run without tmux; with it, the next poll says
       if(scriptAsking(tab)) setWaiting(s,tab,false);
-      tab.asks=[]; setLabels(s,tab,null); syncAsk(tab);   // the server replays the requests still held (#286); ones that ended while we were away must not linger
+      tab.asks=[]; setLabels(s,tab,null); setSubs(s,tab,null); syncAsk(tab);   // the server replays the requests still held (#286); ones that ended while we were away must not linger
       if(m.resumed){tab.term.reset(); tab.replay=true; tab.replayAt=Date.now();}   // replayAt: the OSC shield ignores re-sent sequences   // next output chunk is the replayed ring buffer, not live output
       if(m.cwd){tab.cwd=m.cwd; if(s.activeTabId===tab.id) setCwdBadge(s,m.cwd);}
       if(m.shell){tab.shellName=m.shell; if(s.activeTabId===tab.id) s.badgeShell.textContent=m.shell;}
     }else if(m.type==="agent"){
       agentEvent(s,tab,m.event);
+    }else if(m.type==="subs"){ setSubs(s,tab,m.list);
     }else if(m.type==="limits"){ setLimits(m.reading);
     }else if(m.type==="awake"){ drawAwake(m);
     }else if(m.type==="labels"){ setLabels(s,tab,{label:m.label,phase:m.phase});
@@ -399,7 +402,7 @@ function openTabWS(s,tab){
       tab.exited=true; setTabStatus(s,tab,"dead");
       tab.term.write("\r\n\x1b[33m[opened on another device — click ⟳ to use it here]\x1b[0m\r\n");
     }else if(m.type==="exit"){
-      tab.exited=true; setTabStatus(s,tab,"dead"); setTabTitle(s,tab,"");
+      tab.exited=true; setTabStatus(s,tab,"dead"); setTabTitle(s,tab,""); setSubs(s,tab,null);
       if(tab.agent) updateAgentOverview();
       tab.term.write("\r\n\x1b[2m[process exited \u2014 click \u27f3 to restart]\x1b[0m\r\n");
       announceExit(s,tab);   // coalesced: a burst (e.g. mass reattach after long away) becomes ONE toast
