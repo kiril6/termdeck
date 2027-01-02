@@ -598,7 +598,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   `scripts/check-hooks.js`. Token totals are not read for Copilot.
 - 🔌 **Agent event bridge** — an agent CLI's lifecycle hooks report real state instead of the idle/regex
   guesses. Every PTY gets `TD_ID`, `TD_URL`, `TD_HOOK` and `TD_HOOK_AUTH` (this terminal's own event credential, see *Local
-  access*) in its environment (tmux ≥ 3.2 via `-e`); the server also writes its current URL (never a secret) to `~/.termdeck/server.json` (0600, removed on exit) and the helper falls back to it when `TD_URL` is unreachable, so tmux-kept shells keep reporting after a restart on another port; `scripts/td-hook.js` — a dependency-free, silent, never-blocking
+  access*) in its environment (tmux ≥ 3.2: through tmux's `update-environment` for that one command, so the credential is in no process's arguments and other tmux sessions don't inherit it, except one your `tmux.conf` creates at the moment termdeck starts the tmux server; a reattached session gets the current values for its new windows. Older tmux: none of the four); the server also writes its current URL (never a secret) to `~/.termdeck/server.json` (0600, removed on exit) and the helper falls back to it when `TD_URL` is unreachable, so tmux-kept shells keep reporting after a restart on another port; `scripts/td-hook.js` — a dependency-free, silent, never-blocking
   no-op outside termdeck — POSTs `{id,agent,type,tool,detail,files}` to `POST /api/agent-events`, where
   `type` ∈ `prompt_submit | tool_start | tool_end | permission_request | stop | error`. The server pushes
   the event only to that terminal's own browser socket (and replays the last one on reattach). In the
@@ -965,13 +965,13 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   terminal id), which only authenticates `POST /api/agent-events` for that terminal. Not a sandbox: a process that can
   read your files can read the secret too.
 - 🔌 **WS Origin + Host validation** — rejects the upgrade unless both resolve to a known localhost
-  name (blocks cross-site / DNS-rebind attacks on the shell socket), and requires the sign-in cookie (see *Local access*).
+  name (blocks cross-site / DNS-rebind attacks on the shell socket), and requires the sign-in cookie (see *Local access*). A `Host` that isn't a plain `host[:port]` is refused, here and on every `/api/*` route.
 - 🔌 **`TD_ALLOWED_HOSTS`** — opt-in, comma-separated, exact-match hostnames added to the Origin + Host check so a
   reverse proxy like `tailscale serve` works while the server stays on loopback. No wildcards; unset = localhost only.
   Setting it switches to a per-start access token (see *Local access*).
 - 🔌 **`/api/agent-events` hardening** — same `apiGuard` Origin/Host check as every `/api/*` route; authenticated by
   the terminal's own `TD_HOOK_AUTH` header (or the browser cookie). Without it an event is **display only**: never held
-  for Approve / Deny, never answered by a rule, and it can't clear or hide a request already waiting for your click; JSON only, 64KB body cap, `type` whitelist, unknown/log-only terminal ids → 404,
+  for Approve / Deny, never answered by a rule, its text never reaches a phone alert, and it can't clear or hide a request already waiting for your click; JSON only, 64KB body cap, `type` whitelist, unknown/log-only terminal ids → 404,
   fields whitelisted and length-capped, 30 events/s per terminal (429), shown via `textContent`. An event
   can never write to a PTY — it only changes what the UI displays; termdeck still never answers without your click or a rule you opted in to (see *Approve / Deny*, *allow-rules*).
 - 🔌 **`/api/git/root` + `/api/git/worktree` + `/api/git/diff` + `/api/git/finish`** — git repo detection, worktree creation
@@ -1061,7 +1061,7 @@ Legend: 🖥️ frontend (`public/index.html` + `js/` + `app.css`) · 🔌 backe
   termdeck), Slack/Discord/Home Assistant webhooks or any script. Node-core `http(s)`, no dependencies. Max one per terminal
   per event type per 60 s; 5 s timeout; fire-and-forget, one warning on failure, never affects the terminal. `detail` (the command / file
   path) is left out unless `TD_NOTIFY_DETAIL=1` (commands can hold secrets). Unset = no network calls. `termdeck doctor` validates the URL. The `url`
-  (`/#t=<terminal id>`) deep-links: opening it switches to that project and focuses/flashes the terminal. Hook events only —
+  (`/#t=<terminal id>`) deep-links: opening it switches to that project and focuses/flashes the terminal. It starts with the `TD_ALLOWED_HOSTS` address a signed-in browser last used (so it opens on your phone behind Tailscale Serve), else the server's own address; never with anything from the event's request. An event without the terminal's `TD_HOOK_AUTH` sends only `event`, `project` and `url`. Hook events only —
   heuristic waiting states stay in the browser. Setup: [docs/remote-access.md](docs/remote-access.md).
 - 🖥️ **Last command + detected port in the window footer (#22)** — beside the cwd badge, the active tab shows `$ <last command>`
   (hover for the full text) and, for dev servers, a **globe icon** in the footer action group, left of the snippet icon (tooltip = the port; click opens `http://localhost:PORT` in a new tab when termdeck itself is open on localhost; over a tunnel/proxy such as Tailscale Serve that port isn't reachable from your device, so it's info only). **Right-click** the globe for *Open*, *Copy URL* and, last, *Stop server*: `POST /api/stop-port` takes only the terminal id + port, finds the listener with `lsof`, and SIGTERMs it only if it is the terminal's own shell tree (404 otherwise; macOS/Linux, not Windows). Both are

@@ -50,5 +50,6 @@ TD_NOTIFY_URL=https://ntfy.sh/my-secret-topic npm start     # subscribe to the t
   and the message goes to a third party. Known secret shapes are redacted even then (`TD_REDACT=0` turns that off), but that is pattern based, not a guarantee.
 - Max one message per terminal per event type per minute; a dead webhook is ignored (one warning).
 - The body carries a `url` (`/#t=<id>`); tapping the ntfy notification opens termdeck on that terminal.
-  The link uses the host you reached termdeck on, so use it via Tailscale Serve (option 1).
+  The link uses the `TD_ALLOWED_HOSTS` address you last opened termdeck on since it started, so use it via Tailscale
+  Serve (option 1) and sign in on the phone once after each start. Before that it is the computer's own address.
 - ntfy topics are public-by-name: pick an unguessable one or self-host.

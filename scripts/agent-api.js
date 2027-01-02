@@ -76,7 +76,7 @@ const RECENT_REQ_MS = 10 * 60 * 1000, MAX_RULES = 100, MAX_HELD = 5;   // MAX_HE
 const validRule = (r) => r && typeof r.id === 'string' && r.tool === 'Bash' && typeof r.agent === 'string' && (r.mode === 'exact' || r.mode === 'prefix')
   && typeof r.pattern === 'string' && r.pattern && typeof r.dir === 'string' && path.isAbsolute(r.dir);
 
-module.exports = function agentApi({ apiGuard, hasAuthCookie, secret, live, logDir }) {
+module.exports = function agentApi({ apiGuard, hasAuthCookie, secret, live, logDir, linkBase }) {
   const notify = (() => {   // #84: optional outgoing webhook; off unless TD_NOTIFY_URL is set
     const n = require('./notify');
     try { return n.createNotifier(n.configFrom(process.env)); }
@@ -129,8 +129,9 @@ module.exports = function agentApi({ apiGuard, hasAuthCookie, secret, live, logD
     pendingApprovals.get(id).set(ev.reqId, p);
     res.on('close', () => { if (pendingApprovals.get(id)?.get(ev.reqId) === p) settleApproval(id, null, 'terminal', undefined, ev.reqId); });   // helper gone: the CLI was answered or died
   }
-  const webhook = (req, s, id, ev) => {
-    if (Date.now() >= snoozeUntil) notify(id, ev, { project: path.basename(s.cwd || '') || 'termdeck', link: `${req.get('x-forwarded-proto') || req.protocol}://${req.get('host')}/#t=${encodeURIComponent(id)}` });
+  // The link never comes from the event's request: any local program can send one, with any header.
+  const webhook = (s, id, ev) => {
+    if (Date.now() >= snoozeUntil) notify(id, ev, { project: path.basename(s.cwd || '') || 'termdeck', link: `${linkBase()}/#t=${encodeURIComponent(id)}` });
   };
   // #224. Kept apart from the agent path on purpose: these never tag a tab as an agent, never release a held request, and
   // an allow-rule never sees them.
@@ -147,7 +148,7 @@ module.exports = function agentApi({ apiGuard, hasAuthCookie, secret, live, logD
     if (b.type === 'notify') {
       if (!NOTIFY_LEVELS.has(b.level)) return bad('unknown level');
       const text = message.slice(0, NOTE_MAX);
-      webhook(req, s, b.id, { type: 'notify', tool: b.level, detail: text });
+      webhook(s, b.id, { type: 'notify', tool: b.level, detail: text });
       if (s.ws) send(s.ws, { type: 'notify', level: b.level, message: text });
       return res.status(204).end();
     }
@@ -156,7 +157,7 @@ module.exports = function agentApi({ apiGuard, hasAuthCookie, secret, live, logD
     if ((pendingApprovals.get(b.id)?.size || 0) >= MAX_HELD) return res.json({ decision: null, reason: 'too many requests are waiting' });
     const ev = { type: 'ask', agent: 'script', tool: 'ask', detail: message, reqId: crypto.randomUUID(), ts: Date.now() };
     hold(b.id, ev, res);
-    webhook(req, s, b.id, { ...ev, type: 'permission_request' });   // someone has to answer: the same phone alert as an approval
+    webhook(s, b.id, { ...ev, type: 'permission_request' });   // someone has to answer: the same phone alert as an approval
     send(s.ws, { type: 'ask', event: ev });
   }
   // Plan limits (#282): the latest reading per account, in memory. Never agent state: a reading can arrive while a request
@@ -276,7 +277,7 @@ module.exports = function agentApi({ apiGuard, hasAuthCookie, secret, live, logD
     }
     s.agentEvt = ev;                                                // replayed to a reattaching browser
     if (trusted) keepAwake.event(b.id, ev);
-    webhook(req, s, b.id, ev);
+    webhook(s, b.id, trusted ? ev : { type: ev.type });   // untrusted: an alert, but none of its text
     if (s.ws) send(s.ws, { type: 'agent', event: ev });
     if (!held) res.status(204).end();
   });

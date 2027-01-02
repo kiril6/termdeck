@@ -234,10 +234,12 @@ serves all of them. Other CLIs: any hook that can pipe that JSON into `node "$TD
 POST directly:
 
 ```bash
-curl -s -X POST "$TD_URL/api/agent-events" -H 'Content-Type: application/json' \
-  -H "X-TD-Hook-Auth: $TD_HOOK_AUTH" \
+printf 'X-TD-Hook-Auth: %s\n' "$TD_HOOK_AUTH" |
+  curl -s -X POST "$TD_URL/api/agent-events" -H 'Content-Type: application/json' -H @- \
   -d "{\"id\":\"$TD_ID\",\"agent\":\"mycli\",\"type\":\"stop\"}"
 ```
+
+(`-H @-` reads the credential from stdin; in curl's arguments, `ps` would show it to every user.)
 
 ## Notifications without hooks
 
